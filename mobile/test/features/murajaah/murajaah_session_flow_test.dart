@@ -168,7 +168,7 @@ void main() {
       expect(missionsFetchCount, 2);
       expect(activeMissionFetchCount, 2);
 
-      // The dashboard page itself reflects the refreshed values.
+      // The dashboard page itself reflects the refreshed MVP stats.
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
@@ -177,9 +177,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // totalXp is shown as "15 XP" in the hero stat chip.
-      expect(find.text('15 XP'), findsOneWidget);
-      expect(find.text('2 hari'), findsOneWidget);
+      expect(find.text('15 XP'), findsNothing);
+      expect(find.text('Streak'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
     },
   );
 }

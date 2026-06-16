@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Modules\AI\Providers\AIServiceProvider;
 use App\Modules\Auth\Providers\AuthServiceProvider;
 use App\Modules\BankHafazan\Providers\BankHafazanServiceProvider;
 use App\Modules\Child\Providers\ChildServiceProvider;
@@ -15,6 +16,7 @@ class ModulesServiceProvider extends AggregateServiceProvider
 {
     protected $providers = [
         AuthServiceProvider::class,
+        AIServiceProvider::class,
         ChildServiceProvider::class,
         MissionServiceProvider::class,
         HafazanServiceProvider::class,

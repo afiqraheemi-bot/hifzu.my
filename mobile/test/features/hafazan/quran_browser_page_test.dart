@@ -26,10 +26,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Quran Browser'), findsOneWidget);
+    expect(find.text('Al-Quran'), findsOneWidget);
+    expect(find.text('Senarai Surah'), findsOneWidget);
     expect(find.text('Al-Fatihah'), findsOneWidget);
-    expect(find.text('7 ayahs'), findsOneWidget);
+    expect(find.text('7 ayat'), findsOneWidget);
     expect(find.text('الفاتحة'), findsOneWidget);
+    expect(find.text('7 ayahs'), findsNothing);
   });
 
   testWidgets('shows every ayah in the selected surah', (tester) async {
@@ -63,10 +65,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Al-Fatihah'), findsOneWidget);
+    expect(find.text('الفاتحة'), findsWidgets);
+    expect(find.text('Al-Fatihah'), findsNothing);
     expect(find.text('بسم الله الرحمن الرحيم'), findsOneWidget);
     expect(find.text('الحمد لله رب العالمين'), findsOneWidget);
-    expect(find.text('In the name of Allah'), findsOneWidget);
-    expect(find.text('All praise is for Allah'), findsOneWidget);
+    expect(find.text('In the name of Allah'), findsNothing);
+    expect(find.text('All praise is for Allah'), findsNothing);
   });
 }

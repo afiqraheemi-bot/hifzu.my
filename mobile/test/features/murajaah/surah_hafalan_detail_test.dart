@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hifzu_mobile/features/ai_recitation/application/arabic_speech_recognizer.dart';
+import 'package:hifzu_mobile/features/ai_recitation/data/repositories/recitation_assessment_repository_impl.dart';
+import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_assessment.dart';
+import 'package:hifzu_mobile/features/ai_recitation/domain/repositories/recitation_assessment_repository.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/bank_entry.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/surah_hafalan_group.dart';
 import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
@@ -84,6 +88,81 @@ class _FakeHafazanRepository implements HafazanRepository {
     required int durationSeconds,
     required List<Map<String, dynamic>> attempts,
   }) => throw UnimplementedError();
+}
+
+class _FakeSpeechRecognizer implements ArabicSpeechRecognizer {
+  _FakeSpeechRecognizer(List<String> transcripts)
+    : _transcripts = List.of(transcripts);
+
+  final List<String> _transcripts;
+  int listenCount = 0;
+  int stopCount = 0;
+  int cancelCount = 0;
+
+  @override
+  Future<void> cancel() async => cancelCount++;
+
+  @override
+  Future<String> listen() async {
+    final index = listenCount;
+    listenCount++;
+    if (_transcripts.isEmpty) return '';
+    if (index >= _transcripts.length) return _transcripts.last;
+    return _transcripts[index];
+  }
+
+  @override
+  Future<void> stop() async => stopCount++;
+}
+
+class _FakeRecitationAssessmentRepository
+    implements RecitationAssessmentRepository {
+  String? lastTargetText;
+  String? lastTranscript;
+
+  @override
+  Future<RecitationAssessment> assess({
+    required String targetText,
+    required String transcript,
+    String? ayahId,
+  }) async {
+    lastTargetText = targetText;
+    lastTranscript = transcript;
+    return const RecitationAssessment(
+      targetText: 'قل هو الله أحد',
+      transcript: 'قل هو الرحمن أحد',
+      accuracyScore: 75,
+      words: [
+        RecitationWordAssessment(
+          index: 0,
+          target: 'قل',
+          spoken: 'قل',
+          isCorrect: true,
+        ),
+        RecitationWordAssessment(
+          index: 1,
+          target: 'هو',
+          spoken: 'هو',
+          isCorrect: true,
+        ),
+        RecitationWordAssessment(
+          index: 2,
+          target: 'الله',
+          spoken: 'الرحمن',
+          isCorrect: false,
+        ),
+        RecitationWordAssessment(
+          index: 3,
+          target: 'أحد',
+          spoken: 'أحد',
+          isCorrect: true,
+        ),
+      ],
+      errors: [
+        RecitationErrorLocation(index: 2, target: 'الله', spoken: 'الرحمن'),
+      ],
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -174,11 +253,19 @@ Widget _buildPage({
   required _FakeAudioPlayer player,
   required _FakeHafazanRepository repo,
   required SurahHafalanGroup group,
+  ArabicSpeechRecognizer? speechRecognizer,
+  RecitationAssessmentRepository? assessmentRepository,
 }) {
   return ProviderScope(
     overrides: [
       qariAudioPlayerProvider.overrideWithValue(player),
       hafazanRepositoryProvider.overrideWithValue(repo),
+      if (speechRecognizer != null)
+        arabicSpeechRecognizerProvider.overrideWithValue(speechRecognizer),
+      if (assessmentRepository != null)
+        recitationAssessmentRepositoryProvider.overrideWithValue(
+          assessmentRepository,
+        ),
     ],
     child: MaterialApp(
       home: SurahHafalanDetailPage(surahId: _surahId, initialGroup: group),
@@ -286,13 +373,19 @@ void main() {
     );
   });
 
-  testWidgets('Semak Bacaan button still works as a placeholder', (
+  testWidgets('Semak Bacaan opens recording check screen without early error', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
       _buildPage(
         player: _FakeAudioPlayer(),
         repo: const _FakeHafazanRepository(ayahs: [_ayah1]),
+        speechRecognizer: _FakeSpeechRecognizer(['']),
         group: const SurahHafalanGroup(
           number: 112,
           name: 'Al-Ikhlas',
@@ -305,6 +398,112 @@ void main() {
     await tester.tap(find.text('Semak Bacaan'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text('Mula Rakam'), findsOneWidget);
+    expect(find.text('Al-Ikhlas'), findsWidgets);
+    expect(find.text('Ayah 1'), findsWidgets);
+    expect(find.text('Tiada bacaan dikesan. Sila cuba semula.'), findsNothing);
   });
+
+  testWidgets('Semak Bacaan shows no-recitation message only after recording', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final recognizer = _FakeSpeechRecognizer(['']);
+
+    await tester.pumpWidget(
+      _buildPage(
+        player: _FakeAudioPlayer(),
+        repo: const _FakeHafazanRepository(ayahs: [_ayah1]),
+        speechRecognizer: recognizer,
+        group: const SurahHafalanGroup(
+          number: 112,
+          name: 'Al-Ikhlas',
+          entries: [_entry1],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Semak Bacaan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tiada bacaan dikesan. Sila cuba semula.'), findsNothing);
+
+    await tester.tap(find.text('Mula Rakam'));
+    await tester.pump();
+
+    expect(find.text('Sedang merakam...'), findsOneWidget);
+    expect(find.text('00:00'), findsOneWidget);
+    expect(find.text('Henti & Semak'), findsOneWidget);
+    expect(find.text('Tiada bacaan dikesan. Sila cuba semula.'), findsNothing);
+
+    await tester.tap(find.text('Henti & Semak'));
+    await tester.pumpAndSettle();
+
+    expect(recognizer.listenCount, 1);
+    expect(recognizer.stopCount, 1);
+    expect(
+      find.text('Tiada bacaan dikesan. Sila cuba semula.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'Semak Bacaan retry clears empty-audio message and checks again',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 2600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final recognizer = _FakeSpeechRecognizer(['', 'قل هو الرحمن أحد']);
+      final assessmentRepository = _FakeRecitationAssessmentRepository();
+
+      await tester.pumpWidget(
+        _buildPage(
+          player: _FakeAudioPlayer(),
+          repo: const _FakeHafazanRepository(ayahs: [_ayah1]),
+          speechRecognizer: recognizer,
+          assessmentRepository: assessmentRepository,
+          group: const SurahHafalanGroup(
+            number: 112,
+            name: 'Al-Ikhlas',
+            entries: [_entry1],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Semak Bacaan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mula Rakam'));
+      await tester.pump();
+      await tester.tap(find.text('Henti & Semak'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Tiada bacaan dikesan. Sila cuba semula.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Mula Rakam'));
+      await tester.pump();
+      expect(find.text('Sedang merakam...'), findsOneWidget);
+      expect(
+        find.text('Tiada bacaan dikesan. Sila cuba semula.'),
+        findsNothing,
+      );
+
+      await tester.tap(find.text('Henti & Semak'));
+      await tester.pumpAndSettle();
+
+      expect(recognizer.listenCount, 2);
+      expect(recognizer.stopCount, 2);
+      expect(assessmentRepository.lastTranscript, 'قل هو الرحمن أحد');
+      expect(assessmentRepository.lastTargetText, 'قُلۡ هُوَ ٱللَّهُ أَحَدٌ');
+      expect(find.text('Keputusan semak bacaan'), findsOneWidget);
+      expect(find.text('75%'), findsOneWidget);
+      expect(find.textContaining('Perkataan 3'), findsOneWidget);
+    },
+  );
 }

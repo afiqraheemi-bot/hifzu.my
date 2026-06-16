@@ -6,15 +6,13 @@ import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
 import 'package:hifzu_mobile/core/widgets/child_picker_sheet.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_card.dart';
+import 'package:hifzu_mobile/core/widgets/hifzu_logo.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_page.dart';
-import 'package:hifzu_mobile/features/auth/application/auth_controller.dart';
-import 'package:hifzu_mobile/features/auth/domain/entities/auth_session.dart';
+import 'package:hifzu_mobile/features/bank_hafazan/application/bank_hafazan_providers.dart';
+import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/bank_entry.dart';
 import 'package:hifzu_mobile/features/child/application/child_providers.dart';
-import 'package:hifzu_mobile/features/child/domain/entities/child.dart';
 import 'package:hifzu_mobile/features/dashboard/application/dashboard_providers.dart';
 import 'package:hifzu_mobile/features/dashboard/domain/entities/dashboard_summary.dart';
-import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
-import 'package:hifzu_mobile/features/hafazan/domain/entities/quran.dart';
 import 'package:hifzu_mobile/features/mission/application/mission_providers.dart';
 import 'package:hifzu_mobile/features/mission/domain/entities/mission.dart';
 
@@ -33,9 +31,15 @@ class DashboardPage extends ConsumerWidget {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleSpacing: HifzuSpacing.lg,
-        title: _ChildSwitcherButton(
-          name: child?.name,
-          onTap: () => showChildPickerSheet(context, ref),
+        title: Row(
+          children: [
+            const HifzuLogo.compact(height: 28),
+            const Spacer(),
+            _ChildSwitcherButton(
+              name: child?.name,
+              onTap: () => showChildPickerSheet(context, ref),
+            ),
+          ],
         ),
       ),
       body: childId == null
@@ -52,25 +56,25 @@ class _DashboardContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(authControllerProvider).asData?.value.user;
-    final child = ref.watch(selectedChildDataProvider);
     final summary = ref.watch(dashboardProvider(childId)).asData?.value;
     final missionAsync = ref.watch(activeMissionProvider(childId));
-    final surahsAsync = ref.watch(surahsProvider);
+    final bankEntries =
+        ref.watch(bankEntriesProvider(childId)).asData?.value ?? const [];
 
     return HifzuPage(
       child: ListView(
         padding: HifzuPageInsets.list,
         children: [
-          _WelcomeHeroCard(user: user, child: child, summary: summary),
-          const SizedBox(height: HifzuSpacing.xl),
-          _TodayMissionSection(missionAsync: missionAsync),
+          _PrimaryMissionSection(
+            missionAsync: missionAsync,
+            bankEntries: bankEntries,
+          ),
           if (summary != null) ...[
-            const SizedBox(height: HifzuSpacing.xl),
+            const SizedBox(height: HifzuSpacing.lg),
             _StatsSection(summary: summary),
           ],
-          const SizedBox(height: HifzuSpacing.xl),
-          _QuranBrowserSection(surahsAsync: surahsAsync),
+          const SizedBox(height: HifzuSpacing.lg),
+          const _QuranBrowserSection(),
         ],
       ),
     );
@@ -78,179 +82,54 @@ class _DashboardContent extends ConsumerWidget {
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
-// Welcome hero card
+// Primary mission section
 // ──────────────────────────────────────────────────────────────────────────────
 
-class _WelcomeHeroCard extends StatelessWidget {
-  const _WelcomeHeroCard({
-    required this.user,
-    required this.child,
-    required this.summary,
+class _PrimaryMissionSection extends StatelessWidget {
+  const _PrimaryMissionSection({
+    required this.missionAsync,
+    required this.bankEntries,
   });
 
-  final AuthUser? user;
-  final Child? child;
-  final DashboardSummary? summary;
-
-  static String _greeting() {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Selamat Pagi';
-    if (hour < 17) return 'Selamat Tengahari';
-    return 'Selamat Petang';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final firstName = user?.name.split(' ').first ?? 'Ibu Bapa';
-
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [HifzuPalette.purple, HifzuPalette.deepPurple],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.all(Radius.circular(HifzuRadii.xl)),
-      ),
-      padding: const EdgeInsets.all(HifzuSpacing.xxl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 16,
-                backgroundColor: Colors.white.withValues(alpha: 0.2),
-                foregroundColor: Colors.white,
-                child: Text(
-                  firstName.isNotEmpty ? firstName[0].toUpperCase() : '?',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-              const SizedBox(width: HifzuSpacing.sm),
-              Text(
-                '${_greeting()}, $firstName',
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: HifzuSpacing.md),
-          Text(
-            child != null
-                ? '${child!.name} sedang\nmenghafaz hari ini!'
-                : 'Selamat datang ke\nHIFZU!',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              height: 1.2,
-            ),
-          ),
-          if (summary != null) ...[
-            const SizedBox(height: HifzuSpacing.xl),
-            Wrap(
-              spacing: HifzuSpacing.sm,
-              runSpacing: HifzuSpacing.xs,
-              children: [
-                _StatChip(
-                  icon: Icons.local_fire_department_rounded,
-                  label: '${summary!.currentStreak} hari',
-                ),
-                _StatChip(
-                  icon: Icons.bolt_rounded,
-                  label: '${summary!.totalXp} XP',
-                ),
-                _StatChip(
-                  icon: Icons.menu_book_rounded,
-                  label: '${summary!.memorizedAyahs} ayat',
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _StatChip extends StatelessWidget {
-  const _StatChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: HifzuSpacing.sm,
-        vertical: HifzuSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(HifzuRadii.pill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: Colors.white, size: 14),
-          const SizedBox(width: HifzuSpacing.xs),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ──────────────────────────────────────────────────────────────────────────────
-// Today's mission section
-// ──────────────────────────────────────────────────────────────────────────────
-
-class _TodayMissionSection extends StatelessWidget {
-  const _TodayMissionSection({required this.missionAsync});
-
   final AsyncValue<Mission?> missionAsync;
+  final List<BankEntry> bankEntries;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _SectionHeader(
-          title: 'Hafazan Hari Ini',
-          icon: Icons.flag_rounded,
-        ),
-        const SizedBox(height: HifzuSpacing.md),
-        missionAsync.when(
-          loading: () => const _SkeletonCard(),
-          error: (_, _) => const SizedBox.shrink(),
-          data: (mission) => mission != null
-              ? _ActiveMissionCard(mission: mission)
-              : const _NoMissionCard(),
-        ),
-      ],
+    return missionAsync.when(
+      loading: () => const _SkeletonCard(),
+      error: (_, _) => const SizedBox.shrink(),
+      data: (mission) => mission != null
+          ? _ActiveMissionCard(
+              mission: mission,
+              progress: _progressFor(mission, bankEntries),
+            )
+          : const _NoMissionCard(),
     );
+  }
+
+  double _progressFor(Mission mission, List<BankEntry> entries) {
+    if (mission.surahs.isEmpty) return 0;
+    final target = mission.surahs.first;
+    final total = target.endAyah - target.startAyah + 1;
+    final memorized = entries
+        .where(
+          (entry) =>
+              entry.surahId == target.surahId &&
+              entry.ayahNumber >= target.startAyah &&
+              entry.ayahNumber <= target.endAyah &&
+              (entry.status == 'memorized' || entry.status == 'mastered'),
+        )
+        .length;
+    return total == 0 ? 0 : memorized / total;
   }
 }
 
 class _ActiveMissionCard extends StatelessWidget {
-  const _ActiveMissionCard({required this.mission});
+  const _ActiveMissionCard({required this.mission, required this.progress});
 
   final Mission mission;
+  final double progress;
 
   @override
   Widget build(BuildContext context) {
@@ -311,11 +190,24 @@ class _ActiveMissionCard extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: HifzuSpacing.md),
+          LinearProgressIndicator(
+            value: progress,
+            minHeight: 7,
+            borderRadius: BorderRadius.circular(HifzuRadii.pill),
+            backgroundColor: HifzuPalette.surfaceAlt,
+            valueColor: const AlwaysStoppedAnimation(HifzuPalette.purple),
+          ),
+          const SizedBox(height: HifzuSpacing.xs),
+          Text(
+            '${(progress * 100).round()}% selesai',
+            style: const TextStyle(color: HifzuPalette.muted, fontSize: 12),
+          ),
           const SizedBox(height: HifzuSpacing.lg),
           FilledButton.icon(
             onPressed: () => context.go(AppRoutes.missions),
             icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('Teruskan Hafazan'),
+            label: const Text('Sambung Hafazan'),
           ),
         ],
       ),
@@ -352,7 +244,7 @@ class _NoMissionCard extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: () => context.go(AppRoutes.missions),
             icon: const Icon(Icons.add_rounded),
-            label: const Text('Cipta Misi Baharu'),
+            label: const Text('Cipta Misi Hafazan'),
           ),
         ],
       ),
@@ -365,168 +257,52 @@ class _NoMissionCard extends StatelessWidget {
 // ──────────────────────────────────────────────────────────────────────────────
 
 class _QuranBrowserSection extends StatelessWidget {
-  const _QuranBrowserSection({required this.surahsAsync});
-
-  final AsyncValue<List<Surah>> surahsAsync;
+  const _QuranBrowserSection();
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const Expanded(
-              child: _SectionHeader(
-                title: 'Al-Quran',
-                icon: Icons.menu_book_rounded,
-              ),
-            ),
-            TextButton(
-              onPressed: () => context.go(AppRoutes.quran),
-              child: const Text('Lihat semua'),
-            ),
-          ],
-        ),
-        const SizedBox(height: HifzuSpacing.sm),
-        GestureDetector(
-          onTap: () => context.go(AppRoutes.quran),
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: HifzuSpacing.lg,
-              vertical: HifzuSpacing.md,
-            ),
+    return HifzuCard(
+      onTap: () => context.push(AppRoutes.quran),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: HifzuPalette.surfaceAlt,
-              borderRadius: BorderRadius.circular(HifzuRadii.pill),
-              border: Border.all(color: HifzuPalette.border),
+              color: HifzuPalette.softPurple,
+              borderRadius: BorderRadius.circular(HifzuRadii.md),
             ),
-            child: const Row(
+            child: const Icon(
+              Icons.menu_book_rounded,
+              color: HifzuPalette.deepPurple,
+            ),
+          ),
+          const SizedBox(width: HifzuSpacing.md),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.search_rounded, color: HifzuPalette.muted, size: 18),
-                SizedBox(width: HifzuSpacing.sm),
                 Text(
-                  'Cari surah...',
-                  style: TextStyle(color: HifzuPalette.muted, fontSize: 14),
+                  'Al-Quran',
+                  style: TextStyle(
+                    color: HifzuPalette.ink,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                SizedBox(height: HifzuSpacing.xs),
+                Text(
+                  'Baca dan semak semua surah',
+                  style: TextStyle(color: HifzuPalette.muted, fontSize: 13),
                 ),
               ],
             ),
           ),
-        ),
-        const SizedBox(height: HifzuSpacing.sm),
-        surahsAsync.when(
-          loading: () => const _SkeletonCard(),
-          error: (_, _) => const SizedBox.shrink(),
-          data: (surahs) {
-            // Show last 6 surahs (short, commonly memorized by beginners).
-            final shorts = surahs.length > 6
-                ? surahs.sublist(surahs.length - 6).reversed.toList()
-                : List<Surah>.from(surahs.reversed);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                HifzuCard(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: HifzuSpacing.sm,
-                  ),
-                  child: Column(
-                    children: [
-                      for (int i = 0; i < shorts.length; i++) ...[
-                        _SurahRow(surah: shorts[i]),
-                        if (i < shorts.length - 1)
-                          const Divider(
-                            height: 1,
-                            indent: HifzuSpacing.lg,
-                            endIndent: HifzuSpacing.lg,
-                            color: HifzuPalette.border,
-                          ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: HifzuSpacing.sm),
-                OutlinedButton.icon(
-                  onPressed: () => context.go(AppRoutes.quran),
-                  icon: const Icon(Icons.library_books_rounded, size: 18),
-                  label: const Text('Lihat semua 114 surah'),
-                ),
-              ],
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
-
-class _SurahRow extends StatelessWidget {
-  const _SurahRow({required this.surah});
-
-  final Surah surah;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => context.go(AppRoutes.quran),
-      borderRadius: BorderRadius.circular(HifzuRadii.sm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          vertical: HifzuSpacing.sm,
-          horizontal: HifzuSpacing.lg,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: HifzuPalette.softPurple,
-                borderRadius: BorderRadius.circular(HifzuRadii.sm),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                '${surah.number}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  color: HifzuPalette.purple,
-                ),
-              ),
-            ),
-            const SizedBox(width: HifzuSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    surah.name,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: HifzuPalette.ink,
-                      fontSize: 14,
-                    ),
-                  ),
-                  Text(
-                    '${surah.ayahCount} ayat',
-                    style: const TextStyle(
-                      color: HifzuPalette.muted,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Text(
-              surah.nameArabic,
-              style: const TextStyle(
-                fontSize: 16,
-                color: HifzuPalette.muted,
-                fontWeight: FontWeight.w500,
-              ),
-              textDirection: TextDirection.rtl,
-            ),
-          ],
-        ),
+          TextButton(
+            onPressed: () => context.push(AppRoutes.quran),
+            child: const Text('Buka Al-Quran'),
+          ),
+        ],
       ),
     );
   }
@@ -543,43 +319,27 @@ class _StatsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        const _SectionHeader(title: 'Ringkasan', icon: Icons.insights_rounded),
-        const SizedBox(height: HifzuSpacing.md),
-        Row(
-          children: [
-            Expanded(
-              child: _InsightTile(
-                icon: Icons.menu_book_rounded,
-                value: '${summary.memorizedAyahs}',
-                label: 'Ayat dihafal',
-                color: HifzuPalette.success,
-                background: HifzuPalette.successSoft,
-              ),
-            ),
-            const SizedBox(width: HifzuSpacing.md),
-            Expanded(
-              child: _InsightTile(
-                icon: Icons.replay_rounded,
-                value: '${summary.dueMurajaah}',
-                label: 'Perlu ulang',
-                color: HifzuPalette.purple,
-                background: HifzuPalette.softPurple,
-              ),
-            ),
-            const SizedBox(width: HifzuSpacing.md),
-            Expanded(
-              child: _InsightTile(
-                icon: Icons.local_fire_department_rounded,
-                value: '${summary.currentStreak}',
-                label: 'Hari berturut',
-                color: HifzuPalette.danger,
-                background: HifzuPalette.dangerSoft,
-              ),
-            ),
-          ],
+        Expanded(
+          child: _InsightTile(
+            value: '${summary.memorizedAyahs}',
+            label: 'Ayat dihafal',
+          ),
+        ),
+        const SizedBox(width: HifzuSpacing.sm),
+        Expanded(
+          child: _InsightTile(
+            value: '${summary.dueMurajaah}',
+            label: 'Murajaah hari ini',
+          ),
+        ),
+        const SizedBox(width: HifzuSpacing.sm),
+        Expanded(
+          child: _InsightTile(
+            value: '${summary.currentStreak}',
+            label: 'Streak',
+          ),
         ),
       ],
     );
@@ -587,36 +347,18 @@ class _StatsSection extends StatelessWidget {
 }
 
 class _InsightTile extends StatelessWidget {
-  const _InsightTile({
-    required this.icon,
-    required this.value,
-    required this.label,
-    required this.color,
-    required this.background,
-  });
+  const _InsightTile({required this.value, required this.label});
 
-  final IconData icon;
   final String value;
   final String label;
-  final Color color;
-  final Color background;
 
   @override
   Widget build(BuildContext context) {
     return HifzuCard(
+      padding: const EdgeInsets.all(HifzuSpacing.md),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: background,
-              borderRadius: BorderRadius.circular(HifzuRadii.sm),
-            ),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const SizedBox(height: HifzuSpacing.sm),
           Text(
             value,
             style: const TextStyle(
@@ -636,34 +378,6 @@ class _InsightTile extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-// ──────────────────────────────────────────────────────────────────────────────
-// Shared primitives
-// ──────────────────────────────────────────────────────────────────────────────
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.icon});
-
-  final String title;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, color: HifzuPalette.purple, size: 18),
-        const SizedBox(width: HifzuSpacing.sm),
-        Text(
-          title,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: HifzuPalette.ink,
-          ),
-        ),
-      ],
     );
   }
 }

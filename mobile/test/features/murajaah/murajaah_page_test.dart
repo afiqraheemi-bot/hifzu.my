@@ -35,9 +35,7 @@ void main() {
     expect(find.text('Ayah Arabic 2'), findsNothing);
   });
 
-  testWidgets('tapping a surah opens ordered detail and placeholder notice', (
-    tester,
-  ) async {
+  testWidgets('tapping a surah opens ordered detail', (tester) async {
     final container = _container();
     addTearDown(container.dispose);
     final router = GoRouter(
@@ -77,14 +75,7 @@ void main() {
     expect(find.text('Purata retensi'), findsOneWidget);
     expect(find.text('Murajaah seterusnya'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Semak Bacaan'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Semak Bacaan'));
-    await tester.pump();
-    expect(
-      find.text('Fungsi semak bacaan akan diaktifkan dalam fasa seterusnya.'),
-      findsOneWidget,
-    );
+    expect(find.text('Semak Bacaan'), findsOneWidget);
   });
 }
 

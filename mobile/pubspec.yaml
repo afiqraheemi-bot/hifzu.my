@@ -16,6 +16,7 @@ dependencies:
   go_router: ^17.3.0
   just_audio: ^0.10.5
   google_fonts: ^8.1.0
+  speech_to_text: ^7.4.0
 
 dev_dependencies:
   flutter_test:

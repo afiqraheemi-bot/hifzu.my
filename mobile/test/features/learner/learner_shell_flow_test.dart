@@ -281,6 +281,29 @@ void main() {
       expect(find.text('Murajaah'), findsOneWidget);
       expect(find.text('Profile'), findsOneWidget);
       expect(find.byType(NavigationDestination), findsNWidgets(4));
+      expect(find.text('Aisyah'), findsOneWidget);
+      expect(find.text('Cipta Misi Hafazan'), findsOneWidget);
+      expect(find.text('Ayat dihafal'), findsOneWidget);
+      expect(find.text('Murajaah hari ini'), findsOneWidget);
+      expect(find.text('Streak'), findsOneWidget);
+      expect(find.text('Al-Quran'), findsOneWidget);
+      expect(find.text('Baca dan semak semua surah'), findsOneWidget);
+      expect(find.text('Buka Al-Quran'), findsOneWidget);
+      expect(find.text('Hafazan Hari Ini'), findsNothing);
+      expect(find.text('Ringkasan'), findsNothing);
+      expect(find.text('Lihat semua 114 surah'), findsNothing);
+
+      await tester.tap(find.text('Buka Al-Quran'));
+      await tester.pumpAndSettle();
+      expect(find.text('Senarai Surah'), findsOneWidget);
+      expect(find.text('An-Nas'), findsOneWidget);
+      expect(find.text('6 ayat'), findsOneWidget);
+      expect(find.text('الناس'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Kembali ke Home'));
+      await tester.pumpAndSettle();
+      expect(find.text('Buka Al-Quran'), findsOneWidget);
+      expect(find.text('Home'), findsOneWidget);
 
       await tester.tap(find.text('Hafazan'));
       await tester.pumpAndSettle();
