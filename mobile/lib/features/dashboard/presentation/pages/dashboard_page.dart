@@ -65,18 +65,12 @@ class _DashboardContent extends ConsumerWidget {
           _WelcomeHeroCard(user: user, child: child, summary: summary),
           const SizedBox(height: HifzuSpacing.xl),
           _TodayMissionSection(missionAsync: missionAsync),
-          const SizedBox(height: HifzuSpacing.xl),
-          _QuickActionsSection(
-            onSwitchChild: () => showChildPickerSheet(context, ref),
-          ),
-          const SizedBox(height: HifzuSpacing.xl),
-          _QuranBrowserSection(surahsAsync: surahsAsync),
           if (summary != null) ...[
             const SizedBox(height: HifzuSpacing.xl),
-            _InsightsSection(summary: summary),
+            _StatsSection(summary: summary),
           ],
           const SizedBox(height: HifzuSpacing.xl),
-          const _MotivationCard(),
+          _QuranBrowserSection(surahsAsync: surahsAsync),
         ],
       ),
     );
@@ -338,11 +332,7 @@ class _NoMissionCard extends StatelessWidget {
       padding: const EdgeInsets.all(HifzuSpacing.xl),
       child: Column(
         children: [
-          const Icon(
-            Icons.flag_outlined,
-            size: 40,
-            color: HifzuPalette.muted,
-          ),
+          const Icon(Icons.flag_outlined, size: 40, color: HifzuPalette.muted),
           const SizedBox(height: HifzuSpacing.md),
           const Text(
             'Belum ada misi aktif',
@@ -365,122 +355,6 @@ class _NoMissionCard extends StatelessWidget {
             label: const Text('Cipta Misi Baharu'),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// ──────────────────────────────────────────────────────────────────────────────
-// Quick actions
-// ──────────────────────────────────────────────────────────────────────────────
-
-class _QuickActionsSection extends StatelessWidget {
-  const _QuickActionsSection({required this.onSwitchChild});
-
-  final VoidCallback onSwitchChild;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _SectionHeader(
-          title: 'Akses Pantas',
-          icon: Icons.grid_view_rounded,
-        ),
-        const SizedBox(height: HifzuSpacing.md),
-        Row(
-          children: [
-            Expanded(
-              child: _QuickAction(
-                icon: Icons.menu_book_rounded,
-                label: 'Al-Quran',
-                color: HifzuPalette.teal,
-                background: const Color(0xFFE5FAF8),
-                onTap: () => context.go(AppRoutes.quran),
-              ),
-            ),
-            const SizedBox(width: HifzuSpacing.sm),
-            Expanded(
-              child: _QuickAction(
-                icon: Icons.replay_rounded,
-                label: 'Semak',
-                color: HifzuPalette.purple,
-                background: HifzuPalette.softPurple,
-                onTap: () => context.go(AppRoutes.murajaah),
-              ),
-            ),
-            const SizedBox(width: HifzuSpacing.sm),
-            Expanded(
-              child: _QuickAction(
-                icon: Icons.bookmark_added_rounded,
-                label: 'Hafalan',
-                color: HifzuPalette.success,
-                background: HifzuPalette.successSoft,
-                onTap: () => context.go(AppRoutes.murajaah),
-              ),
-            ),
-            const SizedBox(width: HifzuSpacing.sm),
-            Expanded(
-              child: _QuickAction(
-                icon: Icons.switch_account_outlined,
-                label: 'Tukar Anak',
-                color: HifzuPalette.warning,
-                background: HifzuPalette.warningSoft,
-                onTap: onSwitchChild,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.background,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-  final Color background;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          vertical: HifzuSpacing.lg,
-          horizontal: HifzuSpacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(HifzuRadii.lg),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: color, size: 26),
-            const SizedBox(height: HifzuSpacing.xs),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -552,7 +426,9 @@ class _QuranBrowserSection extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 HifzuCard(
-                  padding: const EdgeInsets.symmetric(vertical: HifzuSpacing.sm),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: HifzuSpacing.sm,
+                  ),
                   child: Column(
                     children: [
                       for (int i = 0; i < shorts.length; i++) ...[
@@ -660,8 +536,8 @@ class _SurahRow extends StatelessWidget {
 // Insights section
 // ──────────────────────────────────────────────────────────────────────────────
 
-class _InsightsSection extends StatelessWidget {
-  const _InsightsSection({required this.summary});
+class _StatsSection extends StatelessWidget {
+  const _StatsSection({required this.summary});
 
   final DashboardSummary summary;
 
@@ -670,10 +546,7 @@ class _InsightsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionHeader(
-          title: 'Ringkasan',
-          icon: Icons.insights_rounded,
-        ),
+        const _SectionHeader(title: 'Ringkasan', icon: Icons.insights_rounded),
         const SizedBox(height: HifzuSpacing.md),
         Row(
           children: [
@@ -759,72 +632,6 @@ class _InsightTile extends StatelessWidget {
               fontSize: 11,
               color: HifzuPalette.muted,
               fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ──────────────────────────────────────────────────────────────────────────────
-// Motivation card
-// ──────────────────────────────────────────────────────────────────────────────
-
-class _MotivationCard extends StatelessWidget {
-  const _MotivationCard();
-
-  static const _quotes = [
-    '"Sebaik-baik kamu adalah yang mempelajari Al-Quran dan mengajarkannya." (HR. Bukhari)',
-    '"Bacalah Al-Quran, sesungguhnya ia akan datang pada hari kiamat sebagai pemberi syafaat." (HR. Muslim)',
-    '"Orang yang mahir membaca Al-Quran bersama para malaikat yang mulia dan taat." (HR. Bukhari)',
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final dayOfYear = now.difference(DateTime(now.year)).inDays;
-    final quote = _quotes[dayOfYear % _quotes.length];
-
-    return HifzuCard(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: HifzuPalette.softPurple,
-              borderRadius: BorderRadius.circular(HifzuRadii.sm),
-            ),
-            child: const Icon(
-              Icons.format_quote_rounded,
-              color: HifzuPalette.purple,
-            ),
-          ),
-          const SizedBox(width: HifzuSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Motivasi Hari Ini',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: HifzuPalette.ink,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: HifzuSpacing.xs),
-                Text(
-                  quote,
-                  style: const TextStyle(
-                    color: HifzuPalette.muted,
-                    height: 1.5,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
             ),
           ),
         ],

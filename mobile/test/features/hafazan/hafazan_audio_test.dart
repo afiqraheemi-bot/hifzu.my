@@ -15,6 +15,7 @@ import 'package:just_audio/just_audio.dart';
 class _FakeAudioPlayer implements AudioPlayer {
   String? lastSetUrl;
   int stopCallCount = 0;
+  int disposeCallCount = 0;
 
   @override
   Future<void> stop() async {
@@ -37,13 +38,15 @@ class _FakeAudioPlayer implements AudioPlayer {
   Future<void> play() async {}
 
   @override
-  Future<void> dispose() async {}
+  Future<void> dispose() async {
+    disposeCallCount++;
+  }
 
   // Unused members — delegate to throw so test failures are obvious.
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
-        '${invocation.memberName} not implemented in _FakeAudioPlayer',
-      );
+    '${invocation.memberName} not implemented in _FakeAudioPlayer',
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -70,12 +73,7 @@ final _twoAyahState = HafazanFlowState(
     title: 'Test Mission',
     status: 'active',
     surahs: [
-      MissionSurah(
-        surahId: 's1',
-        startAyah: 1,
-        endAyah: 2,
-        name: 'Al-Fatihah',
-      ),
+      MissionSurah(surahId: 's1', startAyah: 1, endAyah: 2, name: 'Al-Fatihah'),
     ],
   ),
   session: const HafazanSession(
@@ -122,56 +120,54 @@ Widget _buildPage(_FakeAudioPlayer fakePlayer, HafazanFlowState initialState) {
 // ---------------------------------------------------------------------------
 
 void main() {
-  testWidgets(
-    'Listen after moving to ayah 2 plays ayah 2 audio, not ayah 1',
-    (tester) async {
-      final fakePlayer = _FakeAudioPlayer();
-      await tester.pumpWidget(_buildPage(fakePlayer, _twoAyahState));
-      await tester.pumpAndSettle();
+  testWidgets('Listen after moving to ayah 2 plays ayah 2 audio, not ayah 1', (
+    tester,
+  ) async {
+    final fakePlayer = _FakeAudioPlayer();
+    await tester.pumpWidget(_buildPage(fakePlayer, _twoAyahState));
+    await tester.pumpAndSettle();
 
-      // Tap Listen on ayah 1.
-      await tester.tap(find.text('Dengar'));
-      await tester.pumpAndSettle();
-      expect(fakePlayer.lastSetUrl, 'https://audio.example/1');
+    // Tap Listen on ayah 1.
+    await tester.tap(find.text('Dengar'));
+    await tester.pumpAndSettle();
+    expect(fakePlayer.lastSetUrl, 'https://audio.example/1');
 
-      // Mark recall so "next" button is enabled, then advance to ayah 2.
-      await tester.tap(find.text('Saya ingat'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Ayat seterusnya'));
-      await tester.pumpAndSettle();
+    // Mark recall so "next" button is enabled, then advance to ayah 2.
+    await tester.tap(find.text('Saya ingat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ayat seterusnya'));
+    await tester.pumpAndSettle();
 
-      // Tap Listen on ayah 2 — must use ayah 2's URL.
-      await tester.tap(find.text('Dengar'));
-      await tester.pumpAndSettle();
-      expect(fakePlayer.lastSetUrl, 'https://audio.example/2');
-    },
-  );
+    // Tap Listen on ayah 2 — must use ayah 2's URL.
+    await tester.tap(find.text('Dengar'));
+    await tester.pumpAndSettle();
+    expect(fakePlayer.lastSetUrl, 'https://audio.example/2');
+  });
 
-  testWidgets(
-    'Moving to the next ayah stops any in-progress audio',
-    (tester) async {
-      final fakePlayer = _FakeAudioPlayer();
-      await tester.pumpWidget(_buildPage(fakePlayer, _twoAyahState));
-      await tester.pumpAndSettle();
+  testWidgets('Moving to the next ayah stops any in-progress audio', (
+    tester,
+  ) async {
+    final fakePlayer = _FakeAudioPlayer();
+    await tester.pumpWidget(_buildPage(fakePlayer, _twoAyahState));
+    await tester.pumpAndSettle();
 
-      // Start playback on ayah 1.
-      await tester.tap(find.text('Dengar'));
-      await tester.pumpAndSettle();
-      final stopCountAfterListen = fakePlayer.stopCallCount;
+    // Start playback on ayah 1.
+    await tester.tap(find.text('Dengar'));
+    await tester.pumpAndSettle();
+    final stopCountAfterListen = fakePlayer.stopCallCount;
 
-      // Advance to ayah 2 — the ref.listen callback must call stop().
-      await tester.tap(find.text('Saya ingat'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Ayat seterusnya'));
-      await tester.pumpAndSettle();
+    // Advance to ayah 2 — the ref.listen callback must call stop().
+    await tester.tap(find.text('Saya ingat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ayat seterusnya'));
+    await tester.pumpAndSettle();
 
-      expect(
-        fakePlayer.stopCallCount,
-        greaterThan(stopCountAfterListen),
-        reason: 'stop() must be called when currentIndex changes',
-      );
-    },
-  );
+    expect(
+      fakePlayer.stopCallCount,
+      greaterThan(stopCountAfterListen),
+      reason: 'stop() must be called when currentIndex changes',
+    );
+  });
 
   testWidgets(
     'Repeat (Ulang) replays the current ayah, not the previously listened one',
@@ -197,4 +193,19 @@ void main() {
       expect(fakePlayer.lastSetUrl, 'https://audio.example/2');
     },
   );
+
+  testWidgets('Leaving the Hafazan page stops session audio', (tester) async {
+    final fakePlayer = _FakeAudioPlayer();
+    await tester.pumpWidget(_buildPage(fakePlayer, _twoAyahState));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Dengar'));
+    await tester.pumpAndSettle();
+    final stopCountAfterListen = fakePlayer.stopCallCount;
+
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    await tester.pumpAndSettle();
+
+    expect(fakePlayer.stopCallCount, greaterThan(stopCountAfterListen));
+  });
 }

@@ -11,6 +11,7 @@ import 'package:hifzu_mobile/core/widgets/hifzu_page.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_result_stat.dart';
 import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
 import 'package:hifzu_mobile/features/mission/application/mission_providers.dart';
+import 'package:just_audio/just_audio.dart';
 
 class HafazanPage extends ConsumerStatefulWidget {
   const HafazanPage({super.key});
@@ -21,6 +22,7 @@ class HafazanPage extends ConsumerStatefulWidget {
 
 class _HafazanPageState extends ConsumerState<HafazanPage> {
   bool _audioLoading = false;
+  AudioPlayer? _audioPlayer;
 
   Future<void> _listen(String? url) async {
     if (url == null || url.isEmpty) {
@@ -49,29 +51,35 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
   }
 
   @override
+  void dispose() {
+    _audioPlayer?.stop();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final flow = ref.watch(hafazanFlowControllerProvider);
     // Keep the player alive while the page is mounted.
-    ref.watch(hafazanAudioPlayerProvider);
+    _audioPlayer = ref.watch(hafazanAudioPlayerProvider);
 
     // Stop audio and reset loading state when the user moves to a different
     // ayah or the session completes.
-    ref.listen<AsyncValue<HafazanFlowState>>(
-      hafazanFlowControllerProvider,
-      (prev, next) {
-        final prevIndex = prev?.asData?.value.currentIndex;
-        final nextIndex = next.asData?.value.currentIndex;
-        final indexChanged = nextIndex != null &&
-            prevIndex != null &&
-            prevIndex != nextIndex;
-        final justCompleted = prev?.asData?.value.completedSession == null &&
-            next.asData?.value.completedSession != null;
-        if (indexChanged || justCompleted) {
-          ref.read(hafazanAudioPlayerProvider).stop().catchError((_) {});
-          if (mounted) setState(() => _audioLoading = false);
-        }
-      },
-    );
+    ref.listen<AsyncValue<HafazanFlowState>>(hafazanFlowControllerProvider, (
+      prev,
+      next,
+    ) {
+      final prevIndex = prev?.asData?.value.currentIndex;
+      final nextIndex = next.asData?.value.currentIndex;
+      final indexChanged =
+          nextIndex != null && prevIndex != null && prevIndex != nextIndex;
+      final justCompleted =
+          prev?.asData?.value.completedSession == null &&
+          next.asData?.value.completedSession != null;
+      if (indexChanged || justCompleted) {
+        ref.read(hafazanAudioPlayerProvider).stop().catchError((_) {});
+        if (mounted) setState(() => _audioLoading = false);
+      }
+    });
     return Scaffold(
       appBar: AppBar(
         title: const Text('Hafazan'),

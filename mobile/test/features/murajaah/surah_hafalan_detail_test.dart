@@ -181,10 +181,7 @@ Widget _buildPage({
       hafazanRepositoryProvider.overrideWithValue(repo),
     ],
     child: MaterialApp(
-      home: SurahHafalanDetailPage(
-        surahId: _surahId,
-        initialGroup: group,
-      ),
+      home: SurahHafalanDetailPage(surahId: _surahId, initialGroup: group),
     ),
   );
 }
@@ -211,8 +208,9 @@ void main() {
     expect(find.text('Dengar Bacaan Qari'), findsOneWidget);
   });
 
-  testWidgets('tapping Dengar Bacaan Qari plays memorised ayahs in order',
-      (tester) async {
+  testWidgets('tapping Dengar Bacaan Qari plays memorised ayahs in order', (
+    tester,
+  ) async {
     // Tall viewport so the button isn't pushed off screen by 3 ayah cards.
     tester.view.physicalSize = const Size(1080, 3000);
     tester.view.devicePixelRatio = 1.0;
@@ -223,9 +221,7 @@ void main() {
     await tester.pumpWidget(
       _buildPage(
         player: fakePlayer,
-        repo: const _FakeHafazanRepository(
-          ayahs: [_ayah1, _ayah2, _ayah3],
-        ),
+        repo: const _FakeHafazanRepository(ayahs: [_ayah1, _ayah2, _ayah3]),
         group: _fullGroup,
       ),
     );
@@ -238,27 +234,29 @@ void main() {
   });
 
   testWidgets(
-      'only memorised ayahs are played — non-memorised range is excluded',
-      (tester) async {
-    final fakePlayer = _FakeAudioPlayer();
-    // Repo returns all 3 ayahs in range, but the group only has entries for 1 and 3.
-    await tester.pumpWidget(
-      _buildPage(
-        player: fakePlayer,
-        repo: const _FakeHafazanRepository(
-          ayahs: [_ayah1, _ayah2, _ayah3],
+    'only memorised ayahs are played — non-memorised range is excluded',
+    (tester) async {
+      final fakePlayer = _FakeAudioPlayer();
+      // Repo returns all 3 ayahs in range, but the group only has entries for 1 and 3.
+      await tester.pumpWidget(
+        _buildPage(
+          player: fakePlayer,
+          repo: const _FakeHafazanRepository(ayahs: [_ayah1, _ayah2, _ayah3]),
+          group: _partialGroup,
         ),
-        group: _partialGroup,
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Dengar Bacaan Qari'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Dengar Bacaan Qari'));
+      await tester.pumpAndSettle();
 
-    expect(fakePlayer.urlsSet, ['url-1', 'url-3'],
-        reason: 'ayah 2 is not in the memorised set and must be skipped');
-  });
+      expect(
+        fakePlayer.urlsSet,
+        ['url-1', 'url-3'],
+        reason: 'ayah 2 is not in the memorised set and must be skipped',
+      );
+    },
+  );
 
   testWidgets('leaving the page stops playback', (tester) async {
     final fakePlayer = _FakeAudioPlayer();
@@ -288,7 +286,9 @@ void main() {
     );
   });
 
-  testWidgets('Semak Bacaan button still works as a placeholder', (tester) async {
+  testWidgets('Semak Bacaan button still works as a placeholder', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _buildPage(
         player: _FakeAudioPlayer(),

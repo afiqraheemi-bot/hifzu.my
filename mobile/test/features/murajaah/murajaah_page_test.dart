@@ -7,32 +7,8 @@ import 'package:hifzu_mobile/features/bank_hafazan/application/bank_hafazan_prov
 import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/bank_entry.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/surah_hafalan_group.dart';
 import 'package:hifzu_mobile/features/child/application/child_providers.dart';
-import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
 import 'package:hifzu_mobile/features/murajaah/presentation/pages/murajaah_page.dart';
 import 'package:hifzu_mobile/features/murajaah/presentation/pages/surah_hafalan_detail_page.dart';
-import 'package:just_audio/just_audio.dart';
-
-// Minimal fake — prevents real just_audio platform channel calls in tests.
-class _FakeAudioPlayer implements AudioPlayer {
-  @override
-  Future<void> stop() async {}
-  @override
-  Future<Duration?> setUrl(
-    String url, {
-    Map<String, String>? headers,
-    dynamic tag,
-    Duration? initialPosition,
-    bool preload = true,
-  }) async => null;
-  @override
-  Future<void> play() async {}
-  @override
-  Future<void> dispose() async {}
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
-    '${invocation.memberName} not implemented',
-  );
-}
 
 void main() {
   testWidgets('Murajaah shows one compact card per surah without tabs', (
@@ -101,6 +77,8 @@ void main() {
     expect(find.text('Purata retensi'), findsOneWidget);
     expect(find.text('Murajaah seterusnya'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Semak Bacaan'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Semak Bacaan'));
     await tester.pump();
     expect(
