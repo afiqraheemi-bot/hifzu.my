@@ -1,0 +1,310 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/bank_entry.dart';
+import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/surah_hafalan_group.dart';
+import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
+import 'package:hifzu_mobile/features/hafazan/data/repositories/hafazan_repository_impl.dart';
+import 'package:hifzu_mobile/features/hafazan/domain/entities/hafazan_session.dart';
+import 'package:hifzu_mobile/features/hafazan/domain/entities/quran.dart';
+import 'package:hifzu_mobile/features/hafazan/domain/repositories/hafazan_repository.dart';
+import 'package:hifzu_mobile/features/murajaah/presentation/pages/surah_hafalan_detail_page.dart';
+import 'package:just_audio/just_audio.dart';
+
+// ---------------------------------------------------------------------------
+// Fake audio player — records calls without hitting the platform channel.
+// ---------------------------------------------------------------------------
+
+class _FakeAudioPlayer implements AudioPlayer {
+  final List<String> urlsSet = [];
+  int stopCallCount = 0;
+
+  @override
+  Future<void> stop() async => stopCallCount++;
+
+  @override
+  Future<Duration?> setUrl(
+    String url, {
+    Map<String, String>? headers,
+    dynamic tag,
+    Duration? initialPosition,
+    bool preload = true,
+  }) async {
+    urlsSet.add(url);
+    return null;
+  }
+
+  @override
+  Future<void> play() async {}
+
+  @override
+  Stream<PlayerState> get playerStateStream =>
+      Stream.value(PlayerState(false, ProcessingState.completed));
+
+  @override
+  Future<void> dispose() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
+    '${invocation.memberName} not implemented in _FakeAudioPlayer',
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Fake Hafazan repository — returns preset ayahs without hitting the network.
+// ---------------------------------------------------------------------------
+
+class _FakeHafazanRepository implements HafazanRepository {
+  const _FakeHafazanRepository({required this.ayahs});
+
+  final List<Ayah> ayahs;
+
+  @override
+  Future<List<Ayah>> getAyahs({
+    required String surahId,
+    required int from,
+    required int to,
+  }) async => ayahs.where((a) => a.number >= from && a.number <= to).toList();
+
+  @override
+  Future<List<Surah>> getSurahs() async => const [];
+
+  @override
+  Future<HafazanSession> startSession({
+    required String childId,
+    required String missionId,
+    required String surahId,
+    required int startAyah,
+    required int endAyah,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<HafazanSession> completeSession({
+    required String sessionId,
+    required int durationSeconds,
+    required List<Map<String, dynamic>> attempts,
+  }) => throw UnimplementedError();
+}
+
+// ---------------------------------------------------------------------------
+// Test fixtures
+// ---------------------------------------------------------------------------
+
+const _surahId = 'surah-112';
+
+const _entry1 = BankEntry(
+  id: 'b1',
+  status: 'memorized',
+  ayahId: 'ayah-1',
+  surahId: _surahId,
+  surahNumber: 112,
+  surahAyahCount: 4,
+  ayahNumber: 1,
+  ayahText: 'قُلۡ هُوَ ٱللَّهُ أَحَدٌ',
+  surahName: 'Al-Ikhlas',
+  surahNameArabic: 'الإخلاص',
+  nextRevisionAt: null,
+);
+
+const _entry2 = BankEntry(
+  id: 'b2',
+  status: 'memorized',
+  ayahId: 'ayah-2',
+  surahId: _surahId,
+  surahNumber: 112,
+  surahAyahCount: 4,
+  ayahNumber: 2,
+  ayahText: 'ٱللَّهُ ٱلصَّمَدُ',
+  surahName: 'Al-Ikhlas',
+  surahNameArabic: 'الإخلاص',
+  nextRevisionAt: null,
+);
+
+const _entry3 = BankEntry(
+  id: 'b3',
+  status: 'memorized',
+  ayahId: 'ayah-3',
+  surahId: _surahId,
+  surahNumber: 112,
+  surahAyahCount: 4,
+  ayahNumber: 3,
+  ayahText: 'لَمۡ يَلِدۡ وَلَمۡ يُولَدۡ',
+  surahName: 'Al-Ikhlas',
+  surahNameArabic: 'الإخلاص',
+  nextRevisionAt: null,
+);
+
+const _ayah1 = Ayah(
+  id: 'ayah-1',
+  number: 1,
+  text: 'قُلۡ هُوَ ٱللَّهُ أَحَدٌ',
+  audioUrl: 'url-1',
+);
+const _ayah2 = Ayah(
+  id: 'ayah-2',
+  number: 2,
+  text: 'ٱللَّهُ ٱلصَّمَدُ',
+  audioUrl: 'url-2',
+);
+const _ayah3 = Ayah(
+  id: 'ayah-3',
+  number: 3,
+  text: 'لَمۡ يَلِدۡ وَلَمۡ يُولَدۡ',
+  audioUrl: 'url-3',
+);
+
+const _fullGroup = SurahHafalanGroup(
+  number: 112,
+  name: 'Al-Ikhlas',
+  entries: [_entry1, _entry2, _entry3],
+);
+
+// Group where ayah 2 is NOT memorised — only entries for ayah 1 and 3.
+const _partialGroup = SurahHafalanGroup(
+  number: 112,
+  name: 'Al-Ikhlas',
+  entries: [_entry1, _entry3],
+);
+
+// ---------------------------------------------------------------------------
+// Helper
+// ---------------------------------------------------------------------------
+
+Widget _buildPage({
+  required _FakeAudioPlayer player,
+  required _FakeHafazanRepository repo,
+  required SurahHafalanGroup group,
+}) {
+  return ProviderScope(
+    overrides: [
+      qariAudioPlayerProvider.overrideWithValue(player),
+      hafazanRepositoryProvider.overrideWithValue(repo),
+    ],
+    child: MaterialApp(
+      home: SurahHafalanDetailPage(
+        surahId: _surahId,
+        initialGroup: group,
+      ),
+    ),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+void main() {
+  testWidgets('Dengar Bacaan Qari button is visible', (tester) async {
+    await tester.pumpWidget(
+      _buildPage(
+        player: _FakeAudioPlayer(),
+        repo: const _FakeHafazanRepository(ayahs: [_ayah1]),
+        group: const SurahHafalanGroup(
+          number: 112,
+          name: 'Al-Ikhlas',
+          entries: [_entry1],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dengar Bacaan Qari'), findsOneWidget);
+  });
+
+  testWidgets('tapping Dengar Bacaan Qari plays memorised ayahs in order',
+      (tester) async {
+    // Tall viewport so the button isn't pushed off screen by 3 ayah cards.
+    tester.view.physicalSize = const Size(1080, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final fakePlayer = _FakeAudioPlayer();
+    await tester.pumpWidget(
+      _buildPage(
+        player: fakePlayer,
+        repo: const _FakeHafazanRepository(
+          ayahs: [_ayah1, _ayah2, _ayah3],
+        ),
+        group: _fullGroup,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Dengar Bacaan Qari'));
+    await tester.pumpAndSettle();
+
+    expect(fakePlayer.urlsSet, ['url-1', 'url-2', 'url-3']);
+  });
+
+  testWidgets(
+      'only memorised ayahs are played — non-memorised range is excluded',
+      (tester) async {
+    final fakePlayer = _FakeAudioPlayer();
+    // Repo returns all 3 ayahs in range, but the group only has entries for 1 and 3.
+    await tester.pumpWidget(
+      _buildPage(
+        player: fakePlayer,
+        repo: const _FakeHafazanRepository(
+          ayahs: [_ayah1, _ayah2, _ayah3],
+        ),
+        group: _partialGroup,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Dengar Bacaan Qari'));
+    await tester.pumpAndSettle();
+
+    expect(fakePlayer.urlsSet, ['url-1', 'url-3'],
+        reason: 'ayah 2 is not in the memorised set and must be skipped');
+  });
+
+  testWidgets('leaving the page stops playback', (tester) async {
+    final fakePlayer = _FakeAudioPlayer();
+    await tester.pumpWidget(
+      _buildPage(
+        player: fakePlayer,
+        repo: const _FakeHafazanRepository(ayahs: [_ayah1]),
+        group: const SurahHafalanGroup(
+          number: 112,
+          name: 'Al-Ikhlas',
+          entries: [_entry1],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final stopCountBefore = fakePlayer.stopCallCount;
+
+    // Replace widget tree to trigger dispose() on _DetailBodyState.
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    await tester.pumpAndSettle();
+
+    expect(
+      fakePlayer.stopCallCount,
+      greaterThan(stopCountBefore),
+      reason: 'dispose() must call stop() when the page is left',
+    );
+  });
+
+  testWidgets('Semak Bacaan button still works as a placeholder', (tester) async {
+    await tester.pumpWidget(
+      _buildPage(
+        player: _FakeAudioPlayer(),
+        repo: const _FakeHafazanRepository(ayahs: [_ayah1]),
+        group: const SurahHafalanGroup(
+          number: 112,
+          name: 'Al-Ikhlas',
+          entries: [_entry1],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Semak Bacaan'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
+}
