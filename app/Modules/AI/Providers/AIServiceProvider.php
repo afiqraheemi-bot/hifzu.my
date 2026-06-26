@@ -2,13 +2,27 @@
 
 namespace App\Modules\AI\Providers;
 
+use App\Modules\AI\Application\Contracts\SttProvider;
+use App\Modules\AI\Application\Contracts\TajwidAssessmentService;
+use App\Modules\AI\Application\Services\AdvisoryTajwidAssessmentService;
+use App\Modules\AI\Infrastructure\Stt\DeepgramProvider;
+use App\Modules\AI\Infrastructure\Stt\GoogleSpeechProvider;
+use App\Modules\AI\Infrastructure\Stt\NullSttProvider;
 use Illuminate\Support\ServiceProvider;
 
 class AIServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Bind AI provider, prompt, transcription, and evaluation contracts here.
+        $this->app->bind(SttProvider::class, function ($app): SttProvider {
+            return match (config('stt.provider')) {
+                'deepgram' => $app->make(DeepgramProvider::class),
+                'google' => $app->make(GoogleSpeechProvider::class),
+                default => $app->make(NullSttProvider::class),
+            };
+        });
+
+        $this->app->bind(TajwidAssessmentService::class, AdvisoryTajwidAssessmentService::class);
     }
 
     public function boot(): void

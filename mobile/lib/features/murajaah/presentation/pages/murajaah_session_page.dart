@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
+import 'package:hifzu_mobile/core/analytics/pilot_analytics.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
-import 'package:hifzu_mobile/core/theme/hifzu_typography.dart';
 import 'package:hifzu_mobile/core/widgets/async_value_view.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_card.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_result_stat.dart';
+import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/murajaah/application/murajaah_providers.dart';
 
 class MurajaahSessionPage extends ConsumerWidget {
@@ -78,22 +79,21 @@ class MurajaahSessionPage extends ConsumerWidget {
                             children: [
                               AnimatedSwitcher(
                                 duration: const Duration(milliseconds: 180),
-                                child: Text(
-                                  value.hideText
-                                      ? 'Baca daripada ingatan'
-                                      : entry.ayahText,
-                                  key: ValueKey(value.hideText),
-                                  textAlign: TextAlign.center,
-                                  textDirection: value.hideText
-                                      ? TextDirection.ltr
-                                      : TextDirection.rtl,
-                                  style: value.hideText
-                                      ? const TextStyle(
+                                child: value.hideText
+                                    ? const Text(
+                                        'Baca daripada ingatan',
+                                        key: ValueKey(true),
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
                                           fontWeight: FontWeight.w700,
                                           color: HifzuPalette.muted,
-                                        )
-                                      : HifzuTypography.ayah(),
-                                ),
+                                        ),
+                                      )
+                                    : QuranText(
+                                        entry.ayahText,
+                                        key: const ValueKey(false),
+                                        textAlign: TextAlign.center,
+                                      ),
                               ),
                               if (!value.hideText &&
                                   entry.translation != null) ...[
@@ -118,9 +118,7 @@ class MurajaahSessionPage extends ConsumerWidget {
                         .read(murajaahFlowControllerProvider.notifier)
                         .toggleText(),
                     icon: Icon(
-                      value.hideText
-                          ? Icons.visibility
-                          : Icons.visibility_off,
+                      value.hideText ? Icons.visibility : Icons.visibility_off,
                     ),
                     label: Text(
                       value.hideText ? 'Tunjukkan ayat' : 'Sembunyikan ayat',
@@ -147,32 +145,68 @@ class MurajaahSessionPage extends ConsumerWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => ref
-                              .read(murajaahFlowControllerProvider.notifier)
-                              .markRecall(false),
-                          child: const Text('Perlu latihan'),
-                        ),
+                        child: attempt.recalled == false
+                            ? FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: HifzuPalette.danger,
+                                ),
+                                onPressed: () => ref
+                                    .read(murajaahFlowControllerProvider.notifier)
+                                    .markRecall(false),
+                                child: const Text('Perlu latihan'),
+                              )
+                            : OutlinedButton(
+                                onPressed: () => ref
+                                    .read(murajaahFlowControllerProvider.notifier)
+                                    .markRecall(false),
+                                child: const Text('Perlu latihan'),
+                              ),
                       ),
                       const SizedBox(width: HifzuSpacing.md),
                       Expanded(
-                        child: FilledButton(
-                          onPressed: () => ref
-                              .read(murajaahFlowControllerProvider.notifier)
-                              .markRecall(true),
-                          child: const Text('Saya ingat'),
-                        ),
+                        child: attempt.recalled == true
+                            ? FilledButton(
+                                onPressed: () => ref
+                                    .read(murajaahFlowControllerProvider.notifier)
+                                    .markRecall(true),
+                                child: const Text('Saya ingat'),
+                              )
+                            : OutlinedButton(
+                                onPressed: () => ref
+                                    .read(murajaahFlowControllerProvider.notifier)
+                                    .markRecall(true),
+                                child: const Text('Saya ingat'),
+                              ),
                       ),
                     ],
                   ),
+                  if (attempt.recalled == null) ...[
+                    const SizedBox(height: HifzuSpacing.xs),
+                    const Text(
+                      'Pilih tahap hafalan untuk teruskan.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: HifzuPalette.muted,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: HifzuSpacing.md),
                   FilledButton(
                     onPressed: !value.canAdvance
                         ? null
                         : value.isLast
-                        ? () => ref
-                              .read(murajaahFlowControllerProvider.notifier)
-                              .complete()
+                        ? () {
+                            ref.read(pilotAnalyticsProvider).logEvent(
+                              PilotEvent.murajaahSessionCompleted,
+                              properties: {
+                                'total_ayahs': value.attempts.length,
+                              },
+                            );
+                            ref
+                                .read(murajaahFlowControllerProvider.notifier)
+                                .complete();
+                          }
                         : () => ref
                               .read(murajaahFlowControllerProvider.notifier)
                               .next(),
@@ -242,13 +276,13 @@ class _ResultView extends StatelessWidget {
                 Expanded(
                   child: HifzuResultStat(
                     boldText: '${accuracy.toStringAsFixed(0)}%',
-                    mutedText: ' recall',
+                    mutedText: ' penilaian',
                   ),
                 ),
                 Expanded(
                   child: HifzuResultStat(
                     boldText: '$repetitions',
-                    mutedText: ' repetitions',
+                    mutedText: ' ulangan',
                   ),
                 ),
                 Expanded(

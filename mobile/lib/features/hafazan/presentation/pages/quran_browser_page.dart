@@ -4,10 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
-import 'package:hifzu_mobile/core/theme/hifzu_typography.dart';
 import 'package:hifzu_mobile/core/widgets/async_value_view.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_card.dart';
-import 'package:hifzu_mobile/features/auth/presentation/widgets/auth_ui.dart';
+import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
 import 'package:hifzu_mobile/features/hafazan/domain/entities/quran.dart';
 
@@ -33,39 +32,34 @@ class QuranBrowserPage extends ConsumerWidget {
           icon: const Icon(Icons.arrow_back_rounded),
         ),
       ),
-      body: AuthBackground(
-        child: SafeArea(
-          top: false,
-          child: AsyncValueView(
-            value: ref.watch(surahsProvider),
-            onRetry: () => ref.invalidate(surahsProvider),
-            data: (surahs) => ListView.builder(
-              padding: const EdgeInsets.fromLTRB(
-                HifzuSpacing.lg,
-                HifzuSpacing.md,
-                HifzuSpacing.lg,
-                HifzuSpacing.xxl,
-              ),
-              itemCount: surahs.length + 1,
-              itemBuilder: (context, index) {
-                if (index == 0) {
-                  return const Padding(
-                    padding: EdgeInsets.only(bottom: HifzuSpacing.md),
-                    child: _QuranBrowserHeader(),
-                  );
-                }
-                final surah = surahs[index - 1];
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: HifzuSpacing.sm),
-                  child: _SurahTile(
-                    surah: surah,
-                    onTap: () =>
-                        context.push('/quran/surahs/${surah.id}', extra: surah),
-                  ),
-                );
-              },
-            ),
+      body: AsyncValueView(
+        value: ref.watch(surahsProvider),
+        onRetry: () => ref.invalidate(surahsProvider),
+        data: (surahs) => ListView.builder(
+          padding: const EdgeInsets.fromLTRB(
+            HifzuSpacing.lg,
+            HifzuSpacing.md,
+            HifzuSpacing.lg,
+            HifzuSpacing.xxl,
           ),
+          itemCount: surahs.length + 1,
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return const Padding(
+                padding: EdgeInsets.only(bottom: HifzuSpacing.md),
+                child: _QuranBrowserHeader(),
+              );
+            }
+            final surah = surahs[index - 1];
+            return Padding(
+              padding: const EdgeInsets.only(bottom: HifzuSpacing.sm),
+              child: _SurahTile(
+                surah: surah,
+                onTap: () =>
+                    context.push('/quran/surahs/${surah.id}', extra: surah),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -77,23 +71,39 @@ class _QuranBrowserHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return HifzuCard(
-      color: HifzuPalette.softPurple,
+    return Container(
+      padding: const EdgeInsets.all(HifzuSpacing.xl),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [HifzuPalette.purple, HifzuPalette.deepPurple],
+        ),
+        borderRadius: BorderRadius.circular(HifzuRadii.xl),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x286C4CF1),
+            blurRadius: 20,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
       child: Row(
         children: [
           Container(
-            width: 46,
-            height: 46,
+            width: 52,
+            height: 52,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.72),
+              color: Colors.white.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(HifzuRadii.md),
             ),
             child: const Icon(
               Icons.menu_book_rounded,
-              color: HifzuPalette.deepPurple,
+              color: Colors.white,
+              size: 28,
             ),
           ),
-          const SizedBox(width: HifzuSpacing.md),
+          const SizedBox(width: HifzuSpacing.lg),
           const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,15 +111,19 @@ class _QuranBrowserHeader extends StatelessWidget {
                 Text(
                   'Senarai Surah',
                   style: TextStyle(
-                    color: HifzuPalette.ink,
+                    color: Colors.white,
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
                   ),
                 ),
                 SizedBox(height: HifzuSpacing.xs),
                 Text(
                   'Baca dan semak semua surah Al-Quran.',
-                  style: TextStyle(color: HifzuPalette.muted, fontSize: 13),
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 13,
+                  ),
                 ),
               ],
             ),
@@ -158,13 +172,10 @@ class _SurahTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  QuranText(
                     surah.nameArabic,
-                    textDirection: TextDirection.rtl,
-                    textAlign: TextAlign.right,
-                    style: HifzuTypography.ayahPreview(
-                      color: HifzuPalette.deepPurple,
-                    ).copyWith(fontSize: 24),
+                    size: QuranTextSize.preview,
+                    color: HifzuPalette.deepPurple,
                   ),
                   const SizedBox(height: HifzuSpacing.xs),
                   Text(
@@ -185,6 +196,11 @@ class _SurahTile extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: HifzuPalette.muted,
+              size: 20,
             ),
           ],
         ),

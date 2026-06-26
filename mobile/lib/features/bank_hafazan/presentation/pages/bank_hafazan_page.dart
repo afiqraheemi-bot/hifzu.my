@@ -13,18 +13,6 @@ import 'package:hifzu_mobile/features/bank_hafazan/application/bank_hafazan_prov
 import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/surah_hafalan_group.dart';
 import 'package:hifzu_mobile/features/child/application/child_providers.dart';
 
-class BankHafazanPage extends ConsumerWidget {
-  const BankHafazanPage({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Senarai Hafalan')),
-      body: const BankHafazanContent(),
-    );
-  }
-}
-
 class BankHafazanContent extends ConsumerWidget {
   const BankHafazanContent({super.key});
 
@@ -32,7 +20,7 @@ class BankHafazanContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final childId = ref.watch(selectedChildProvider);
     return childId == null
-        ? const Center(child: Text('Select a child first.'))
+        ? const Center(child: Text('Pilih pelajar dahulu.'))
         : AsyncValueView(
             value: ref.watch(bankEntriesProvider(childId)),
             onRetry: () => ref.invalidate(bankEntriesProvider(childId)),

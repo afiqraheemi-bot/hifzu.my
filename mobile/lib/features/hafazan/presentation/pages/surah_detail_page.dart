@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
-import 'package:hifzu_mobile/core/theme/hifzu_typography.dart';
 import 'package:hifzu_mobile/core/widgets/async_value_view.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_card.dart';
+import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/auth/presentation/widgets/auth_ui.dart';
 import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
 import 'package:hifzu_mobile/features/hafazan/domain/entities/quran.dart';
@@ -93,10 +93,10 @@ class _SurahHeader extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text(
+          QuranText(
             surah.nameArabic,
-            textDirection: TextDirection.rtl,
-            style: HifzuTypography.ayah(color: Colors.white, size: 34),
+            color: Colors.white,
+            textAlign: TextAlign.center,
           ),
           const SizedBox(height: HifzuSpacing.sm),
           Text(
@@ -141,12 +141,7 @@ class _AyahCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: HifzuSpacing.md),
-          Text(
-            ayah.text,
-            textAlign: TextAlign.right,
-            textDirection: TextDirection.rtl,
-            style: HifzuTypography.ayah(size: 30),
-          ),
+          QuranText(ayah.text, textAlign: TextAlign.right),
         ],
       ),
     );

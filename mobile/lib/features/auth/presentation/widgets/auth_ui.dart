@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
+import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
 
+/// Soft gradient background used across all auth screens.
 class AuthBackground extends StatelessWidget {
   const AuthBackground({required this.child, super.key});
 
@@ -13,13 +15,15 @@ class AuthBackground extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFF6F2FF), HifzuPalette.cream],
+          colors: [Color(0xFFF0ECFF), HifzuPalette.cream],
+          stops: [0.0, 0.55],
         ),
       ),
       child: Stack(
         children: [
-          const Positioned(top: -70, right: -60, child: _Glow(size: 150)),
-          const Positioned(bottom: 60, left: -80, child: _Glow(size: 130)),
+          const Positioned(top: -80, right: -70, child: _GlowOrb(size: 180)),
+          const Positioned(bottom: 80, left: -90, child: _GlowOrb(size: 150)),
+          const Positioned(top: 120, left: -40, child: _GlowOrb(size: 90, opacity: 0.06)),
           child,
         ],
       ),
@@ -27,24 +31,26 @@ class AuthBackground extends StatelessWidget {
   }
 }
 
-class _Glow extends StatelessWidget {
-  const _Glow({required this.size});
+class _GlowOrb extends StatelessWidget {
+  const _GlowOrb({required this.size, this.opacity = 0.09});
 
   final double size;
+  final double opacity;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: size,
       height: size,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Color(0x147257D8),
+        color: HifzuPalette.purple.withValues(alpha: opacity),
       ),
     );
   }
 }
 
+/// Premium frosted-glass card for auth forms.
 class AuthCard extends StatelessWidget {
   const AuthCard({required this.child, super.key});
 
@@ -53,16 +59,21 @@ class AuthCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(HifzuSpacing.xxl),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: const Color(0xFFE7E0F7)),
+        color: Colors.white.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(HifzuRadii.xl),
+        border: Border.all(color: HifzuPalette.border),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x147257D8),
-            blurRadius: 32,
-            offset: Offset(0, 14),
+            color: Color(0x116C4CF1),
+            blurRadius: 40,
+            offset: Offset(0, 16),
+          ),
+          BoxShadow(
+            color: Color(0x08241F4B),
+            blurRadius: 8,
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -71,6 +82,7 @@ class AuthCard extends StatelessWidget {
   }
 }
 
+/// Pill-shaped trust signal used on the onboarding screen.
 class TrustPill extends StatelessWidget {
   const TrustPill({required this.icon, required this.label, super.key});
 
@@ -80,53 +92,23 @@ class TrustPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.82),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: HifzuPalette.lavender),
+        color: Colors.white.withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(HifzuRadii.pill),
+        border: Border.all(color: HifzuPalette.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 17, color: HifzuPalette.purple),
-          const SizedBox(width: 7),
+          Icon(icon, size: 16, color: HifzuPalette.purple),
+          const SizedBox(width: HifzuSpacing.sm),
           Text(
             label,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class AuthErrorBanner extends StatelessWidget {
-  const AuthErrorBanner({required this.message, super.key});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFEEEE),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.info_outline_rounded,
-            color: Color(0xFFB83A52),
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(color: Color(0xFF8E2940)),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: HifzuPalette.ink,
             ),
           ),
         ],
@@ -135,8 +117,51 @@ class AuthErrorBanner extends StatelessWidget {
   }
 }
 
+/// Inline error banner shown below form fields on auth failure.
+class AuthErrorBanner extends StatelessWidget {
+  const AuthErrorBanner({required this.message, super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: HifzuSpacing.lg,
+        vertical: HifzuSpacing.md,
+      ),
+      decoration: BoxDecoration(
+        color: HifzuPalette.dangerSoft,
+        borderRadius: BorderRadius.circular(HifzuRadii.md),
+        border: Border.all(color: HifzuPalette.danger.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.error_outline_rounded,
+            color: HifzuPalette.danger,
+            size: 18,
+          ),
+          const SizedBox(width: HifzuSpacing.sm),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: Color(0xFFB91C1C),
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Hero illustration on the onboarding screen.
 class AuthIllustration extends StatelessWidget {
-  const AuthIllustration({this.height = 280, super.key});
+  const AuthIllustration({this.height = 220, super.key});
 
   final double height;
 
@@ -147,6 +172,61 @@ class AuthIllustration extends StatelessWidget {
       height: height,
       fit: BoxFit.contain,
       semanticLabel: 'A parent supporting two children learning Quran together',
+      errorBuilder: (_, _, _) => _FallbackIllustration(height: height),
+    );
+  }
+}
+
+/// Vector fallback if the asset image is unavailable.
+class _FallbackIllustration extends StatelessWidget {
+  const _FallbackIllustration({required this.height});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Background glow
+          Container(
+            width: height * 0.8,
+            height: height * 0.8,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: HifzuPalette.softPurple,
+            ),
+          ),
+          // Quran icon
+          Icon(
+            Icons.menu_book_rounded,
+            size: height * 0.36,
+            color: HifzuPalette.purple,
+          ),
+          // Stars
+          Positioned(
+            top: height * 0.08,
+            right: height * 0.14,
+            child: const Icon(Icons.star_rounded, size: 14, color: HifzuPalette.teal),
+          ),
+          Positioned(
+            bottom: height * 0.1,
+            left: height * 0.1,
+            child: const Icon(Icons.star_rounded, size: 10, color: HifzuPalette.purple),
+          ),
+          Positioned(
+            top: height * 0.2,
+            left: height * 0.06,
+            child: Icon(
+              Icons.star_rounded,
+              size: 8,
+              color: HifzuPalette.muted.withValues(alpha: 0.5),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

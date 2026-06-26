@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/ai_recitation/application/arabic_speech_recognizer.dart';
+import 'package:hifzu_mobile/features/ai_recitation/application/recitation_audio_recorder.dart';
 import 'package:hifzu_mobile/features/ai_recitation/data/repositories/recitation_assessment_repository_impl.dart';
 import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_assessment.dart';
 import 'package:hifzu_mobile/features/ai_recitation/domain/repositories/recitation_assessment_repository.dart';
@@ -95,6 +97,8 @@ class _FakeSpeechRecognizer implements ArabicSpeechRecognizer {
     : _transcripts = List.of(transcripts);
 
   final List<String> _transcripts;
+  @override
+  RecitationSpeechMetadata? get lastMetadata => null;
   int listenCount = 0;
   int stopCount = 0;
   int cancelCount = 0;
@@ -119,15 +123,23 @@ class _FakeRecitationAssessmentRepository
     implements RecitationAssessmentRepository {
   String? lastTargetText;
   String? lastTranscript;
+  RecitationSpeechMetadata? lastSpeechMetadata;
+  List<RecitationTargetAyah> lastTargetAyahs = const [];
 
   @override
   Future<RecitationAssessment> assess({
     required String targetText,
     required String transcript,
+    List<RecitationTargetAyah> targetAyahs = const [],
+    int? surahNumber,
+    int? ayahNumber,
     String? ayahId,
+    RecitationSpeechMetadata? speechMetadata,
   }) async {
     lastTargetText = targetText;
     lastTranscript = transcript;
+    lastSpeechMetadata = speechMetadata;
+    lastTargetAyahs = targetAyahs;
     return const RecitationAssessment(
       targetText: 'قل هو الله أحد',
       transcript: 'قل هو الرحمن أحد',
@@ -159,10 +171,87 @@ class _FakeRecitationAssessmentRepository
         ),
       ],
       errors: [
-        RecitationErrorLocation(index: 2, target: 'الله', spoken: 'الرحمن'),
+        RecitationErrorLocation(
+          index: 2,
+          ayah: 1,
+          target: 'الله',
+          spoken: 'الرحمن',
+          errorType: 'incorrect_word',
+          severity: 'critical',
+          confidence: 0.9,
+        ),
+      ],
+      ayahs: [
+        RecitationAyahAssessment(
+          ayah: 1,
+          targetText: 'قل هو الله أحد',
+          spokenText: 'قل هو الرحمن أحد',
+          status: 'incorrect',
+          confidence: 0.75,
+          words: [
+            RecitationWordAssessment(
+              index: 0,
+              ayah: 1,
+              target: 'قل',
+              spoken: 'قل',
+              isCorrect: true,
+            ),
+            RecitationWordAssessment(
+              index: 1,
+              ayah: 1,
+              target: 'هو',
+              spoken: 'هو',
+              isCorrect: true,
+            ),
+            RecitationWordAssessment(
+              index: 2,
+              ayah: 1,
+              target: 'الله',
+              spoken: 'الرحمن',
+              isCorrect: false,
+              errorType: 'incorrect_word',
+              severity: 'critical',
+            ),
+            RecitationWordAssessment(
+              index: 3,
+              ayah: 1,
+              target: 'أحد',
+              spoken: 'أحد',
+              isCorrect: true,
+            ),
+          ],
+          errors: [
+            RecitationErrorLocation(
+              index: 2,
+              ayah: 1,
+              target: 'الله',
+              spoken: 'الرحمن',
+              errorType: 'incorrect_word',
+              severity: 'critical',
+              confidence: 0.9,
+            ),
+          ],
+        ),
       ],
     );
   }
+
+  @override
+  Future<RecitationAssessment> assessAudio({
+    required String targetText,
+    required RecordedRecitationAudio audio,
+    List<RecitationTargetAyah> targetAyahs = const [],
+    int? surahNumber,
+    int? ayahNumber,
+    String? ayahId,
+  }) => assess(
+    targetText: targetText,
+    transcript: 'backend transcript',
+    targetAyahs: targetAyahs,
+    surahNumber: surahNumber,
+    ayahNumber: ayahNumber,
+    ayahId: ayahId,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -293,6 +382,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Dengar Bacaan Qari'), findsOneWidget);
+    expect(find.byType(QuranText), findsOneWidget);
   });
 
   testWidgets('tapping Dengar Bacaan Qari plays memorised ayahs in order', (
@@ -501,9 +591,11 @@ void main() {
       expect(recognizer.stopCount, 2);
       expect(assessmentRepository.lastTranscript, 'قل هو الرحمن أحد');
       expect(assessmentRepository.lastTargetText, 'قُلۡ هُوَ ٱللَّهُ أَحَدٌ');
-      expect(find.text('Keputusan semak bacaan'), findsOneWidget);
+      expect(assessmentRepository.lastTargetAyahs.single.ayah, 1);
       expect(find.text('75%'), findsOneWidget);
-      expect(find.textContaining('Perkataan 3'), findsOneWidget);
+      expect(find.text('Ayah 1'), findsWidgets);
+      expect(find.text('Lafaz tidak sepadan'), findsOneWidget);
+      expect(find.text('Butiran ayah'), findsOneWidget);
     },
   );
 }

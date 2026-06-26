@@ -1,10 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_assessment.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
+import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 abstract interface class ArabicSpeechRecognizer {
+  RecitationSpeechMetadata? get lastMetadata;
   Future<String> listen();
   Future<void> stop();
   Future<void> cancel();
@@ -17,6 +21,11 @@ class SpeechToTextArabicSpeechRecognizer implements ArabicSpeechRecognizer {
   final SpeechToText _speech;
   Completer<String>? _active;
   String _latestWords = '';
+  RecitationSpeechMetadata? _latestMetadata;
+  Stopwatch? _sessionTimer;
+
+  @override
+  RecitationSpeechMetadata? get lastMetadata => _latestMetadata;
 
   @override
   Future<String> listen() async {
@@ -25,6 +34,8 @@ class SpeechToTextArabicSpeechRecognizer implements ArabicSpeechRecognizer {
     }
 
     _latestWords = '';
+    _latestMetadata = null;
+    _sessionTimer = Stopwatch()..start();
     final completer = Completer<String>();
     _active = completer;
 
@@ -55,6 +66,20 @@ class SpeechToTextArabicSpeechRecognizer implements ArabicSpeechRecognizer {
     await _speech.listen(
       onResult: (result) {
         _latestWords = result.recognizedWords;
+        _latestMetadata = _metadataFromResult(result);
+        if (kDebugMode) {
+          debugPrint(
+            'SemakBacaan STT result: '
+            'raw_transcript="${result.recognizedWords}", '
+            'confidence=${result.confidence}, '
+            'final=${result.finalResult}, '
+            'alternatives=${result.alternates.map((a) => {'transcript': a.recognizedWords, 'confidence': a.confidence}).toList()}, '
+            'timestamps=unavailable, '
+            'phonemes=unavailable, '
+            'forced_alignment=unavailable, '
+            'raw_audio_duration=unavailable',
+          );
+        }
         if (result.finalResult && !completer.isCompleted) {
           completer.complete(_latestWords.trim());
         }
@@ -84,6 +109,7 @@ class SpeechToTextArabicSpeechRecognizer implements ArabicSpeechRecognizer {
       }
       return transcript.trim();
     } finally {
+      _sessionTimer?.stop();
       _active = null;
     }
   }
@@ -93,6 +119,29 @@ class SpeechToTextArabicSpeechRecognizer implements ArabicSpeechRecognizer {
 
   @override
   Future<void> cancel() => _speech.cancel();
+
+  RecitationSpeechMetadata _metadataFromResult(SpeechRecognitionResult result) {
+    final elapsed = _sessionTimer?.elapsed;
+    final alternatives = result.alternates
+        .map(
+          (alternate) => RecitationTranscriptAlternative(
+            transcript: alternate.recognizedWords,
+            confidence: alternate.hasConfidenceRating
+                ? alternate.confidence
+                : null,
+          ),
+        )
+        .where((alternative) => alternative.transcript.trim().isNotEmpty)
+        .toList();
+
+    return RecitationSpeechMetadata(
+      transcriptConfidence: result.hasConfidenceRating
+          ? result.confidence
+          : null,
+      alternatives: alternatives,
+      duration: elapsed,
+    );
+  }
 }
 
 final arabicSpeechRecognizerProvider =

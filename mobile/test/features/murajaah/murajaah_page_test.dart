@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
+import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/application/bank_hafazan_providers.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/bank_entry.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/surah_hafalan_group.dart';
@@ -66,11 +67,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('surah-card-112')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Ayah Arabic 1'), findsOneWidget);
-    expect(find.text('Ayah Arabic 2'), findsOneWidget);
+    expect(find.byType(QuranText), findsNWidgets(2));
     expect(
-      tester.getTopLeft(find.text('Ayah Arabic 1')).dy,
-      lessThan(tester.getTopLeft(find.text('Ayah Arabic 2')).dy),
+      tester.getTopLeft(find.text('Ayah 1')).dy,
+      lessThan(tester.getTopLeft(find.text('Ayah 2')).dy),
     );
     expect(find.text('Purata retensi'), findsOneWidget);
     expect(find.text('Murajaah seterusnya'), findsOneWidget);

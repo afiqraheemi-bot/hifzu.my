@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
 import 'package:hifzu_mobile/features/hafazan/domain/entities/quran.dart';
 import 'package:hifzu_mobile/features/hafazan/presentation/pages/quran_browser_page.dart';
@@ -30,7 +31,7 @@ void main() {
     expect(find.text('Senarai Surah'), findsOneWidget);
     expect(find.text('Al-Fatihah'), findsOneWidget);
     expect(find.text('7 ayat'), findsOneWidget);
-    expect(find.text('الفاتحة'), findsOneWidget);
+    expect(find.byType(QuranText), findsOneWidget);
     expect(find.text('7 ayahs'), findsNothing);
   });
 
@@ -65,10 +66,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('الفاتحة'), findsWidgets);
+    expect(find.byType(QuranText), findsNWidgets(3));
     expect(find.text('Al-Fatihah'), findsNothing);
-    expect(find.text('بسم الله الرحمن الرحيم'), findsOneWidget);
-    expect(find.text('الحمد لله رب العالمين'), findsOneWidget);
     expect(find.text('In the name of Allah'), findsNothing);
     expect(find.text('All praise is for Allah'), findsNothing);
   });

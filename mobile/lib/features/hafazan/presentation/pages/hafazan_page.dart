@@ -4,11 +4,14 @@ import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
-import 'package:hifzu_mobile/core/theme/hifzu_typography.dart';
 import 'package:hifzu_mobile/core/widgets/async_value_view.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_card.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_page.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_result_stat.dart';
+import 'package:hifzu_mobile/core/widgets/quran_text.dart';
+import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_assessment.dart';
+import 'package:hifzu_mobile/features/ai_recitation/presentation/widgets/semak_bacaan_result.dart';
+import 'package:hifzu_mobile/features/ai_recitation/presentation/widgets/semak_bacaan_sheet.dart';
 import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
 import 'package:hifzu_mobile/features/mission/application/mission_providers.dart';
 import 'package:just_audio/just_audio.dart';
@@ -24,6 +27,45 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
   bool _audioLoading = false;
   AudioPlayer? _audioPlayer;
 
+  void _openCurrentAyahCheck(HafazanFlowState value) {
+    final target =
+        value.mission.surahs.isEmpty ? null : value.mission.surahs.first;
+    final ayah = value.current.ayah;
+    final surahName = target?.name ?? 'Surah';
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => SemakBacaanSheet(
+        title: 'Semak Bacaan Ayat Ini',
+        contextCard: HifzuCard(
+          color: HifzuPalette.surfaceAlt,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                surahName,
+                style: const TextStyle(
+                  color: HifzuPalette.ink,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                'Ayah ${ayah.number}',
+                style: const TextStyle(color: HifzuPalette.muted),
+              ),
+              const SizedBox(height: HifzuSpacing.md),
+              QuranText(ayah.text, size: QuranTextSize.preview),
+            ],
+          ),
+        ),
+        targetText: ayah.text,
+        targetAyahs: [RecitationTargetAyah(ayah: ayah.number, text: ayah.text)],
+        resultBuilder: (a) => SemakBacaanResult(assessment: a),
+      ),
+    );
+  }
+
   Future<void> _listen(String? url) async {
     if (url == null || url.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -35,7 +77,6 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
     setState(() => _audioLoading = true);
     try {
       final player = ref.read(hafazanAudioPlayerProvider);
-      // Always stop first so switching ayahs mid-playback plays the new one.
       await player.stop();
       await player.setUrl(url);
       await player.play();
@@ -59,11 +100,8 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
   @override
   Widget build(BuildContext context) {
     final flow = ref.watch(hafazanFlowControllerProvider);
-    // Keep the player alive while the page is mounted.
     _audioPlayer = ref.watch(hafazanAudioPlayerProvider);
 
-    // Stop audio and reset loading state when the user moves to a different
-    // ayah or the session completes.
     ref.listen<AsyncValue<HafazanFlowState>>(hafazanFlowControllerProvider, (
       prev,
       next,
@@ -80,6 +118,7 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
         if (mounted) setState(() => _audioLoading = false);
       }
     });
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Hafazan'),
@@ -122,7 +161,8 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(HifzuRadii.pill),
                       child: LinearProgressIndicator(
-                        value: (value.currentIndex + 1) / value.attempts.length,
+                        value:
+                            (value.currentIndex + 1) / value.attempts.length,
                         minHeight: 8,
                         backgroundColor: HifzuPalette.softPurple,
                         valueColor: const AlwaysStoppedAnimation<Color>(
@@ -149,22 +189,21 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
                               children: [
                                 AnimatedSwitcher(
                                   duration: const Duration(milliseconds: 180),
-                                  child: Text(
-                                    value.hideText
-                                        ? 'Baca daripada ingatan'
-                                        : attempt.ayah.text,
-                                    key: ValueKey(value.hideText),
-                                    textAlign: TextAlign.center,
-                                    textDirection: value.hideText
-                                        ? TextDirection.ltr
-                                        : TextDirection.rtl,
-                                    style: value.hideText
-                                        ? const TextStyle(
+                                  child: value.hideText
+                                      ? const Text(
+                                          'Baca daripada ingatan',
+                                          key: ValueKey(true),
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
                                             fontWeight: FontWeight.w700,
                                             color: HifzuPalette.muted,
-                                          )
-                                        : HifzuTypography.ayah(),
-                                  ),
+                                          ),
+                                        )
+                                      : QuranText(
+                                          attempt.ayah.text,
+                                          key: const ValueKey(false),
+                                          textAlign: TextAlign.center,
+                                        ),
                                 ),
                                 if (!value.hideText &&
                                     attempt.ayah.translation != null) ...[
@@ -184,27 +223,45 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
                       ),
                     ),
                     const SizedBox(height: HifzuSpacing.lg),
+                    OutlinedButton.icon(
+                      onPressed: _audioLoading
+                          ? null
+                          : () => _listen(attempt.ayah.audioUrl),
+                      icon: _audioLoading
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.volume_up_rounded),
+                      label: const Text('Dengar'),
+                    ),
+                    const SizedBox(height: HifzuSpacing.sm),
+                    OutlinedButton.icon(
+                      onPressed: () => _openCurrentAyahCheck(value),
+                      icon: const Icon(Icons.mic_none_rounded),
+                      label: const Text('Semak Bacaan'),
+                    ),
+                    const SizedBox(height: HifzuSpacing.xs),
                     Row(
                       children: [
                         Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _audioLoading
-                                ? null
-                                : () => _listen(attempt.ayah.audioUrl),
-                            icon: _audioLoading
-                                ? const SizedBox.square(
-                                    dimension: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.volume_up_outlined),
-                            label: const Text('Dengar'),
+                          child: TextButton.icon(
+                            onPressed: () {
+                              ref
+                                  .read(hafazanFlowControllerProvider.notifier)
+                                  .repeat();
+                              _listen(attempt.ayah.audioUrl);
+                            },
+                            icon: const Icon(Icons.replay, size: 16),
+                            label: Text(
+                              'Ulang · ${attempt.repetitions}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: HifzuSpacing.md),
                         Expanded(
-                          child: OutlinedButton.icon(
+                          child: TextButton.icon(
                             onPressed: () => ref
                                 .read(hafazanFlowControllerProvider.notifier)
                                 .toggleText(),
@@ -212,26 +269,18 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
                               value.hideText
                                   ? Icons.visibility
                                   : Icons.visibility_off,
+                              size: 16,
                             ),
                             label: Text(
                               value.hideText
                                   ? 'Tunjukkan ayat'
                                   : 'Sembunyikan ayat',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: HifzuSpacing.md),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        ref
-                            .read(hafazanFlowControllerProvider.notifier)
-                            .repeat();
-                        _listen(attempt.ayah.audioUrl);
-                      },
-                      icon: const Icon(Icons.replay),
-                      label: Text('Ulang · ${attempt.repetitions}'),
                     ),
                     const SizedBox(height: HifzuSpacing.xl),
                     const Text(
@@ -246,24 +295,60 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
                     Row(
                       children: [
                         Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => ref
-                                .read(hafazanFlowControllerProvider.notifier)
-                                .markRecall(false),
-                            child: const Text('Perlu latihan'),
-                          ),
+                          child: attempt.recalled == false
+                              ? FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: HifzuPalette.danger,
+                                  ),
+                                  onPressed: () => ref
+                                      .read(
+                                        hafazanFlowControllerProvider.notifier,
+                                      )
+                                      .markRecall(false),
+                                  child: const Text('Perlu latihan'),
+                                )
+                              : OutlinedButton(
+                                  onPressed: () => ref
+                                      .read(
+                                        hafazanFlowControllerProvider.notifier,
+                                      )
+                                      .markRecall(false),
+                                  child: const Text('Perlu latihan'),
+                                ),
                         ),
                         const SizedBox(width: HifzuSpacing.md),
                         Expanded(
-                          child: FilledButton(
-                            onPressed: () => ref
-                                .read(hafazanFlowControllerProvider.notifier)
-                                .markRecall(true),
-                            child: const Text('Saya ingat'),
-                          ),
+                          child: attempt.recalled == true
+                              ? FilledButton(
+                                  onPressed: () => ref
+                                      .read(
+                                        hafazanFlowControllerProvider.notifier,
+                                      )
+                                      .markRecall(true),
+                                  child: const Text('Saya ingat'),
+                                )
+                              : OutlinedButton(
+                                  onPressed: () => ref
+                                      .read(
+                                        hafazanFlowControllerProvider.notifier,
+                                      )
+                                      .markRecall(true),
+                                  child: const Text('Saya ingat'),
+                                ),
                         ),
                       ],
                     ),
+                    if (attempt.recalled == null) ...[
+                      const SizedBox(height: HifzuSpacing.xs),
+                      const Text(
+                        'Pilih tahap hafalan untuk teruskan.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: HifzuPalette.muted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: HifzuSpacing.md),
                     FilledButton(
                       onPressed: !value.canAdvance
@@ -276,7 +361,7 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
                                 .read(hafazanFlowControllerProvider.notifier)
                                 .next(),
                       child: Text(
-                        value.isLast ? 'Selesaikan sesi' : 'Ayat seterusnya',
+                        value.isLast ? 'Selesai Hafazan' : 'Ayat seterusnya',
                       ),
                     ),
                   ],

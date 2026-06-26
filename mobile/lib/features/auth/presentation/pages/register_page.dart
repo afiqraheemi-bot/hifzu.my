@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
+import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_logo.dart';
 import 'package:hifzu_mobile/features/auth/application/auth_controller.dart';
 import 'package:hifzu_mobile/features/auth/presentation/widgets/auth_ui.dart';
@@ -34,12 +35,16 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
+
     return Scaffold(
       body: AuthBackground(
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.symmetric(
+                horizontal: HifzuSpacing.xxl,
+                vertical: HifzuSpacing.lg,
+              ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 460),
                 child: Column(
@@ -58,7 +63,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                         const SizedBox(width: 48),
                       ],
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: HifzuSpacing.xxl),
                     AuthCard(
                       child: Form(
                         key: _formKey,
@@ -68,36 +73,40 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                             Text(
                               'Mulakan bersama Hifzu',
                               textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(
-                                    color: HifzuPalette.ink,
-                                    fontWeight: FontWeight.w900,
-                                  ),
+                              style:
+                                  Theme.of(context).textTheme.headlineSmall
+                                      ?.copyWith(
+                                        color: HifzuPalette.ink,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: -0.3,
+                                      ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: HifzuSpacing.sm),
                             const Text(
                               'Cipta akaun ibu bapa. Profil anak ditambah selepas ini.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: HifzuPalette.muted,
+                                fontSize: 13,
                                 height: 1.4,
                               ),
                             ),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: HifzuSpacing.xxl),
                             TextFormField(
                               controller: _name,
                               textInputAction: TextInputAction.next,
                               autofillHints: const [AutofillHints.name],
                               decoration: const InputDecoration(
                                 labelText: 'Nama ibu atau bapa',
-                                prefixIcon: Icon(Icons.person_outline_rounded),
+                                prefixIcon:
+                                    Icon(Icons.person_outline_rounded),
                               ),
-                              validator: (value) =>
-                                  value == null || value.trim().length < 2
-                                  ? 'Masukkan nama anda.'
-                                  : null,
+                              validator: (v) =>
+                                  v == null || v.trim().length < 2
+                                      ? 'Masukkan nama anda.'
+                                      : null,
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: HifzuSpacing.md),
                             TextFormField(
                               controller: _email,
                               keyboardType: TextInputType.emailAddress,
@@ -107,12 +116,12 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                                 labelText: 'E-mel',
                                 prefixIcon: Icon(Icons.mail_outline_rounded),
                               ),
-                              validator: (value) =>
-                                  value == null || !value.contains('@')
-                                  ? 'Masukkan alamat e-mel yang sah.'
-                                  : null,
+                              validator: (v) =>
+                                  v == null || !v.contains('@')
+                                      ? 'Masukkan alamat e-mel yang sah.'
+                                      : null,
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: HifzuSpacing.md),
                             TextFormField(
                               controller: _password,
                               obscureText: !_showPassword,
@@ -137,12 +146,12 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                                   ),
                                 ),
                               ),
-                              validator: (value) =>
-                                  value == null || value.length < 8
-                                  ? 'Gunakan sekurang-kurangnya 8 aksara.'
-                                  : null,
+                              validator: (v) =>
+                                  v == null || v.length < 8
+                                      ? 'Gunakan sekurang-kurangnya 8 aksara.'
+                                      : null,
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: HifzuSpacing.md),
                             TextFormField(
                               controller: _confirmation,
                               obscureText: !_showPassword,
@@ -150,17 +159,18 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                               onFieldSubmitted: (_) => _submit(auth.isLoading),
                               decoration: const InputDecoration(
                                 labelText: 'Sahkan kata laluan',
-                                prefixIcon: Icon(Icons.verified_user_outlined),
+                                prefixIcon:
+                                    Icon(Icons.verified_user_outlined),
                               ),
-                              validator: (value) => value != _password.text
+                              validator: (v) => v != _password.text
                                   ? 'Kata laluan tidak sepadan.'
                                   : null,
                             ),
                             if (auth.hasError) ...[
-                              const SizedBox(height: 16),
+                              const SizedBox(height: HifzuSpacing.lg),
                               AuthErrorBanner(message: auth.error.toString()),
                             ],
-                            const SizedBox(height: 20),
+                            const SizedBox(height: HifzuSpacing.xl),
                             FilledButton(
                               onPressed: auth.isLoading
                                   ? null
@@ -175,23 +185,27 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                                     )
                                   : const Text('Cipta Akaun Percuma'),
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: HifzuSpacing.md),
                             const Text(
                               'Dengan mendaftar, anda bersetuju untuk menggunakan Hifzu bagi tujuan pembelajaran keluarga.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: HifzuPalette.muted,
                                 fontSize: 11,
-                                height: 1.4,
+                                height: 1.5,
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: HifzuSpacing.sm),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Text('Sudah mempunyai akaun?'),
+                                const Text(
+                                  'Sudah mempunyai akaun?',
+                                  style: TextStyle(fontSize: 13),
+                                ),
                                 TextButton(
-                                  onPressed: () => context.go(AppRoutes.login),
+                                  onPressed: () =>
+                                      context.go(AppRoutes.login),
                                   child: const Text('Log masuk'),
                                 ),
                               ],

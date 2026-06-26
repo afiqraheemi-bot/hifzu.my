@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
+import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_logo.dart';
 import 'package:hifzu_mobile/features/auth/presentation/widgets/auth_ui.dart';
 
@@ -15,18 +16,24 @@ class OnboardingPage extends StatelessWidget {
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+              padding: const EdgeInsets.fromLTRB(
+                HifzuSpacing.xxl,
+                HifzuSpacing.lg,
+                HifzuSpacing.xxl,
+                HifzuSpacing.xxxl,
+              ),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
+                constraints: const BoxConstraints(maxWidth: 480),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Align(
                       alignment: Alignment.centerLeft,
-                      child: HifzuLogo.compact(),
+                      child: HifzuLogo.compact(height: 26),
                     ),
-                    const SizedBox(height: 20),
-                    const AuthIllustration(height: 160),
+                    const SizedBox(height: HifzuSpacing.xxl),
+                    const AuthIllustration(height: 200),
+                    const SizedBox(height: HifzuSpacing.xxl),
                     Text(
                       'Temani anak menghafaz,\nsatu ayat pada satu masa.',
                       textAlign: TextAlign.center,
@@ -34,29 +41,29 @@ class OnboardingPage extends StatelessWidget {
                           ?.copyWith(
                             color: HifzuPalette.ink,
                             fontWeight: FontWeight.w900,
-                            height: 1.18,
+                            height: 1.2,
                             letterSpacing: -0.8,
                           ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: HifzuSpacing.md),
                     const Text(
                       'Rutin hafazan yang ringkas, menyeronokkan dan mudah dipantau oleh ibu bapa.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: HifzuPalette.muted,
-                        fontSize: 16,
-                        height: 1.5,
+                        fontSize: 15,
+                        height: 1.55,
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: HifzuSpacing.xxl),
                     const Wrap(
                       alignment: WrapAlignment.center,
-                      spacing: 8,
-                      runSpacing: 8,
+                      spacing: HifzuSpacing.sm,
+                      runSpacing: HifzuSpacing.sm,
                       children: [
                         TrustPill(
                           icon: Icons.timer_outlined,
-                          label: '5-10 minit sehari',
+                          label: '5–10 minit sehari',
                         ),
                         TrustPill(
                           icon: Icons.family_restroom_rounded,
@@ -68,15 +75,34 @@ class OnboardingPage extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: HifzuSpacing.xxxl),
                     FilledButton(
                       onPressed: () => context.go(AppRoutes.register),
                       child: const Text('Mulakan Perjalanan Anak'),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: HifzuSpacing.md),
                     TextButton(
                       onPressed: () => context.go(AppRoutes.login),
                       child: const Text('Saya sudah mempunyai akaun'),
+                    ),
+                    const SizedBox(height: HifzuSpacing.xl),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: const [
+                        Icon(
+                          Icons.shield_outlined,
+                          size: 15,
+                          color: HifzuPalette.muted,
+                        ),
+                        SizedBox(width: HifzuSpacing.xs),
+                        Text(
+                          'Data keluarga anda dilindungi sepenuhnya',
+                          style: TextStyle(
+                            color: HifzuPalette.muted,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

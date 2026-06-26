@@ -25,7 +25,9 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: BankHafazanPage()),
+        child: const MaterialApp(
+          home: Scaffold(body: BankHafazanContent()),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -61,6 +63,6 @@ BankEntry _entry(String id, int surahNumber, String surahName, int ayah) =>
       ayahText: '$surahName ayah $ayah',
       surahName: surahName,
       surahNameArabic: surahName,
-      nextRevisionAt: DateTime(2026, 6, 20),
+      nextRevisionAt: DateTime(2099, 1, 1),
       retentionScore: 80,
     );

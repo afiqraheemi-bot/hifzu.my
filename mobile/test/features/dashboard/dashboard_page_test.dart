@@ -1,0 +1,465 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hifzu_mobile/core/pwa/pwa_install_provider.dart';
+import 'package:hifzu_mobile/core/pwa/pwa_install_service.dart';
+import 'package:hifzu_mobile/core/widgets/hifzu_logo.dart';
+import 'package:hifzu_mobile/features/bank_hafazan/application/bank_hafazan_providers.dart';
+import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/bank_entry.dart';
+import 'package:hifzu_mobile/features/child/application/child_providers.dart';
+import 'package:hifzu_mobile/features/child/domain/entities/child.dart';
+import 'package:hifzu_mobile/features/dashboard/application/dashboard_providers.dart';
+import 'package:hifzu_mobile/features/dashboard/domain/entities/dashboard_summary.dart';
+import 'package:hifzu_mobile/features/dashboard/presentation/pages/dashboard_page.dart';
+import 'package:hifzu_mobile/features/mission/application/mission_providers.dart';
+import 'package:hifzu_mobile/features/mission/domain/entities/mission.dart';
+
+void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+
+  for (final width in [360.0, 390.0, 430.0, 768.0]) {
+    testWidgets('dashboard stays minimal without overflow at ${width}px', (
+      tester,
+    ) async {
+      await binding.setSurfaceSize(Size(width, 820));
+      addTearDown(() => binding.setSurfaceSize(null));
+
+      final container = ProviderContainer(
+        overrides: [
+          childrenProvider.overrideWith((ref) async => const [_longNameChild]),
+          dashboardProvider('child-1').overrideWith(
+            (ref) async => const DashboardSummary(
+              totalXp: 25,
+              currentStreak: 3,
+              masteredAyahs: 2,
+              memorizedAyahs: 4,
+              dueMurajaah: 2,
+            ),
+          ),
+          activeMissionProvider(
+            'child-1',
+          ).overrideWith((ref) async => _mission),
+          bankEntriesProvider(
+            'child-1',
+          ).overrideWith((ref) async => _bankEntries),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(selectedChildProvider.notifier).select('child-1');
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: DashboardPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HifzuLogo), findsOneWidget);
+      expect(find.text(_longNameChild.name), findsOneWidget);
+      final switcherSize = tester.getSize(find.text(_longNameChild.name));
+      expect(switcherSize.height, lessThanOrEqualTo(20));
+      expect(find.text('An-Nas'), findsOneWidget);
+      expect(find.text('Ayah 1-4'), findsOneWidget);
+      expect(find.text('Sambung Hafazan'), findsOneWidget);
+      expect(find.text('2 ayat perlu dimurajaah hari ini'), findsOneWidget);
+      expect(find.text('Anggaran masa: 5 minit'), findsOneWidget);
+      expect(find.text('Mula Murajaah'), findsOneWidget);
+      expect(find.text('Ayat dihafal'), findsOneWidget);
+      expect(find.text('Surah dihafal'), findsOneWidget);
+      expect(find.text('Buka'), findsOneWidget);
+
+      expect(find.text('Seterusnya'), findsNothing);
+      expect(find.text('Teruskan hari ini'), findsNothing);
+      expect(find.text('Semak Bacaan'), findsNothing);
+      expect(find.text('Misi aktif'), findsNothing);
+      expect(find.text('Murajaah hari ini'), findsNothing);
+      expect(find.text('Hari berturut-turut'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('dashboard stat cards have equal dimensions', (tester) async {
+    await binding.setSurfaceSize(const Size(360, 820));
+    addTearDown(() => binding.setSurfaceSize(null));
+
+    final container = ProviderContainer(
+      overrides: [
+        childrenProvider.overrideWith((ref) async => const [_longNameChild]),
+        dashboardProvider('child-1').overrideWith(
+          (ref) async => const DashboardSummary(
+            totalXp: 25,
+            currentStreak: 3,
+            masteredAyahs: 2,
+            memorizedAyahs: 4,
+            dueMurajaah: 0,
+          ),
+        ),
+        activeMissionProvider('child-1').overrideWith((ref) async => _mission),
+        bankEntriesProvider(
+          'child-1',
+        ).overrideWith((ref) async => _multiSurahBankEntries),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(selectedChildProvider.notifier).select('child-1');
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: DashboardPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final ayatCard = tester.getSize(
+      find
+          .ancestor(
+            of: find.text('Ayat dihafal'),
+            matching: find.byType(SizedBox),
+          )
+          .first,
+    );
+    final surahCard = tester.getSize(
+      find
+          .ancestor(
+            of: find.text('Surah dihafal'),
+            matching: find.byType(SizedBox),
+          )
+          .first,
+    );
+
+    expect(ayatCard.width, surahCard.width);
+    expect(ayatCard.height, surahCard.height);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Hari berturut-turut'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dashboard shows no-murajaah and create-mission states', (
+    tester,
+  ) async {
+    await binding.setSurfaceSize(const Size(390, 820));
+    addTearDown(() => binding.setSurfaceSize(null));
+
+    final container = ProviderContainer(
+      overrides: [
+        childrenProvider.overrideWith((ref) async => const [_longNameChild]),
+        dashboardProvider('child-1').overrideWith(
+          (ref) async => const DashboardSummary(
+            totalXp: 0,
+            currentStreak: 0,
+            masteredAyahs: 0,
+            memorizedAyahs: 0,
+            dueMurajaah: 0,
+          ),
+        ),
+        activeMissionProvider('child-1').overrideWith((ref) async => null),
+        bankEntriesProvider('child-1').overrideWith((ref) async => const []),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(selectedChildProvider.notifier).select('child-1');
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: DashboardPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cipta Misi Hafazan'), findsOneWidget);
+    expect(find.text('Tiada murajaah hari ini'), findsOneWidget);
+    expect(find.text('Mula Murajaah'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('student switcher opens sheet and updates selected student', (
+    tester,
+  ) async {
+    await binding.setSurfaceSize(const Size(360, 820));
+    addTearDown(() => binding.setSurfaceSize(null));
+
+    final container = ProviderContainer(
+      overrides: [
+        childrenProvider.overrideWith(
+          (ref) async => const [_longNameChild, _secondChild],
+        ),
+        dashboardProvider('child-1').overrideWith(
+          (ref) async => const DashboardSummary(
+            totalXp: 25,
+            currentStreak: 3,
+            masteredAyahs: 2,
+            memorizedAyahs: 4,
+            dueMurajaah: 0,
+          ),
+        ),
+        dashboardProvider('child-2').overrideWith(
+          (ref) async => const DashboardSummary(
+            totalXp: 0,
+            currentStreak: 0,
+            masteredAyahs: 0,
+            memorizedAyahs: 0,
+            dueMurajaah: 0,
+          ),
+        ),
+        activeMissionProvider('child-1').overrideWith((ref) async => _mission),
+        activeMissionProvider('child-2').overrideWith((ref) async => null),
+        bankEntriesProvider(
+          'child-1',
+        ).overrideWith((ref) async => _bankEntries),
+        bankEntriesProvider('child-2').overrideWith((ref) async => const []),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(selectedChildProvider.notifier).select('child-1');
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: DashboardPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final logoLeft = tester.getTopLeft(find.byType(HifzuLogo)).dx;
+    final switcherLeft = tester.getTopLeft(find.text(_longNameChild.name)).dx;
+    final switcherRight = tester.getTopRight(find.text(_longNameChild.name)).dx;
+    expect(logoLeft, lessThan(switcherLeft));
+    expect(switcherRight, lessThanOrEqualTo(344));
+
+    await tester.tap(find.text(_longNameChild.name));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pilih Pelajar'), findsOneWidget);
+    await tester.tap(find.text(_secondChild.name));
+    await tester.pumpAndSettle();
+
+    expect(find.text(_secondChild.name), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dashboard can render with install banner', (tester) async {
+    await binding.setSurfaceSize(const Size(390, 820));
+    addTearDown(() => binding.setSurfaceSize(null));
+
+    final pwaService = _FakePwaInstallService(
+      const PwaInstallState(
+        shouldShow: true,
+        isInstalled: false,
+        mode: PwaInstallMode.nativePrompt,
+      ),
+    );
+    addTearDown(pwaService.dispose);
+
+    await _pumpDashboard(tester, pwaService);
+
+    expect(find.text('Pasang HIFZU di telefon anda'), findsOneWidget);
+    expect(find.text('Pasang aplikasi'), findsOneWidget);
+    expect(find.text('Nanti'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('"Nanti" hides install banner', (tester) async {
+    await binding.setSurfaceSize(const Size(390, 820));
+    addTearDown(() => binding.setSurfaceSize(null));
+
+    final pwaService = _FakePwaInstallService(
+      const PwaInstallState(
+        shouldShow: true,
+        isInstalled: false,
+        mode: PwaInstallMode.nativePrompt,
+      ),
+    );
+    addTearDown(pwaService.dispose);
+
+    await _pumpDashboard(tester, pwaService);
+    await tester.tap(find.text('Nanti'));
+    await tester.pumpAndSettle();
+
+    expect(pwaService.dismissCount, 1);
+    expect(find.text('Pasang HIFZU di telefon anda'), findsNothing);
+  });
+
+  testWidgets('already installed mode hides install banner', (tester) async {
+    await binding.setSurfaceSize(const Size(390, 820));
+    addTearDown(() => binding.setSurfaceSize(null));
+
+    final pwaService = _FakePwaInstallService(
+      const PwaInstallState(shouldShow: false, isInstalled: true),
+    );
+    addTearDown(pwaService.dispose);
+
+    await _pumpDashboard(tester, pwaService);
+
+    expect(find.text('Pasang HIFZU di telefon anda'), findsNothing);
+  });
+
+  testWidgets('iOS fallback instruction renders', (tester) async {
+    await binding.setSurfaceSize(const Size(390, 820));
+    addTearDown(() => binding.setSurfaceSize(null));
+
+    final pwaService = _FakePwaInstallService(
+      const PwaInstallState(
+        shouldShow: true,
+        isInstalled: false,
+        mode: PwaInstallMode.iosInstructions,
+      ),
+    );
+    addTearDown(pwaService.dispose);
+
+    await _pumpDashboard(tester, pwaService);
+    await tester.tap(find.text('Pasang aplikasi'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Untuk pasang HIFZU:'), findsOneWidget);
+    expect(find.text('Tekan butang Share'), findsOneWidget);
+    expect(find.text('Pilih "Add to Home Screen"'), findsOneWidget);
+    expect(find.text('Tekan Add'), findsOneWidget);
+    expect(pwaService.installCount, 0);
+  });
+}
+
+Future<void> _pumpDashboard(
+  WidgetTester tester,
+  PwaInstallService pwaService,
+) async {
+  final container = ProviderContainer(
+    overrides: [
+      pwaInstallServiceProvider.overrideWithValue(pwaService),
+      childrenProvider.overrideWith((ref) async => const [_longNameChild]),
+      dashboardProvider('child-1').overrideWith(
+        (ref) async => const DashboardSummary(
+          totalXp: 25,
+          currentStreak: 3,
+          masteredAyahs: 2,
+          memorizedAyahs: 4,
+          dueMurajaah: 0,
+        ),
+      ),
+      activeMissionProvider('child-1').overrideWith((ref) async => _mission),
+      bankEntriesProvider('child-1').overrideWith((ref) async => _bankEntries),
+    ],
+  );
+  addTearDown(container.dispose);
+  container.read(selectedChildProvider.notifier).select('child-1');
+
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(home: DashboardPage()),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+const _longNameChild = Child(
+  id: 'child-1',
+  name: 'Aisyah Nur Qurratu Ain',
+  totalXp: 0,
+  learningLevel: 'beginner',
+);
+
+const _secondChild = Child(
+  id: 'child-2',
+  name: 'Omar',
+  totalXp: 0,
+  learningLevel: 'beginner',
+);
+
+const _mission = Mission(
+  id: 'mission-1',
+  title: 'Misi An-Nas',
+  status: 'active',
+  surahs: [
+    MissionSurah(
+      surahId: 'surah-114',
+      startAyah: 1,
+      endAyah: 4,
+      name: 'An-Nas',
+    ),
+  ],
+);
+
+final _bankEntries = [
+  BankEntry(
+    id: 'bank-1',
+    status: 'memorized',
+    ayahId: 'ayah-1',
+    surahId: 'surah-114',
+    surahNumber: 114,
+    surahAyahCount: 6,
+    ayahNumber: 1,
+    ayahText: 'قل أعوذ برب الناس',
+    surahName: 'An-Nas',
+    surahNameArabic: 'الناس',
+    nextRevisionAt: DateTime(2026, 6, 18),
+  ),
+  BankEntry(
+    id: 'bank-2',
+    status: 'mastered',
+    ayahId: 'ayah-2',
+    surahId: 'surah-114',
+    surahNumber: 114,
+    surahAyahCount: 6,
+    ayahNumber: 2,
+    ayahText: 'ملك الناس',
+    surahName: 'An-Nas',
+    surahNameArabic: 'الناس',
+    nextRevisionAt: DateTime(2026, 6, 18),
+  ),
+];
+
+final _multiSurahBankEntries = [
+  ..._bankEntries,
+  BankEntry(
+    id: 'bank-3',
+    status: 'memorized',
+    ayahId: 'ayah-3',
+    surahId: 'surah-113',
+    surahNumber: 113,
+    surahAyahCount: 5,
+    ayahNumber: 1,
+    ayahText: 'قل أعوذ برب الفلق',
+    surahName: 'Al-Falaq',
+    surahNameArabic: 'الفلق',
+    nextRevisionAt: DateTime(2026, 6, 18),
+  ),
+];
+
+class _FakePwaInstallService implements PwaInstallService {
+  _FakePwaInstallService(this._state);
+
+  final _controller = StreamController<PwaInstallState>.broadcast();
+  PwaInstallState _state;
+  int dismissCount = 0;
+  int installCount = 0;
+
+  @override
+  PwaInstallState get state => _state;
+
+  @override
+  Stream<PwaInstallState> get changes => _controller.stream;
+
+  @override
+  Future<void> dismiss() async {
+    dismissCount++;
+    _state = const PwaInstallState.hidden();
+    _controller.add(_state);
+  }
+
+  @override
+  Future<PwaInstallResult> install() async {
+    installCount++;
+    _state = const PwaInstallState.hidden();
+    _controller.add(_state);
+    return PwaInstallResult.accepted;
+  }
+
+  void dispose() {
+    _controller.close();
+  }
+}

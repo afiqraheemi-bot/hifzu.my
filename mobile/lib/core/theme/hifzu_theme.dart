@@ -3,9 +3,6 @@ import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_typography.dart';
 
-/// The active HIFZU light theme. Visually equivalent to the previous
-/// inline `ThemeData` in `HifzuApp`, plus a `CardTheme` so [HifzuCard] and
-/// Material `Card`s share consistent rounding/elevation.
 final ThemeData hifzuLightTheme = ThemeData(
   colorScheme: ColorScheme.fromSeed(
     seedColor: HifzuPalette.purple,
@@ -23,7 +20,7 @@ final ThemeData hifzuLightTheme = ThemeData(
     elevation: 0,
     surfaceTintColor: Colors.transparent,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(HifzuRadii.lg),
+      borderRadius: BorderRadius.circular(HifzuRadii.xl), // 24px per spec
       side: const BorderSide(color: HifzuPalette.border),
     ),
     margin: EdgeInsets.zero,
@@ -43,7 +40,7 @@ final ThemeData hifzuLightTheme = ThemeData(
     ),
   ),
   navigationBarTheme: NavigationBarThemeData(
-    height: 72,
+    height: 66,
     elevation: 0,
     backgroundColor: HifzuPalette.surface,
     indicatorColor: HifzuPalette.softPurple,
@@ -53,7 +50,7 @@ final ThemeData hifzuLightTheme = ThemeData(
         color: states.contains(WidgetState.selected)
             ? HifzuPalette.deepPurple
             : HifzuPalette.muted,
-        fontSize: 12,
+        fontSize: 11,
         fontWeight: states.contains(WidgetState.selected)
             ? FontWeight.w700
             : FontWeight.w600,
@@ -64,7 +61,7 @@ final ThemeData hifzuLightTheme = ThemeData(
         color: states.contains(WidgetState.selected)
             ? HifzuPalette.deepPurple
             : HifzuPalette.muted,
-        size: 23,
+        size: 22,
       ),
     ),
   ),
@@ -74,15 +71,15 @@ final ThemeData hifzuLightTheme = ThemeData(
     fillColor: HifzuPalette.surfaceAlt,
     contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
     border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(HifzuRadii.md + 2),
+      borderRadius: BorderRadius.circular(HifzuRadii.lg),
       borderSide: const BorderSide(color: HifzuPalette.border),
     ),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(HifzuRadii.md + 2),
+      borderRadius: BorderRadius.circular(HifzuRadii.lg),
       borderSide: const BorderSide(color: HifzuPalette.border),
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(HifzuRadii.md + 2),
+      borderRadius: BorderRadius.circular(HifzuRadii.lg),
       borderSide: const BorderSide(color: HifzuPalette.purple, width: 2),
     ),
   ),
@@ -92,7 +89,7 @@ final ThemeData hifzuLightTheme = ThemeData(
       foregroundColor: Colors.white,
       minimumSize: const Size.fromHeight(52),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(HifzuRadii.md + 2),
+        borderRadius: BorderRadius.circular(HifzuRadii.lg), // 20px per spec
       ),
       textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
     ),
@@ -103,7 +100,7 @@ final ThemeData hifzuLightTheme = ThemeData(
       side: const BorderSide(color: HifzuPalette.border),
       minimumSize: const Size(48, 48),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(HifzuRadii.md + 2),
+        borderRadius: BorderRadius.circular(HifzuRadii.lg),
       ),
       textStyle: const TextStyle(fontWeight: FontWeight.w700),
     ),
@@ -124,10 +121,6 @@ final ThemeData hifzuLightTheme = ThemeData(
   ),
 );
 
-/// HIFZU dark theme — "dark mode ready" per the design system, mirroring
-/// [hifzuLightTheme]'s shapes/spacing with the dark palette tokens.
-/// Not activated by default (see `HifzuApp.themeMode`); provided so dark
-/// mode can be turned on without a follow-up design pass.
 final ThemeData hifzuDarkTheme = ThemeData(
   colorScheme: ColorScheme.fromSeed(
     seedColor: HifzuPalette.darkPrimary,
@@ -146,7 +139,7 @@ final ThemeData hifzuDarkTheme = ThemeData(
     elevation: 0,
     surfaceTintColor: Colors.transparent,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(HifzuRadii.lg),
+      borderRadius: BorderRadius.circular(HifzuRadii.xl),
       side: const BorderSide(color: HifzuPalette.darkBorder),
     ),
     margin: EdgeInsets.zero,
@@ -155,11 +148,11 @@ final ThemeData hifzuDarkTheme = ThemeData(
     style: FilledButton.styleFrom(
       backgroundColor: HifzuPalette.darkPrimary,
       foregroundColor: HifzuPalette.darkBackground,
-      minimumSize: const Size.fromHeight(56),
+      minimumSize: const Size.fromHeight(52),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(HifzuRadii.md + 2),
+        borderRadius: BorderRadius.circular(HifzuRadii.lg),
       ),
-      textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
     ),
   ),
   outlinedButtonTheme: OutlinedButtonThemeData(
@@ -168,7 +161,7 @@ final ThemeData hifzuDarkTheme = ThemeData(
       side: const BorderSide(color: HifzuPalette.darkBorder),
       minimumSize: const Size(48, 48),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(HifzuRadii.md + 2),
+        borderRadius: BorderRadius.circular(HifzuRadii.lg),
       ),
       textStyle: const TextStyle(fontWeight: FontWeight.w700),
     ),

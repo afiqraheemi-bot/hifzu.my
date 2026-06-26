@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hifzu_mobile/core/analytics/pilot_analytics.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
 import 'package:hifzu_mobile/core/widgets/child_picker_sheet.dart';
@@ -13,10 +14,9 @@ class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
 
   Future<void> _logout(WidgetRef ref) async {
+    ref.read(pilotAnalyticsProvider).logEvent(PilotEvent.logout);
     await ref.read(authControllerProvider.notifier).logout();
-    // Reset in-memory child selection so the next login starts clean.
     ref.invalidate(selectedChildProvider);
-    // Router redirect handles navigation to /welcome automatically.
   }
 
   @override
@@ -30,19 +30,106 @@ class ProfilePage extends ConsumerWidget {
         child: ListView(
           padding: HifzuPageInsets.list,
           children: [
-            // ── Auth user card ──────────────────────────────────
+            // ── Child profile hero ────────────────────────────────────────────
+            HifzuCard(
+              padding: const EdgeInsets.all(HifzuSpacing.xxl),
+              child: Column(
+                children: [
+                  Container(
+                    width: 80,
+                    height: 80,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [HifzuPalette.purple, HifzuPalette.deepPurple],
+                      ),
+                      shape: BoxShape.circle,
+                    ),
+                    child: child?.name.isNotEmpty == true
+                        ? Center(
+                            child: Text(
+                              child!.name[0].toUpperCase(),
+                              style: const TextStyle(
+                                fontSize: 32,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          )
+                        : const Icon(
+                            Icons.person_rounded,
+                            size: 40,
+                            color: Colors.white,
+                          ),
+                  ),
+                  const SizedBox(height: HifzuSpacing.lg),
+                  Text(
+                    child?.name ?? 'Tiada profil dipilih',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      color: HifzuPalette.ink,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  if (child != null) ...[
+                    const SizedBox(height: HifzuSpacing.xs),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: HifzuSpacing.md,
+                        vertical: HifzuSpacing.xs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: HifzuPalette.softPurple,
+                        borderRadius: BorderRadius.circular(HifzuRadii.pill),
+                      ),
+                      child: Text(
+                        '${child.totalXp} XP · ${child.learningLevel}',
+                        style: const TextStyle(
+                          color: HifzuPalette.deepPurple,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: HifzuSpacing.md),
+            OutlinedButton.icon(
+              onPressed: () => showChildPickerSheet(context, ref),
+              icon: const Icon(Icons.switch_account_outlined),
+              label: const Text('Tukar pelajar'),
+            ),
+            const SizedBox(height: HifzuSpacing.lg),
+
+            // ── Auth user info ────────────────────────────────────────────────
             if (user != null) ...[
+              const _SectionLabel(label: 'Akaun'),
+              const SizedBox(height: HifzuSpacing.sm),
               HifzuCard(
                 child: Row(
                   children: [
-                    CircleAvatar(
-                      backgroundColor: HifzuPalette.softPurple,
-                      foregroundColor: HifzuPalette.purple,
-                      child: Text(
-                        user.name.isNotEmpty
-                            ? user.name[0].toUpperCase()
-                            : '?',
-                        style: const TextStyle(fontWeight: FontWeight.w800),
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: const BoxDecoration(
+                        color: HifzuPalette.softPurple,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Text(
+                          user.name.isNotEmpty
+                              ? user.name[0].toUpperCase()
+                              : '?',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: HifzuPalette.purple,
+                            fontSize: 16,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: HifzuSpacing.md),
@@ -54,6 +141,7 @@ class ProfilePage extends ConsumerWidget {
                             user.name,
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
+                              fontSize: 14,
                               color: HifzuPalette.ink,
                             ),
                           ),
@@ -70,56 +158,12 @@ class ProfilePage extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: HifzuSpacing.md),
+              const SizedBox(height: HifzuSpacing.lg),
             ],
 
-            // ── Selected child card ──────────────────────────────
-            HifzuCard(
-              padding: const EdgeInsets.all(HifzuSpacing.xxl),
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 34,
-                    backgroundColor: HifzuPalette.softPurple,
-                    foregroundColor: HifzuPalette.purple,
-                    child: child?.name.isNotEmpty == true
-                        ? Text(
-                            child!.name[0].toUpperCase(),
-                            style: const TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          )
-                        : const Icon(Icons.person_rounded, size: 34),
-                  ),
-                  const SizedBox(height: HifzuSpacing.lg),
-                  Text(
-                    child?.name ?? 'Tiada profil dipilih',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: HifzuPalette.ink,
-                    ),
-                  ),
-                  if (child != null) ...[
-                    const SizedBox(height: HifzuSpacing.xs),
-                    Text(
-                      '${child.totalXp} XP · ${child.learningLevel}',
-                      style: const TextStyle(color: HifzuPalette.muted),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: HifzuSpacing.md),
-            OutlinedButton.icon(
-              onPressed: () => showChildPickerSheet(context, ref),
-              icon: const Icon(Icons.switch_account_outlined),
-              label: const Text('Tukar pelajar'),
-            ),
+            // ── Logout ────────────────────────────────────────────────────────
+            const _SectionLabel(label: 'Sesi'),
             const SizedBox(height: HifzuSpacing.sm),
-
-            // ── Logout ──────────────────────────────────────────
             OutlinedButton.icon(
               onPressed: () => _logout(ref),
               style: OutlinedButton.styleFrom(
@@ -129,21 +173,20 @@ class ProfilePage extends ConsumerWidget {
               icon: const Icon(Icons.logout_rounded),
               label: const Text('Log Keluar'),
             ),
-            const SizedBox(height: HifzuSpacing.md),
+            const SizedBox(height: HifzuSpacing.xxxl),
 
-            // ── Branding footer ─────────────────────────────────
-            HifzuCard(
-              child: Row(
+            // ── Branding ─────────────────────────────────────────────────────
+            const Center(
+              child: Column(
                 children: [
-                  const HifzuLogo.compact(height: 24),
-                  const SizedBox(width: HifzuSpacing.lg),
-                  Expanded(
-                    child: Text(
-                      'Hafazan yang tersusun, murajaah yang konsisten.',
-                      textAlign: TextAlign.right,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: HifzuPalette.muted,
-                      ),
+                  HifzuLogo.compact(height: 22),
+                  SizedBox(height: HifzuSpacing.xs),
+                  Text(
+                    'Memorize Better.',
+                    style: TextStyle(
+                      color: HifzuPalette.muted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -151,6 +194,25 @@ class ProfilePage extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label.toUpperCase(),
+      style: const TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.w800,
+        color: HifzuPalette.muted,
+        letterSpacing: 1.0,
       ),
     );
   }

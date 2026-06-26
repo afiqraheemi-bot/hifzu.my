@@ -10,6 +10,7 @@ use App\Modules\Dashboard\Providers\DashboardServiceProvider;
 use App\Modules\Hafazan\Providers\HafazanServiceProvider;
 use App\Modules\Mission\Providers\MissionServiceProvider;
 use App\Modules\Murajaah\Providers\MurajaahServiceProvider;
+use App\Modules\Pilot\Providers\PilotServiceProvider;
 use Illuminate\Support\AggregateServiceProvider;
 
 class ModulesServiceProvider extends AggregateServiceProvider
@@ -23,5 +24,6 @@ class ModulesServiceProvider extends AggregateServiceProvider
         BankHafazanServiceProvider::class,
         MurajaahServiceProvider::class,
         DashboardServiceProvider::class,
+        PilotServiceProvider::class,
     ];
 }

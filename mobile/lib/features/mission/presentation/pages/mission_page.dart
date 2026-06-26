@@ -33,7 +33,7 @@ class MissionPage extends ConsumerWidget {
         label: const Text('Misi Baharu'),
       ),
       body: childId == null
-          ? const Center(child: Text('Select a child first.'))
+          ? const Center(child: Text('Pilih pelajar dahulu.'))
           : AsyncValueView(
               value: ref.watch(missionsProvider(childId)),
               onRetry: () => ref.invalidate(missionsProvider(childId)),

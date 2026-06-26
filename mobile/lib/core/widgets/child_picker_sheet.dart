@@ -5,12 +5,10 @@ import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
 import 'package:hifzu_mobile/features/child/application/child_providers.dart';
+import 'package:hifzu_mobile/features/child/domain/entities/child.dart';
+import 'package:hifzu_mobile/features/mission/application/mission_providers.dart';
+import 'package:hifzu_mobile/features/mission/domain/entities/mission.dart';
 
-/// Shows a modal bottom sheet for selecting or adding a child profile.
-///
-/// [parentContext] is the context from the calling screen — used for
-/// GoRouter navigation so the sheet can push to Create Child while
-/// guaranteeing the router is reachable.
 void showChildPickerSheet(BuildContext parentContext, WidgetRef ref) {
   showModalBottomSheet<void>(
     context: parentContext,
@@ -34,151 +32,247 @@ class _ChildPickerSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final children = ref.watch(childrenProvider);
     final selectedId = ref.watch(selectedChildProvider);
+    final bottomPadding = MediaQuery.paddingOf(context).bottom;
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.5,
-      minChildSize: 0.35,
-      maxChildSize: 0.85,
-      builder: (_, controller) => Container(
-        decoration: const BoxDecoration(
-          color: HifzuPalette.surface,
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(HifzuRadii.xl),
-          ),
-        ),
-        child: Column(
-          children: [
-            // Drag handle
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: HifzuSpacing.md),
-              child: Container(
-                width: 36,
+    return FractionallySizedBox(
+      heightFactor: 0.6,
+      alignment: Alignment.bottomCenter,
+      child: Material(
+        color: HifzuPalette.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+        clipBehavior: Clip.antiAlias,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              const SizedBox(height: HifzuSpacing.md),
+              Container(
+                width: 38,
                 height: 4,
                 decoration: BoxDecoration(
                   color: HifzuPalette.border,
                   borderRadius: BorderRadius.circular(HifzuRadii.pill),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                HifzuSpacing.xl,
-                0,
-                HifzuSpacing.xl,
-                HifzuSpacing.md,
-              ),
-              child: Row(
-                children: [
-                  Text(
-                    'Pelajar',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: HifzuPalette.ink,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
-                    tooltip: 'Tutup',
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: children.when(
-                loading: () => const Center(
-                  child: CircularProgressIndicator(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  HifzuSpacing.xl,
+                  HifzuSpacing.lg,
+                  HifzuSpacing.md,
+                  HifzuSpacing.md,
                 ),
-                error: (e, _) => Center(child: Text(e.toString())),
-                data: (items) => ListView(
-                  controller: controller,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: HifzuSpacing.sm,
-                  ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ...items.map(
-                      (child) => ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: HifzuSpacing.xl,
-                          vertical: HifzuSpacing.xs,
-                        ),
-                        leading: CircleAvatar(
-                          backgroundColor: HifzuPalette.softPurple,
-                          foregroundColor: HifzuPalette.purple,
-                          child: Text(
-                            child.name.isNotEmpty
-                                ? child.name[0].toUpperCase()
-                                : '?',
-                            style: const TextStyle(fontWeight: FontWeight.w800),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Pilih Pelajar',
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(
+                                  color: HifzuPalette.ink,
+                                  fontWeight: FontWeight.w800,
+                                ),
                           ),
-                        ),
-                        title: Text(
-                          child.name,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Text(
-                          '${child.totalXp} XP',
-                          style: const TextStyle(
-                            color: HifzuPalette.muted,
-                            fontSize: 13,
+                          const SizedBox(height: HifzuSpacing.xs),
+                          const Text(
+                            'Pilih profil untuk meneruskan hafazan',
+                            style: TextStyle(
+                              color: HifzuPalette.muted,
+                              fontSize: 13,
+                            ),
                           ),
-                        ),
-                        trailing: selectedId == child.id
-                            ? const Icon(
-                                Icons.check_circle_rounded,
-                                color: HifzuPalette.purple,
-                              )
-                            : null,
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                      tooltip: 'Tutup',
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: children.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (error, _) => Center(child: Text(error.toString())),
+                  data: (items) => ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(
+                      HifzuSpacing.xl,
+                      HifzuSpacing.xs,
+                      HifzuSpacing.xl,
+                      HifzuSpacing.md,
+                    ),
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: HifzuSpacing.sm),
+                    itemBuilder: (context, index) {
+                      final child = items[index];
+                      return _ChildRow(
+                        child: child,
+                        selected: selectedId == child.id,
+                        mission: ref.watch(activeMissionProvider(child.id)),
                         onTap: () {
                           ref
                               .read(selectedChildProvider.notifier)
                               .select(child.id);
                           Navigator.of(context).pop();
                         },
+                      );
+                    },
+                  ),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  HifzuSpacing.xl,
+                  HifzuSpacing.sm,
+                  HifzuSpacing.xl,
+                  bottomPadding + HifzuSpacing.lg,
+                ),
+                child: OutlinedButton.icon(
+                  onPressed: onAddChild,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Tambah pelajar'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChildRow extends StatelessWidget {
+  const _ChildRow({
+    required this.child,
+    required this.selected,
+    required this.mission,
+    required this.onTap,
+  });
+
+  final Child child;
+  final bool selected;
+  final AsyncValue<Mission?> mission;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? HifzuPalette.softPurple : HifzuPalette.surface,
+      borderRadius: BorderRadius.circular(HifzuRadii.lg),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(HifzuRadii.lg),
+        child: Container(
+          height: 72,
+          padding: const EdgeInsets.symmetric(horizontal: HifzuSpacing.md),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(HifzuRadii.lg),
+            border: Border.all(
+              color: selected ? HifzuPalette.lavender : HifzuPalette.border,
+            ),
+          ),
+          child: Row(
+            children: [
+              _StudentAvatar(name: child.name),
+              const SizedBox(width: HifzuSpacing.md),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      child.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: HifzuPalette.ink,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const Divider(
-                      height: HifzuSpacing.md,
-                      indent: HifzuSpacing.xl,
-                      endIndent: HifzuSpacing.xl,
-                    ),
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: HifzuSpacing.xl,
-                        vertical: HifzuSpacing.xs,
+                    const SizedBox(height: HifzuSpacing.xs),
+                    Text(
+                      _missionLabel(mission),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: HifzuPalette.muted,
+                        fontSize: 12,
                       ),
-                      leading: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: HifzuPalette.softPurple,
-                          borderRadius: BorderRadius.circular(HifzuRadii.pill),
-                        ),
-                        child: const Icon(
-                          Icons.add_rounded,
-                          color: HifzuPalette.purple,
-                        ),
-                      ),
-                      title: const Text(
-                        'Tambah pelajar',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: HifzuPalette.purple,
-                        ),
-                      ),
-                      onTap: onAddChild,
-                    ),
-                    SizedBox(
-                      height: MediaQuery.of(context).padding.bottom +
-                          HifzuSpacing.lg,
                     ),
                   ],
                 ),
               ),
-            ),
-          ],
+              if (selected) ...[
+                const SizedBox(width: HifzuSpacing.sm),
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: const BoxDecoration(
+                    color: HifzuPalette.purple,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    color: Colors.white,
+                    size: 16,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String _missionLabel(AsyncValue<Mission?> mission) {
+    return mission.maybeWhen(
+      data: (value) {
+        final target = value?.surahs.isEmpty ?? true
+            ? null
+            : value!.surahs.first;
+        if (target == null) return 'Sedia untuk hafazan';
+        return 'Misi: ${target.name} ${target.startAyah}-${target.endAyah}';
+      },
+      loading: () => 'Memuat misi...',
+      orElse: () => 'Sedia untuk hafazan',
+    );
+  }
+}
+
+class _StudentAvatar extends StatelessWidget {
+  const _StudentAvatar({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+    return Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [HifzuPalette.purple, HifzuPalette.deepPurple],
+        ),
+        borderRadius: BorderRadius.circular(HifzuRadii.pill),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        initial,
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w800,
+          fontSize: 18,
         ),
       ),
     );

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hifzu_mobile/app/app.dart';
 import 'package:hifzu_mobile/core/storage/token_storage.dart';
+import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/auth/application/auth_controller.dart';
 import 'package:hifzu_mobile/features/auth/domain/entities/auth_session.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/data/repositories/bank_hafazan_repository_impl.dart';
@@ -284,25 +285,25 @@ void main() {
       expect(find.text('Aisyah'), findsOneWidget);
       expect(find.text('Cipta Misi Hafazan'), findsOneWidget);
       expect(find.text('Ayat dihafal'), findsOneWidget);
-      expect(find.text('Murajaah hari ini'), findsOneWidget);
-      expect(find.text('Streak'), findsOneWidget);
+      expect(find.text('Surah dihafal'), findsOneWidget);
+      expect(find.text('Misi aktif'), findsNothing);
+      expect(find.text('Murajaah hari ini'), findsNothing);
       expect(find.text('Al-Quran'), findsOneWidget);
-      expect(find.text('Baca dan semak semua surah'), findsOneWidget);
-      expect(find.text('Buka Al-Quran'), findsOneWidget);
+      expect(find.text('Buka'), findsOneWidget);
       expect(find.text('Hafazan Hari Ini'), findsNothing);
       expect(find.text('Ringkasan'), findsNothing);
       expect(find.text('Lihat semua 114 surah'), findsNothing);
 
-      await tester.tap(find.text('Buka Al-Quran'));
+      await tester.tap(find.text('Buka'));
       await tester.pumpAndSettle();
       expect(find.text('Senarai Surah'), findsOneWidget);
       expect(find.text('An-Nas'), findsOneWidget);
       expect(find.text('6 ayat'), findsOneWidget);
-      expect(find.text('الناس'), findsOneWidget);
+      expect(find.byType(QuranText), findsOneWidget);
 
       await tester.tap(find.byTooltip('Kembali ke Home'));
       await tester.pumpAndSettle();
-      expect(find.text('Buka Al-Quran'), findsOneWidget);
+      expect(find.text('Al-Quran'), findsOneWidget);
       expect(find.text('Home'), findsOneWidget);
 
       await tester.tap(find.text('Hafazan'));
@@ -331,7 +332,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Saya ingat'));
       await tester.pump();
-      await tester.tap(find.text('Selesaikan sesi'));
+      await tester.tap(find.text('Selesai Hafazan'));
       await tester.pumpAndSettle();
 
       expect(find.text('Sesi selesai'), findsOneWidget);
@@ -353,6 +354,7 @@ void main() {
       await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
       expect(find.text('Tukar pelajar'), findsOneWidget);
+      expect(find.byTooltip('Profile'), findsNothing);
     },
   );
 }

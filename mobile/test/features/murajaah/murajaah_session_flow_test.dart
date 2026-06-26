@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/child/application/child_providers.dart';
 import 'package:hifzu_mobile/features/dashboard/application/dashboard_providers.dart';
 import 'package:hifzu_mobile/features/dashboard/domain/entities/dashboard_summary.dart';
@@ -134,8 +135,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // The single due ayah is shown.
-      expect(find.text('قل هو الله أحد'), findsOneWidget);
+      // The single due ayah is rendered through the shared Quran text widget.
+      expect(find.byType(QuranText), findsOneWidget);
 
       // Mark it as recalled, then complete the review (last attempt).
       await tester.tap(find.text('Saya ingat'));
@@ -178,8 +179,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('15 XP'), findsNothing);
-      expect(find.text('Streak'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
+      expect(find.text('Surah dihafal'), findsOneWidget);
+      expect(find.text('Hari berturut-turut'), findsNothing);
     },
   );
 }
