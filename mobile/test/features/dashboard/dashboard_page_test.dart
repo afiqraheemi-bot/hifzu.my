@@ -171,7 +171,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Cipta Misi Hafazan'), findsOneWidget);
+    expect(find.text('Buat Misi Pertama'), findsWidgets);
     expect(find.text('Tiada murajaah hari ini'), findsOneWidget);
     expect(find.text('Mula Murajaah'), findsNothing);
     expect(tester.takeException(), isNull);

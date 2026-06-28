@@ -43,7 +43,7 @@ class _MissionCreatePageState extends ConsumerState<MissionCreatePage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Misi Baharu')),
       body: childId == null
-          ? const Center(child: Text('Select a child first.'))
+          ? const Center(child: Text('Pilih pelajar dahulu.'))
           : AsyncValueView(
               value: ref.watch(missionSurahOptionsProvider(childId)),
               onRetry: () =>
@@ -131,7 +131,7 @@ class _MissionCreatePageState extends ConsumerState<MissionCreatePage> {
                                   .toList(),
                               onChanged: _selectSurah,
                               validator: (value) =>
-                                  value == null ? 'Select a surah.' : null,
+                                  value == null ? 'Pilih surah.' : null,
                             ),
                             const SizedBox(height: HifzuSpacing.lg),
                             Row(
@@ -213,9 +213,9 @@ class _MissionCreatePageState extends ConsumerState<MissionCreatePage> {
 
   String? _validateStart(String? value) {
     final number = int.tryParse(value ?? '');
-    if (number == null || number < 1) return 'Invalid ayah.';
+    if (number == null || number < 1) return 'Ayat tidak sah.';
     if (_option != null && number > _option!.surah.ayahCount) {
-      return 'Out of range.';
+      return 'Ayat melebihi had.';
     }
     return null;
   }
@@ -224,10 +224,10 @@ class _MissionCreatePageState extends ConsumerState<MissionCreatePage> {
     final number = int.tryParse(value ?? '');
     final start = int.tryParse(_startAyah.text);
     if (number == null || start == null || number < start) {
-      return 'Invalid range.';
+      return 'Julat tidak sah.';
     }
     if (_option != null && number > _option!.surah.ayahCount) {
-      return 'Out of range.';
+      return 'Ayat melebihi had.';
     }
     return _option?.rangeError(start, number);
   }
@@ -270,7 +270,7 @@ class _MissionCreatePageState extends ConsumerState<MissionCreatePage> {
           : null;
       return validationMessage ?? apiError.message;
     }
-    return error?.toString() ?? 'Unable to create mission.';
+    return error?.toString() ?? 'Gagal mencipta misi.';
   }
 
   static String _formatDate(DateTime date) =>

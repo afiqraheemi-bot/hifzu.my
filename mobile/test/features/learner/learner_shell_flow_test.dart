@@ -283,7 +283,7 @@ void main() {
       expect(find.text('Profile'), findsOneWidget);
       expect(find.byType(NavigationDestination), findsNWidgets(4));
       expect(find.text('Aisyah'), findsOneWidget);
-      expect(find.text('Cipta Misi Hafazan'), findsOneWidget);
+      expect(find.text('Buat Misi Pertama'), findsWidgets);
       expect(find.text('Ayat dihafal'), findsOneWidget);
       expect(find.text('Surah dihafal'), findsOneWidget);
       expect(find.text('Misi aktif'), findsNothing);

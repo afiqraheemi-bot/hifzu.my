@@ -7,6 +7,7 @@ import 'package:hifzu_mobile/core/analytics/pilot_analytics.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_card.dart';
+import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/ai_recitation/application/arabic_speech_recognizer.dart';
 import 'package:hifzu_mobile/features/ai_recitation/application/recitation_audio_recorder.dart';
 import 'package:hifzu_mobile/features/ai_recitation/data/repositories/recitation_assessment_repository_impl.dart';
@@ -38,8 +39,12 @@ class SemakBacaanSheet extends ConsumerStatefulWidget {
   ConsumerState<SemakBacaanSheet> createState() => _SemakBacaanSheetState();
 }
 
-class _SemakBacaanSheetState extends ConsumerState<SemakBacaanSheet> {
+class _SemakBacaanSheetState extends ConsumerState<SemakBacaanSheet>
+    with SingleTickerProviderStateMixin {
   static const _recognitionFlushDelay = Duration(milliseconds: 700);
+
+  late AnimationController _pulseController;
+  late Animation<double> _pulseAnimation;
 
   bool _isRecording = false;
   bool _isChecking = false;
@@ -50,11 +55,25 @@ class _SemakBacaanSheetState extends ConsumerState<SemakBacaanSheet> {
   RecitationAudioRecorder? _audioRecorder;
   bool _usingBackendAudio = false;
   RecitationAssessment? _assessment;
+  double? _previousScore;
   String? _message;
   bool _messageIsError = false;
 
   @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
+    _pulseAnimation = Tween<double>(begin: 0.45, end: 1.0).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
   void dispose() {
+    _pulseController.dispose();
     _timer?.cancel();
     _recognizer?.cancel();
     _audioRecorder?.cancel();
@@ -81,6 +100,7 @@ class _SemakBacaanSheetState extends ConsumerState<SemakBacaanSheet> {
       _assessment = null;
       _recording = recognizer.listen().catchError((_) => '');
     });
+    _pulseController.repeat(reverse: true);
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _seconds++);
     });
@@ -109,6 +129,8 @@ class _SemakBacaanSheetState extends ConsumerState<SemakBacaanSheet> {
     final audioRecorder = _audioRecorder;
     final usingBackendAudio = _usingBackendAudio;
     _timer?.cancel();
+    _pulseController.stop();
+    _pulseController.reset();
     setState(() {
       _isRecording = false;
       _isChecking = true;
@@ -212,6 +234,7 @@ class _SemakBacaanSheetState extends ConsumerState<SemakBacaanSheet> {
     setState(() {
       _isChecking = false;
       _message = null;
+      _previousScore = _assessment?.accuracyScore;
       _assessment = assessment;
     });
     ref
@@ -251,6 +274,7 @@ class _SemakBacaanSheetState extends ConsumerState<SemakBacaanSheet> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Tutup',
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close_rounded),
                 ),
@@ -264,6 +288,17 @@ class _SemakBacaanSheetState extends ConsumerState<SemakBacaanSheet> {
                 color: HifzuPalette.softPurple,
                 child: Column(
                   children: [
+                    AnimatedBuilder(
+                      animation: _pulseAnimation,
+                      builder: (_, child) =>
+                          Opacity(opacity: _pulseAnimation.value, child: child),
+                      child: const Icon(
+                        Icons.mic_rounded,
+                        color: HifzuPalette.deepPurple,
+                        size: 28,
+                      ),
+                    ),
+                    const SizedBox(height: HifzuSpacing.xs),
                     const Text(
                       'Sedang merakam...',
                       style: TextStyle(
@@ -279,6 +314,12 @@ class _SemakBacaanSheetState extends ConsumerState<SemakBacaanSheet> {
                             color: HifzuPalette.deepPurple,
                             fontWeight: FontWeight.w800,
                           ),
+                    ),
+                    const SizedBox(height: HifzuSpacing.md),
+                    QuranText(
+                      widget.targetText,
+                      textAlign: TextAlign.center,
+                      size: QuranTextSize.preview,
                     ),
                   ],
                 ),
@@ -330,6 +371,13 @@ class _SemakBacaanSheetState extends ConsumerState<SemakBacaanSheet> {
             ],
             if (_assessment != null) ...[
               const SizedBox(height: HifzuSpacing.md),
+              if (_previousScore != null) ...[
+                _ProgressTrendRow(
+                  previous: _previousScore!,
+                  current: _assessment!.accuracyScore,
+                ),
+                const SizedBox(height: HifzuSpacing.sm),
+              ],
               widget.resultBuilder(_assessment!),
             ],
           ],
@@ -343,5 +391,99 @@ class _SemakBacaanSheetState extends ConsumerState<SemakBacaanSheet> {
     final remaining = seconds % 60;
     return '${minutes.toString().padLeft(2, '0')}:'
         '${remaining.toString().padLeft(2, '0')}';
+  }
+}
+
+class _ProgressTrendRow extends StatelessWidget {
+  const _ProgressTrendRow({required this.previous, required this.current});
+
+  final double previous;
+  final double current;
+
+  @override
+  Widget build(BuildContext context) {
+    final diff = current - previous;
+    final improved = diff > 0;
+    final diffRounded = diff.round().abs();
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: HifzuSpacing.md,
+        vertical: HifzuSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: improved ? HifzuPalette.successSoft : HifzuPalette.warningSoft,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _ScoreColumn(
+            label: 'Percubaan lepas',
+            score: previous.round(),
+            color: HifzuPalette.muted,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: HifzuSpacing.md),
+            child: Icon(
+              improved ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+              color: improved ? HifzuPalette.success : HifzuPalette.warning,
+            ),
+          ),
+          _ScoreColumn(
+            label: 'Hari ini',
+            score: current.round(),
+            color: improved ? HifzuPalette.success : HifzuPalette.warning,
+          ),
+          if (diffRounded > 0) ...[
+            const SizedBox(width: HifzuSpacing.sm),
+            Text(
+              '(${improved ? '+' : '-'}$diffRounded%)',
+              style: TextStyle(
+                color: improved ? HifzuPalette.success : HifzuPalette.warning,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ScoreColumn extends StatelessWidget {
+  const _ScoreColumn({
+    required this.label,
+    required this.score,
+    required this.color,
+  });
+
+  final String label;
+  final int score;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            color: HifzuPalette.muted,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        Text(
+          '$score%',
+          style: TextStyle(
+            color: color,
+            fontWeight: FontWeight.w800,
+            fontSize: 16,
+          ),
+        ),
+      ],
+    );
   }
 }

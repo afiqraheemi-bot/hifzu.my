@@ -32,15 +32,26 @@ import 'package:hifzu_mobile/features/profile/presentation/pages/profile_page.da
 // ---------------------------------------------------------------------------
 
 const _user = AuthUser(id: 'u1', name: 'Ibu Aisyah', email: 'ibu@example.com');
-const _child = Child(id: 'child-1', name: 'Aisyah', totalXp: 0, learningLevel: 'beginner');
+const _child = Child(
+  id: 'child-1',
+  name: 'Aisyah',
+  totalXp: 0,
+  learningLevel: 'beginner',
+);
 
 class _FakeTokenStorage implements TokenStorage {
-  @override Future<String?> readAccessToken() async => 'token';
-  @override Future<void> writeAccessToken(String token) async {}
-  @override Future<void> clearAccessToken() async {}
-  @override Future<String?> readSelectedChildId() async => null;
-  @override Future<void> writeSelectedChildId(String id) async {}
-  @override Future<void> clearSelectedChildId() async {}
+  @override
+  Future<String?> readAccessToken() async => 'token';
+  @override
+  Future<void> writeAccessToken(String token) async {}
+  @override
+  Future<void> clearAccessToken() async {}
+  @override
+  Future<String?> readSelectedChildId() async => null;
+  @override
+  Future<void> writeSelectedChildId(String id) async {}
+  @override
+  Future<void> clearSelectedChildId() async {}
 }
 
 /// Starts authenticated; logout() clears state without hitting the network.
@@ -72,10 +83,13 @@ class _FakeMissionRepository implements MissionRepository {
   @override
   Future<List<Mission>> getMissions(String childId) async => const [];
   @override
-  Future<List<MissionSurahOption>> getSurahAvailability(String childId) async => const [];
+  Future<List<MissionSurahOption>> getSurahAvailability(String childId) async =>
+      const [];
   @override
-  Future<Mission> startMission({required String childId, required String missionId}) =>
-      throw UnimplementedError();
+  Future<Mission> startMission({
+    required String childId,
+    required String missionId,
+  }) => throw UnimplementedError();
 }
 
 class _FakeMurajaahRepository implements MurajaahRepository {
@@ -106,14 +120,20 @@ class _FakeMurajaahRepository implements MurajaahRepository {
 void main() {
   testWidgets('Profile page renders Log Keluar button', (tester) async {
     final controller = _FakeAuthController();
+    final container = ProviderContainer(
+      overrides: [
+        authControllerProvider.overrideWith(() => controller),
+        tokenStorageProvider.overrideWithValue(_FakeTokenStorage()),
+        childrenProvider.overrideWith((ref) async => const [_child]),
+        selectedChildProvider.overrideWith(() => SelectedChildController()),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(selectedChildProvider.notifier).select(_child.id);
+
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authControllerProvider.overrideWith(() => controller),
-          tokenStorageProvider.overrideWithValue(_FakeTokenStorage()),
-          childrenProvider.overrideWith((ref) async => const [_child]),
-          selectedChildProvider.overrideWith(() => SelectedChildController()),
-        ],
+      UncontrolledProviderScope(
+        container: container,
         child: const MaterialApp(home: ProfilePage()),
       ),
     );
@@ -122,6 +142,9 @@ void main() {
     expect(find.text('Log Keluar'), findsOneWidget);
     expect(find.text(_user.name), findsOneWidget);
     expect(find.text(_user.email), findsOneWidget);
+    expect(find.text('Pemula'), findsOneWidget);
+    expect(find.text('beginner'), findsNothing);
+    expect(find.text('Hafaz Lebih Baik.'), findsOneWidget);
   });
 
   testWidgets('Tapping Log Keluar clears auth state', (tester) async {
@@ -138,7 +161,10 @@ void main() {
 
     // Prime the auth state so it is AsyncData (authenticated).
     await container.read(authControllerProvider.future);
-    expect(container.read(authControllerProvider).asData?.value.isAuthenticated, true);
+    expect(
+      container.read(authControllerProvider).asData?.value.isAuthenticated,
+      true,
+    );
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -152,7 +178,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.logoutCalled, true);
-    expect(container.read(authControllerProvider).asData?.value.isAuthenticated, false);
+    expect(
+      container.read(authControllerProvider).asData?.value.isAuthenticated,
+      false,
+    );
   });
 
   testWidgets(
@@ -169,7 +198,9 @@ void main() {
             authControllerProvider.overrideWith(_FakeAuthController.new),
             tokenStorageProvider.overrideWithValue(_FakeTokenStorage()),
             childrenProvider.overrideWith((ref) async => const [_child]),
-            missionRepositoryProvider.overrideWithValue(_FakeMissionRepository()),
+            missionRepositoryProvider.overrideWithValue(
+              _FakeMissionRepository(),
+            ),
             bankHafazanRepositoryProvider.overrideWithValue(
               _FakeBankHafazanRepository(),
             ),

@@ -15,6 +15,16 @@ class AsyncValueView<T> extends StatelessWidget {
   final Widget Function(T value) data;
   final VoidCallback? onRetry;
 
+  static String _friendlyError(Object error) {
+    final raw = error.toString();
+    if (raw.contains('DioException') ||
+        raw.contains('SocketException') ||
+        raw.startsWith('Exception:')) {
+      return 'Ralat berlaku. Sila cuba semula.';
+    }
+    return raw;
+  }
+
   @override
   Widget build(BuildContext context) {
     return value.when(
@@ -43,7 +53,7 @@ class AsyncValueView<T> extends StatelessWidget {
               ),
               const SizedBox(height: HifzuSpacing.lg),
               Text(
-                error.toString(),
+                _friendlyError(error),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: HifzuPalette.muted),
               ),
@@ -51,7 +61,7 @@ class AsyncValueView<T> extends StatelessWidget {
                 const SizedBox(height: HifzuSpacing.lg),
                 OutlinedButton(
                   onPressed: onRetry,
-                  child: const Text('Try again'),
+                  child: const Text('Cuba semula'),
                 ),
               ],
             ],

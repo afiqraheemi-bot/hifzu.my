@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
+import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
 import 'package:hifzu_mobile/features/child/application/child_providers.dart';
@@ -32,117 +33,73 @@ class _ChildPickerSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final children = ref.watch(childrenProvider);
     final selectedId = ref.watch(selectedChildProvider);
-    final bottomPadding = MediaQuery.paddingOf(context).bottom;
+    final viewportHeight = MediaQuery.sizeOf(context).height;
+    final listHeight = viewportHeight * 0.34;
 
     return FractionallySizedBox(
       heightFactor: 0.6,
       alignment: Alignment.bottomCenter,
-      child: Material(
-        color: HifzuPalette.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        clipBehavior: Clip.antiAlias,
-        child: SafeArea(
-          top: false,
-          child: Column(
-            children: [
-              const SizedBox(height: HifzuSpacing.md),
-              Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: HifzuPalette.border,
-                  borderRadius: BorderRadius.circular(HifzuRadii.pill),
-                ),
+      child: HifzuBottomSheet(
+        title: 'Pilih Pelajar',
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Pilih profil untuk meneruskan hafazan',
+              style: TextStyle(
+                color: HifzuPalette.muted,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  HifzuSpacing.xl,
-                  HifzuSpacing.lg,
-                  HifzuSpacing.md,
-                  HifzuSpacing.md,
+            ),
+            const SizedBox(height: HifzuSpacing.md),
+            SizedBox(
+              height: listHeight,
+              child: children.when(
+                loading: () => const Center(child: HifzuLoadingIndicator()),
+                error: (_, _) => const HifzuEmptyState(
+                  icon: Icons.error_outline_rounded,
+                  title: 'Profil tidak dapat dimuatkan',
+                  body: 'Ralat berlaku. Sila cuba semula.',
                 ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Pilih Pelajar',
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(
-                                  color: HifzuPalette.ink,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                          ),
-                          const SizedBox(height: HifzuSpacing.xs),
-                          const Text(
-                            'Pilih profil untuk meneruskan hafazan',
-                            style: TextStyle(
-                              color: HifzuPalette.muted,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded),
-                      tooltip: 'Tutup',
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: children.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (error, _) => Center(child: Text(error.toString())),
-                  data: (items) => ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(
-                      HifzuSpacing.xl,
-                      HifzuSpacing.xs,
-                      HifzuSpacing.xl,
-                      HifzuSpacing.md,
-                    ),
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(height: HifzuSpacing.sm),
-                    itemBuilder: (context, index) {
-                      final child = items[index];
-                      return _ChildRow(
-                        child: child,
-                        selected: selectedId == child.id,
-                        mission: ref.watch(activeMissionProvider(child.id)),
-                        onTap: () {
-                          ref
-                              .read(selectedChildProvider.notifier)
-                              .select(child.id);
-                          Navigator.of(context).pop();
+                data: (items) => items.isEmpty
+                    ? const HifzuEmptyState(
+                        icon: Icons.person_add_alt_rounded,
+                        title: 'Tiada pelajar',
+                        body: 'Tambah profil pelajar untuk mula hafazan.',
+                      )
+                    : ListView.separated(
+                        padding: EdgeInsets.zero,
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: HifzuSpacing.sm),
+                        itemBuilder: (context, index) {
+                          final child = items[index];
+                          return _ChildRow(
+                            child: child,
+                            selected: selectedId == child.id,
+                            mission: ref.watch(activeMissionProvider(child.id)),
+                            onTap: () {
+                              ref
+                                  .read(selectedChildProvider.notifier)
+                                  .select(child.id);
+                              Navigator.of(context).pop();
+                            },
+                          );
                         },
-                      );
-                    },
-                  ),
-                ),
+                      ),
               ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  HifzuSpacing.xl,
-                  HifzuSpacing.sm,
-                  HifzuSpacing.xl,
-                  bottomPadding + HifzuSpacing.lg,
-                ),
-                child: OutlinedButton.icon(
-                  onPressed: onAddChild,
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Tambah pelajar'),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
+        actions: [
+          HifzuButton.outline(
+            label: 'Tambah pelajar',
+            icon: const Icon(Icons.add_rounded),
+            semanticLabel: 'Tambah profil pelajar',
+            onPressed: onAddChild,
+          ),
+        ],
       ),
     );
   }
@@ -163,24 +120,29 @@ class _ChildRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? HifzuPalette.softPurple : HifzuPalette.surface,
-      borderRadius: BorderRadius.circular(HifzuRadii.lg),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(HifzuRadii.lg),
-        child: Container(
-          height: 72,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: selected
+          ? '${child.name}, pelajar dipilih'
+          : 'Pilih pelajar ${child.name}',
+      child: SizedBox(
+        height: 72,
+        child: HifzuCard(
+          variant: selected ? HifzuCardVariant.soft : HifzuCardVariant.standard,
           padding: const EdgeInsets.symmetric(horizontal: HifzuSpacing.md),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(HifzuRadii.lg),
-            border: Border.all(
-              color: selected ? HifzuPalette.lavender : HifzuPalette.border,
-            ),
-          ),
+          onTap: onTap,
+          semanticLabel: selected
+              ? '${child.name}, pelajar dipilih'
+              : 'Pilih pelajar ${child.name}',
           child: Row(
             children: [
-              _StudentAvatar(name: child.name),
+              HifzuStudentAvatar(
+                name: child.name,
+                imageUrl: child.avatarUrl,
+                selected: selected,
+                size: 48,
+              ),
               const SizedBox(width: HifzuSpacing.md),
               Expanded(
                 child: Column(
@@ -211,18 +173,10 @@ class _ChildRow extends StatelessWidget {
               ),
               if (selected) ...[
                 const SizedBox(width: HifzuSpacing.sm),
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: const BoxDecoration(
-                    color: HifzuPalette.purple,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.check_rounded,
-                    color: Colors.white,
-                    size: 16,
-                  ),
+                const HifzuBadge(
+                  label: 'Dipilih',
+                  tone: HifzuBadgeTone.info,
+                  icon: Icons.check_rounded,
                 ),
               ],
             ],
@@ -243,38 +197,6 @@ class _ChildRow extends StatelessWidget {
       },
       loading: () => 'Memuat misi...',
       orElse: () => 'Sedia untuk hafazan',
-    );
-  }
-}
-
-class _StudentAvatar extends StatelessWidget {
-  const _StudentAvatar({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
-    return Container(
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [HifzuPalette.purple, HifzuPalette.deepPurple],
-        ),
-        borderRadius: BorderRadius.circular(HifzuRadii.pill),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        initial,
-        style: const TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w800,
-          fontSize: 18,
-        ),
-      ),
     );
   }
 }

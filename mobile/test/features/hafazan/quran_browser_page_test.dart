@@ -66,9 +66,47 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(QuranText), findsNWidgets(3));
+    expect(
+      find.byType(QuranText),
+      findsNWidgets(5),
+    ); // app bar + header + basmala + 2 ayahs
     expect(find.text('Al-Fatihah'), findsNothing);
     expect(find.text('In the name of Allah'), findsNothing);
     expect(find.text('All praise is for Allah'), findsNothing);
+  });
+
+  testWidgets('does not show Basmala before Surah At-Tawbah', (tester) async {
+    const tawbah = Surah(
+      id: 'surah-9',
+      number: 9,
+      nameArabic: 'التوبة',
+      name: 'At-Tawbah',
+      ayahCount: 129,
+    );
+    const ayahs = [
+      Ayah(
+        id: 'ayah-1',
+        number: 1,
+        text: 'بَرَاءَةٌ مِّنَ اللَّهِ وَرَسُولِهِ',
+      ),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          surahAyahsProvider.overrideWith((ref, requestedSurah) async {
+            expect(requestedSurah.id, tawbah.id);
+            return ayahs;
+          }),
+        ],
+        child: const MaterialApp(
+          home: SurahDetailPage(surahId: 'surah-9', surah: tawbah),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ'), findsNothing);
+    expect(find.text('بَرَاءَةٌ مِّنَ اللَّهِ وَرَسُولِهِ'), findsOneWidget);
   });
 }

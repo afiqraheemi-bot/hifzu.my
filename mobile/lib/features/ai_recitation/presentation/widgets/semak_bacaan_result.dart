@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
-import 'package:hifzu_mobile/core/widgets/hifzu_card.dart';
-import 'package:hifzu_mobile/core/widgets/hifzu_status_pill.dart';
 import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_assessment.dart';
 
@@ -10,18 +9,51 @@ import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_a
 ///
 /// [showAyahBreakdown] — true for Murajaah (expandable per-ayah tiles);
 /// false for Hafazan (flat word-level error bullets).
-class SemakBacaanResult extends StatelessWidget {
+/// [previousScore]    — optional prior attempt score for progress trend.
+class SemakBacaanResult extends StatefulWidget {
   const SemakBacaanResult({
     required this.assessment,
     this.showAyahBreakdown = false,
+    this.previousScore,
     super.key,
   });
 
   final RecitationAssessment assessment;
   final bool showAyahBreakdown;
+  final double? previousScore;
+
+  @override
+  State<SemakBacaanResult> createState() => _SemakBacaanResultState();
+}
+
+class _SemakBacaanResultState extends State<SemakBacaanResult>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _scoreController;
+  late final Animation<double> _scoreAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _scoreController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
+    _scoreAnim = Tween<double>(begin: 0, end: widget.assessment.accuracyScore)
+        .animate(
+          CurvedAnimation(parent: _scoreController, curve: Curves.easeOutCubic),
+        );
+    _scoreController.forward();
+  }
+
+  @override
+  void dispose() {
+    _scoreController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final assessment = widget.assessment;
     final score = assessment.accuracyScore;
     final (tierLabel, tierColor) = _tier(score);
 
@@ -44,104 +76,137 @@ class SemakBacaanResult extends StatelessWidget {
       (a) => a.status == 'low_confidence',
     );
 
-    final flatErrors = showAyahBreakdown
+    final flatErrors = widget.showAyahBreakdown
         ? <RecitationErrorLocation>[]
         : assessment.ayahs.isNotEmpty
         ? assessment.ayahs.first.errors
         : assessment.errors;
+
     final hasDetails =
-        (showAyahBreakdown && assessment.ayahs.isNotEmpty) ||
-        (!showAyahBreakdown && flatErrors.isNotEmpty) ||
+        (widget.showAyahBreakdown && assessment.ayahs.isNotEmpty) ||
+        (!widget.showAyahBreakdown && flatErrors.isNotEmpty) ||
         assessment.tajwidNotes.isNotEmpty ||
         hasLowConfidence;
+
+    final hasErrorWords =
+        !widget.showAyahBreakdown && targetWords.any((w) => !w.isCorrect);
 
     return HifzuCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1 — Score
-          Center(
-            child: Column(
-              children: [
-                Text(
-                  '${score.round()}%',
-                  style: TextStyle(
-                    fontSize: 48,
-                    fontWeight: FontWeight.w800,
-                    color: tierColor,
-                    height: 1,
+          // 1 — Score (animated count-up)
+          Semantics(
+            label: 'Skor ketepatan hafazan',
+            value: '${score.round()} peratus',
+            child: Center(
+              child: Column(
+                children: [
+                  AnimatedBuilder(
+                    animation: _scoreAnim,
+                    builder: (_, _) => HifzuProgressRing(
+                      percentage: _scoreAnim.value,
+                      size: 108,
+                      strokeWidth: 9,
+                      color: tierColor,
+                      semanticLabel: 'Skor ketepatan hafazan',
+                    ),
                   ),
-                ),
-                const SizedBox(height: HifzuSpacing.xs),
-                Text(
-                  'Ketepatan hafazan · $tierLabel',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: tierColor,
+                  const SizedBox(height: HifzuSpacing.sm),
+                  HifzuBadge(
+                    label: 'Ketepatan hafazan · $tierLabel',
+                    tone: _tierTone(score),
+                    semanticLabel: 'Tahap keputusan $tierLabel',
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: HifzuSpacing.sm),
-          // 2 — Summary
-          Text(
-            summary,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: HifzuPalette.muted, fontSize: 13),
-          ),
-          const SizedBox(height: HifzuSpacing.sm),
-          const Text(
-            'Semakan ini menilai hafazan, susunan ayat dan lafaz utama. Semakan tajwid terperinci akan ditambah baik pada fasa seterusnya.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: HifzuPalette.muted,
-              fontSize: 12,
-              height: 1.35,
-            ),
-          ),
-          // 3 — Low confidence warning
-          if (hasLowConfidence) ...[
-            const SizedBox(height: HifzuSpacing.md),
-            HifzuCard(
-              color: HifzuPalette.warningSoft,
-              child: const Text(
-                'Keyakinan rendah, sila cuba semula.',
-                style: TextStyle(
-                  color: HifzuPalette.warning,
-                  fontWeight: FontWeight.w700,
-                ),
+                ],
               ),
             ),
+          ),
+          const SizedBox(height: HifzuSpacing.md),
+          HifzuSectionHeader(
+            title: 'Ringkasan semakan',
+            subtitle: summary,
+            trailing: HifzuBadge(
+              label: '$correctCount/$totalCount',
+              tone: totalErrors == 0
+                  ? HifzuBadgeTone.success
+                  : HifzuBadgeTone.info,
+              semanticLabel:
+                  '$correctCount daripada $totalCount perkataan sepadan',
+            ),
+          ),
+          // 2 — Coach message
+          const SizedBox(height: HifzuSpacing.md),
+          _CoachMessage(score: score),
+          const SizedBox(height: HifzuSpacing.sm),
+          // 3 — Scope note
+          const _ResultInfoCard(
+            text:
+                'Semakan ini menilai hafazan, susunan ayat dan lafaz utama. Semakan tajwid terperinci akan ditambah baik pada fasa seterusnya.',
+            tone: HifzuBadgeTone.info,
+          ),
+          // 4 — Low confidence warning
+          if (hasLowConfidence) ...[
+            const SizedBox(height: HifzuSpacing.md),
+            const _ResultInfoCard(
+              text: 'Keyakinan rendah, sila cuba semula.',
+              tone: HifzuBadgeTone.warning,
+            ),
           ],
-          // 4 — Detail: ayah breakdown (Murajaah) or flat error list (Hafazan)
-          if (showAyahBreakdown && assessment.ayahs.isNotEmpty) ...[
+          // 5 — Word-level highlights (flat view only)
+          if (hasErrorWords) _HighlightedWordsSection(words: targetWords),
+          // 6 — Detail: ayah breakdown (Murajaah) or grouped flat findings.
+          if (widget.showAyahBreakdown && assessment.ayahs.isNotEmpty) ...[
             const SizedBox(height: HifzuSpacing.lg),
-            const _SectionDivider(label: 'Butiran ayah'),
+            const HifzuSectionHeader(
+              title: 'Butiran ayah',
+              subtitle: 'Tekan ayah untuk melihat butiran semakan.',
+            ),
             const SizedBox(height: HifzuSpacing.sm),
             ...assessment.ayahs.map((a) => _AyahTile(ayah: a)),
-          ] else if (!showAyahBreakdown && flatErrors.isNotEmpty) ...[
+          ] else if (!widget.showAyahBreakdown && flatErrors.isNotEmpty) ...[
             const SizedBox(height: HifzuSpacing.lg),
-            const _SectionDivider(label: 'Perlu diperbaiki'),
-            const SizedBox(height: HifzuSpacing.sm),
-            ...flatErrors.map((e) => _ErrorBullet(error: e)),
+            _GroupedFindings(errors: flatErrors),
           ],
-          if (!showAyahBreakdown && assessment.tajwidNotes.isNotEmpty) ...[
-            const SizedBox(height: HifzuSpacing.lg),
-            const _SectionDivider(label: 'Catatan Tajwid'),
-            const SizedBox(height: HifzuSpacing.sm),
+          // 7 — Tajwid notes
+          const SizedBox(height: HifzuSpacing.lg),
+          HifzuSectionHeader(
+            title: 'Catatan Tajwid',
+            subtitle: assessment.tajwidNotes.isEmpty
+                ? 'Tiada catatan tajwid untuk bacaan ini.'
+                : 'Catatan ini bersifat nasihat dan tidak menggantikan semakan guru.',
+          ),
+          const SizedBox(height: HifzuSpacing.sm),
+          if (!widget.showAyahBreakdown &&
+              assessment.tajwidNotes.isNotEmpty) ...[
             const _ResultInfoCard(
-              text: 'Semakan tajwid terperinci sedang dibangunkan. Catatan di bawah adalah panduan awal sahaja.',
+              text:
+                  'Semakan tajwid terperinci sedang dibangunkan. Catatan di bawah adalah panduan awal sahaja.',
+              tone: HifzuBadgeTone.info,
             ),
             const SizedBox(height: HifzuSpacing.sm),
             ...assessment.tajwidNotes.map((n) => _TajwidNoteRow(note: n)),
-          ],
-          if (!hasDetails) ...[
-            const SizedBox(height: HifzuSpacing.lg),
+          ] else if (!widget.showAyahBreakdown) ...[
             const _ResultInfoCard(
-              text:
-                  'Tiada kesalahan khusus dikesan. Semak bacaan semula jika audio kurang jelas.',
+              text: 'Tiada catatan tajwid untuk bacaan ini.',
+              tone: HifzuBadgeTone.success,
+            ),
+          ],
+          // 8 — Suggestions / empty state
+          const SizedBox(height: HifzuSpacing.lg),
+          HifzuSectionHeader(
+            title: 'Cadangan',
+            subtitle: totalErrors == 0 && assessment.tajwidNotes.isEmpty
+                ? 'MasyaAllah, tiada kesalahan utama dikesan.'
+                : 'Ulang bahagian bertanda dahulu, kemudian rakam semula dengan tenang.',
+          ),
+          if (!hasDetails) ...[
+            const SizedBox(height: HifzuSpacing.sm),
+            _ResultInfoCard(
+              text: score >= 75
+                  ? 'MasyaAllah, tiada kesalahan utama dikesan.'
+                  : 'Tiada kesalahan dikesan. Cuba rakam semula untuk hasil yang lebih tepat.',
+              tone: score >= 75 ? HifzuBadgeTone.success : HifzuBadgeTone.info,
             ),
           ],
         ],
@@ -155,49 +220,278 @@ class SemakBacaanResult extends StatelessWidget {
     if (score >= 50) return ('Perlu latihan', HifzuPalette.warning);
     return ('Cuba semula', HifzuPalette.muted);
   }
+
+  static HifzuBadgeTone _tierTone(double score) {
+    if (score >= 90) return HifzuBadgeTone.success;
+    if (score >= 75) return HifzuBadgeTone.info;
+    if (score >= 50) return HifzuBadgeTone.warning;
+    return HifzuBadgeTone.danger;
+  }
 }
 
-// ── Section divider label ──────────────────────────────────────────────────
+// ── Coach message ──────────────────────────────────────────────────────────
 
-class _SectionDivider extends StatelessWidget {
-  const _SectionDivider({required this.label});
+class _CoachMessage extends StatelessWidget {
+  const _CoachMessage({required this.score});
 
-  final String label;
+  final double score;
+
+  static (String, String) _message(double s) {
+    if (s >= 95) return ('MasyaAllah!', 'Teruskan bacaan seperti ini.');
+    if (s >= 75) {
+      return ('Bagus!', 'Tinggal sedikit lagi untuk bacaan yang lebih mantap.');
+    }
+    if (s >= 50) {
+      return (
+        'Anda hampir berjaya.',
+        'Ulang sekali lagi dengan lebih perlahan.',
+      );
+    }
+    return ('Tidak mengapa.', 'Mari cuba semula satu ayah demi satu ayah.');
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        const Expanded(child: Divider()),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: HifzuSpacing.sm),
-          child: Text(
-            label,
+    final (title, body) = _message(score);
+    return HifzuCard.soft(
+      padding: const EdgeInsets.symmetric(
+        horizontal: HifzuSpacing.md,
+        vertical: HifzuSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
             style: const TextStyle(
-              color: HifzuPalette.muted,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
+              color: HifzuPalette.deepPurple,
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+            ),
+          ),
+          Text(
+            body,
+            style: const TextStyle(
+              color: HifzuPalette.deepPurple,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Word-level error highlights ────────────────────────────────────────────
+
+class _HighlightedWordsSection extends StatelessWidget {
+  const _HighlightedWordsSection({required this.words});
+
+  final List<RecitationWordAssessment> words;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasError = words.any((w) => !w.isCorrect);
+    if (!hasError) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: HifzuSpacing.lg),
+        const HifzuSectionHeader(
+          title: 'Perkataan yang perlu diperbaiki',
+          subtitle: 'Warna menunjukkan bahagian yang perlu diberi perhatian.',
+        ),
+        const SizedBox(height: HifzuSpacing.sm),
+        HifzuCard.soft(
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Wrap(
+              spacing: HifzuSpacing.sm,
+              runSpacing: HifzuSpacing.sm,
+              children: words.map((w) => _WordChip(word: w)).toList(),
             ),
           ),
         ),
-        const Expanded(child: Divider()),
       ],
+    );
+  }
+}
+
+class _WordChip extends StatelessWidget {
+  const _WordChip({required this.word});
+
+  final RecitationWordAssessment word;
+
+  static bool _isCritical(String? type) =>
+      type == 'missing_word' ||
+      type == 'incorrect_word' ||
+      type == 'missing_letter' ||
+      type == 'incorrect_letter' ||
+      type == 'skipped_ayah';
+
+  @override
+  Widget build(BuildContext context) {
+    if (word.target == null) return const SizedBox.shrink();
+    final isError = !word.isCorrect;
+    final isCritical = isError && _isCritical(word.errorType);
+    final isWarning = isError && !isCritical;
+
+    final bg = isCritical
+        ? HifzuPalette.dangerSoft
+        : isWarning
+        ? HifzuPalette.warningSoft
+        : Colors.transparent;
+    final borderColor = isCritical
+        ? HifzuPalette.danger
+        : isWarning
+        ? HifzuPalette.warning
+        : Colors.transparent;
+    final textColor = isCritical
+        ? HifzuPalette.danger
+        : isWarning
+        ? HifzuPalette.warning
+        : HifzuPalette.ink;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(HifzuRadii.sm),
+        border: isError
+            ? Border.all(color: borderColor.withValues(alpha: 0.5))
+            : null,
+      ),
+      child: QuranText(
+        word.target!,
+        size: QuranTextSize.preview,
+        color: textColor,
+        textAlign: TextAlign.right,
+      ),
     );
   }
 }
 
 // ── Flat error bullet (Hafazan / single-ayah) ──────────────────────────────
 
+class _GroupedFindings extends StatelessWidget {
+  const _GroupedFindings({required this.errors});
+
+  final List<RecitationErrorLocation> errors;
+
+  @override
+  Widget build(BuildContext context) {
+    final critical = errors.where(_ErrorBullet.isCritical).toList();
+    final warning = errors.where(_ErrorBullet.isWarning).toList();
+    final info = errors.where(_ErrorBullet.isInfoError).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (critical.isNotEmpty)
+          _FindingGroup(
+            title: 'Kesalahan Lafaz',
+            subtitle: 'Kesalahan utama yang perlu diperbaiki dahulu.',
+            tone: HifzuBadgeTone.danger,
+            errors: critical,
+          ),
+        if (warning.isNotEmpty) ...[
+          const SizedBox(height: HifzuSpacing.md),
+          _FindingGroup(
+            title: 'Perlu Perhatian',
+            subtitle: 'Bahagian ini perlu disemak semula dengan tenang.',
+            tone: HifzuBadgeTone.warning,
+            errors: warning,
+          ),
+        ],
+        if (info.isNotEmpty) ...[
+          const SizedBox(height: HifzuSpacing.md),
+          _FindingGroup(
+            title: 'Catatan Tajwid',
+            subtitle: 'Nasihat awal, bukan kesalahan hafazan utama.',
+            tone: HifzuBadgeTone.info,
+            errors: info,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _FindingGroup extends StatelessWidget {
+  const _FindingGroup({
+    required this.title,
+    required this.subtitle,
+    required this.tone,
+    required this.errors,
+  });
+
+  final String title;
+  final String subtitle;
+  final HifzuBadgeTone tone;
+  final List<RecitationErrorLocation> errors;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = errors.take(3).toList();
+    final hidden = errors.skip(3).toList();
+
+    return Semantics(
+      label: '$title, ${errors.length} dapatan',
+      child: HifzuCard.soft(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            HifzuSectionHeader(
+              title: title,
+              subtitle: subtitle,
+              trailing: HifzuBadge(label: '${errors.length}', tone: tone),
+            ),
+            const SizedBox(height: HifzuSpacing.sm),
+            ...visible.map((e) => _ErrorBullet(error: e)),
+            if (hidden.isNotEmpty)
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: EdgeInsets.zero,
+                title: Text(
+                  'Lihat ${hidden.length} dapatan lagi',
+                  style: const TextStyle(
+                    color: HifzuPalette.deepPurple,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                children: hidden.map((e) => _ErrorBullet(error: e)).toList(),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ErrorBullet extends StatelessWidget {
   const _ErrorBullet({required this.error});
 
   final RecitationErrorLocation error;
 
-  static bool _isMinorError(String? type) =>
-      type == 'pronunciation_uncertainty' ||
-      type == 'low_confidence_detection' ||
+  static bool _isInfo(String? type, String? severity) =>
+      severity == 'ignore' ||
       type == 'incorrect_harakat' ||
       type == 'waqaf_inconsistency';
+
+  static bool _isMinorError(String? type, String? severity) =>
+      !_isInfo(type, severity) &&
+      (type == 'pronunciation_uncertainty' ||
+          type == 'low_confidence_detection');
+
+  static bool isInfoError(RecitationErrorLocation error) =>
+      _isInfo(error.errorType, error.severity);
+
+  static bool isWarning(RecitationErrorLocation error) =>
+      !isInfoError(error) && _isMinorError(error.errorType, error.severity);
+
+  static bool isCritical(RecitationErrorLocation error) =>
+      !isInfoError(error) && !isWarning(error);
 
   static String _label(String? type) => switch (type) {
     'missing_word' => 'Perkataan tertinggal',
@@ -225,10 +519,11 @@ class _ErrorBullet extends StatelessWidget {
       'Mad wajib kelihatan terlalu pendek atau tidak dipanjangkan.',
     'skipped_ayah' => 'Ayat sasaran tidak dikesan.',
     'pronunciation_uncertainty' => 'Keyakinan pengesanan sebutan rendah.',
-    'low_confidence_detection' =>
-      'Keyakinan transkripsi rendah. Sila rakam semula.',
-    'incorrect_harakat' => 'Semakan baris/tajwid masih dalam penambahbaikan.',
-    'waqaf_inconsistency' => 'Perbezaan waqaf dianggap nasihat sahaja.',
+    'low_confidence_detection' => 'Audio tidak jelas. Cuba rakam semula.',
+    'incorrect_harakat' =>
+      'Semakan tajwid masih dipertingkat. Ini cadangan sahaja.',
+    'waqaf_inconsistency' =>
+      'Waqaf ini adalah cadangan, bukan kesilapan kritikal.',
     _ => 'Lafaz tidak sepadan dengan sasaran.',
   };
 
@@ -242,32 +537,49 @@ class _ErrorBullet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isMinor = _isMinorError(error.errorType);
-    final bg = isMinor ? HifzuPalette.warningSoft : HifzuPalette.dangerSoft;
-    final fg = isMinor ? HifzuPalette.warning : HifzuPalette.danger;
+    final isInfo = isInfoError(error);
+    final isMinor = isWarning(error);
+    final tone = isInfo
+        ? HifzuBadgeTone.info
+        : isMinor
+        ? HifzuBadgeTone.warning
+        : HifzuBadgeTone.danger;
+    final fg = isInfo
+        ? HifzuPalette.info
+        : isMinor
+        ? HifzuPalette.warning
+        : HifzuPalette.danger;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: HifzuSpacing.sm),
-      child: Container(
+      child: HifzuCard(
         padding: const EdgeInsets.symmetric(
           horizontal: HifzuSpacing.md,
           vertical: HifzuSpacing.sm,
         ),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(HifzuRadii.sm),
-          border: Border(left: BorderSide(color: fg, width: 3)),
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              _label(error.errorType),
-              style: TextStyle(
-                color: fg,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
+            Row(
+              children: [
+                HifzuBadge(
+                  label: _severityLabel(error.severity, isMinor),
+                  tone: tone,
+                  semanticLabel:
+                      'Tahap ${_severityLabel(error.severity, isMinor)}',
+                ),
+                const SizedBox(width: HifzuSpacing.sm),
+                Expanded(
+                  child: Text(
+                    _label(error.errorType),
+                    style: TextStyle(
+                      color: fg,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: HifzuSpacing.sm),
             const _DetailLabel('Dijangka'),
@@ -318,22 +630,16 @@ class _AyahTile extends StatelessWidget {
 
   final RecitationAyahAssessment ayah;
 
-  static HifzuPillTone _toneFor(RecitationAyahAssessment a) {
-    if (a.isCorrect) return HifzuPillTone.success;
-    if (a.isMinor) return HifzuPillTone.warning;
-    return HifzuPillTone.danger;
+  static HifzuBadgeTone _toneFor(RecitationAyahAssessment a) {
+    if (a.isCorrect) return HifzuBadgeTone.success;
+    if (a.isMinor) return HifzuBadgeTone.warning;
+    return HifzuBadgeTone.danger;
   }
 
   static Color _colorFor(RecitationAyahAssessment a) {
     if (a.isCorrect) return HifzuPalette.success;
     if (a.isMinor) return HifzuPalette.warning;
     return HifzuPalette.danger;
-  }
-
-  static Color _backgroundFor(RecitationAyahAssessment a) {
-    if (a.isCorrect) return HifzuPalette.successSoft;
-    if (a.isMinor) return HifzuPalette.warningSoft;
-    return HifzuPalette.dangerSoft;
   }
 
   static IconData _iconFor(RecitationAyahAssessment a) {
@@ -370,18 +676,14 @@ class _AyahTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = _toneFor(ayah);
     final color = _colorFor(ayah);
+    final tone = _toneFor(ayah);
     final icon = _iconFor(ayah);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: HifzuSpacing.sm),
-      child: Container(
-        decoration: BoxDecoration(
-          color: _backgroundFor(ayah),
-          borderRadius: BorderRadius.circular(HifzuRadii.md),
-          border: Border.all(color: color.withValues(alpha: 0.24)),
-        ),
+      child: HifzuCard.soft(
+        padding: EdgeInsets.zero,
         child: ExpansionTile(
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(HifzuRadii.md)),
@@ -401,7 +703,7 @@ class _AyahTile extends StatelessWidget {
             _summaryFor(ayah),
             style: TextStyle(color: color, fontWeight: FontWeight.w700),
           ),
-          trailing: HifzuStatusPill(label: _statusLabelFor(ayah), tone: tone),
+          trailing: HifzuBadge(label: _statusLabelFor(ayah), tone: tone),
           childrenPadding: const EdgeInsets.fromLTRB(
             HifzuSpacing.lg,
             0,
@@ -490,11 +792,12 @@ class _AyahErrorRow extends StatelessWidget {
     'incorrect_letter' => 'Huruf utama tidak sepadan dengan lafaz sasaran.',
     'missing_mandatory_mad' =>
       'Mad wajib kelihatan terlalu pendek atau tidak dipanjangkan.',
-    'incorrect_harakat' => 'Semakan baris/tajwid masih dalam penambahbaikan.',
+    'incorrect_harakat' =>
+      'Semakan tajwid masih dipertingkat. Ini cadangan sahaja.',
     'pronunciation_uncertainty' => 'Keyakinan pengesanan sebutan rendah.',
-    'low_confidence_detection' =>
-      'Keyakinan transkripsi rendah. Sila rakam semula.',
-    'waqaf_inconsistency' => 'Perbezaan waqaf dianggap nasihat sahaja.',
+    'low_confidence_detection' => 'Audio tidak jelas. Cuba rakam semula.',
+    'waqaf_inconsistency' =>
+      'Waqaf ini adalah cadangan, bukan kesilapan kritikal.',
     _ => 'Lafaz tidak sepadan dengan sasaran.',
   };
 
@@ -512,56 +815,55 @@ class _AyahErrorRow extends StatelessWidget {
         ? null
         : 'Perkataan ke-${error.index + 1}';
 
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: HifzuSpacing.sm),
-      padding: const EdgeInsets.all(HifzuSpacing.md),
-      decoration: BoxDecoration(
-        color: HifzuPalette.surface,
-        borderRadius: BorderRadius.circular(HifzuRadii.sm),
-        border: Border.all(color: HifzuPalette.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (wordLabel != null) ...[
-            Text(
-              wordLabel,
-              style: const TextStyle(
-                color: HifzuPalette.ink,
-                fontWeight: FontWeight.w800,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: HifzuSpacing.sm),
+      child: SizedBox(
+        width: double.infinity,
+        child: HifzuCard(
+          padding: const EdgeInsets.all(HifzuSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (wordLabel != null) ...[
+                Text(
+                  wordLabel,
+                  style: const TextStyle(
+                    color: HifzuPalette.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: HifzuSpacing.sm),
+              ],
+              const _DetailLabel('Dijangka'),
+              QuranText(error.target ?? '-', size: QuranTextSize.preview),
+              const SizedBox(height: HifzuSpacing.sm),
+              const _DetailLabel('Dikesan'),
+              QuranText(
+                error.spoken?.trim().isNotEmpty == true
+                    ? error.spoken!
+                    : 'Tidak dikesan',
+                size: QuranTextSize.preview,
+                color: HifzuPalette.muted,
               ),
-            ),
-            const SizedBox(height: HifzuSpacing.sm),
-          ],
-          const _DetailLabel('Dijangka'),
-          QuranText(error.target ?? '-', size: QuranTextSize.preview),
-          const SizedBox(height: HifzuSpacing.sm),
-          const _DetailLabel('Dikesan'),
-          QuranText(
-            error.spoken?.trim().isNotEmpty == true
-                ? error.spoken!
-                : 'Tidak dikesan',
-            size: QuranTextSize.preview,
-            color: HifzuPalette.muted,
+              const SizedBox(height: HifzuSpacing.sm),
+              Text(
+                'Sebab: ${_reason(error.errorType)}',
+                style: const TextStyle(
+                  color: HifzuPalette.ink,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: HifzuSpacing.xs),
+              Text(
+                'Tahap: ${_severityLabel(error.severity)} · $typeLabel',
+                style: const TextStyle(
+                  color: HifzuPalette.danger,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: HifzuSpacing.sm),
-          Text(
-            'Sebab: ${_reason(error.errorType)}',
-            style: const TextStyle(
-              color: HifzuPalette.ink,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: HifzuSpacing.xs),
-          Text(
-            'Tahap: ${_severityLabel(error.severity)} · $typeLabel',
-            style: const TextStyle(
-              color: HifzuPalette.danger,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -585,55 +887,61 @@ class _TajwidNoteRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: HifzuSpacing.xs),
-      padding: const EdgeInsets.symmetric(
-        horizontal: HifzuSpacing.md,
-        vertical: HifzuSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: HifzuPalette.warningSoft,
-        borderRadius: BorderRadius.circular(HifzuRadii.sm),
-        border: Border.all(color: HifzuPalette.warning.withValues(alpha: 0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            _noteLabel(note.noteType),
-            style: const TextStyle(
-              color: HifzuPalette.warning,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: HifzuSpacing.xs),
+      child: HifzuCard.soft(
+        padding: const EdgeInsets.symmetric(
+          horizontal: HifzuSpacing.md,
+          vertical: HifzuSpacing.sm,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.info_rounded,
+                  color: HifzuPalette.info,
+                  size: 14,
+                ),
+                const SizedBox(width: HifzuSpacing.xs),
+                Text(
+                  _noteLabel(note.noteType),
+                  style: const TextStyle(
+                    color: HifzuPalette.info,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: HifzuSpacing.xs),
-          const _DetailLabel('Dijangka'),
-          QuranText(
-            note.target?.trim().isNotEmpty == true ? note.target! : '-',
-            size: QuranTextSize.preview,
-            color: HifzuPalette.warning,
-            textAlign: TextAlign.right,
-          ),
-          const SizedBox(height: HifzuSpacing.xs),
-          const _DetailLabel('Dikesan'),
-          QuranText(
-            note.spoken?.trim().isNotEmpty == true ? note.spoken! : '-',
-            size: QuranTextSize.preview,
-            color: HifzuPalette.muted,
-            textAlign: TextAlign.right,
-          ),
-          const SizedBox(height: HifzuSpacing.xs),
-          const Text(
-            'Nota: Semakan baris/tajwid masih dalam penambahbaikan.',
-            style: TextStyle(
-              color: HifzuPalette.ink,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
+            const SizedBox(height: HifzuSpacing.xs),
+            const _DetailLabel('Dijangka'),
+            QuranText(
+              note.target?.trim().isNotEmpty == true ? note.target! : '-',
+              size: QuranTextSize.preview,
+              color: HifzuPalette.info,
+              textAlign: TextAlign.right,
             ),
-          ),
-        ],
+            const SizedBox(height: HifzuSpacing.xs),
+            const _DetailLabel('Dikesan'),
+            QuranText(
+              note.spoken?.trim().isNotEmpty == true ? note.spoken! : '-',
+              size: QuranTextSize.preview,
+              color: HifzuPalette.muted,
+              textAlign: TextAlign.right,
+            ),
+            const SizedBox(height: HifzuSpacing.xs),
+            const Text(
+              'Semakan tajwid masih dalam pembangunan. Jadikan panduan sahaja.',
+              style: TextStyle(
+                color: HifzuPalette.ink,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -658,26 +966,27 @@ class _DetailLabel extends StatelessWidget {
 }
 
 class _ResultInfoCard extends StatelessWidget {
-  const _ResultInfoCard({required this.text});
+  const _ResultInfoCard({required this.text, this.tone = HifzuBadgeTone.info});
 
   final String text;
+  final HifzuBadgeTone tone;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
+    final foreground = switch (tone) {
+      HifzuBadgeTone.success => HifzuPalette.success,
+      HifzuBadgeTone.warning => HifzuPalette.warning,
+      HifzuBadgeTone.danger => HifzuPalette.danger,
+      HifzuBadgeTone.info => HifzuPalette.info,
+      HifzuBadgeTone.gold => HifzuPalette.gold,
+    };
+
+    return HifzuCard.soft(
       padding: const EdgeInsets.all(HifzuSpacing.md),
-      decoration: BoxDecoration(
-        color: HifzuPalette.softPurple,
-        borderRadius: BorderRadius.circular(HifzuRadii.sm),
-      ),
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: const TextStyle(
-          color: HifzuPalette.deepPurple,
-          fontWeight: FontWeight.w700,
-        ),
+        style: TextStyle(color: foreground, fontWeight: FontWeight.w700),
       ),
     );
   }

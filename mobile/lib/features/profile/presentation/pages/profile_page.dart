@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hifzu_mobile/core/analytics/pilot_analytics.dart';
+import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
 import 'package:hifzu_mobile/core/widgets/child_picker_sheet.dart';
-import 'package:hifzu_mobile/core/widgets/hifzu_card.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_logo.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_page.dart';
 import 'package:hifzu_mobile/features/auth/application/auth_controller.dart';
@@ -18,6 +18,13 @@ class ProfilePage extends ConsumerWidget {
     await ref.read(authControllerProvider.notifier).logout();
     ref.invalidate(selectedChildProvider);
   }
+
+  static String _levelLabel(String? level) => switch (level) {
+    'intermediate' => 'Sederhana',
+    'advanced' => 'Mahir',
+    'beginner' => 'Pemula',
+    _ => 'Pemula',
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,103 +42,59 @@ class ProfilePage extends ConsumerWidget {
               padding: const EdgeInsets.all(HifzuSpacing.xxl),
               child: Column(
                 children: [
-                  Container(
-                    width: 80,
-                    height: 80,
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [HifzuPalette.purple, HifzuPalette.deepPurple],
-                      ),
-                      shape: BoxShape.circle,
-                    ),
-                    child: child?.name.isNotEmpty == true
-                        ? Center(
-                            child: Text(
-                              child!.name[0].toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 32,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                          )
-                        : const Icon(
-                            Icons.person_rounded,
-                            size: 40,
-                            color: Colors.white,
-                          ),
+                  HifzuStudentAvatar(
+                    name: child?.name ?? 'Pelajar',
+                    imageUrl: child?.avatarUrl,
+                    selected: child != null,
+                    size: 80,
                   ),
                   const SizedBox(height: HifzuSpacing.lg),
-                  Text(
-                    child?.name ?? 'Tiada profil dipilih',
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      color: HifzuPalette.ink,
-                      letterSpacing: -0.3,
-                    ),
+                  HifzuSectionHeader(
+                    title: child?.name ?? 'Tiada profil dipilih',
+                    subtitle: child == null
+                        ? 'Pilih profil pelajar untuk meneruskan hafazan.'
+                        : 'Hafaz Lebih Baik.',
                   ),
                   if (child != null) ...[
-                    const SizedBox(height: HifzuSpacing.xs),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: HifzuSpacing.md,
-                        vertical: HifzuSpacing.xs,
-                      ),
-                      decoration: BoxDecoration(
-                        color: HifzuPalette.softPurple,
-                        borderRadius: BorderRadius.circular(HifzuRadii.pill),
-                      ),
-                      child: Text(
-                        '${child.totalXp} XP · ${child.learningLevel}',
-                        style: const TextStyle(
-                          color: HifzuPalette.deepPurple,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                    const SizedBox(height: HifzuSpacing.md),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: HifzuSpacing.sm,
+                      runSpacing: HifzuSpacing.sm,
+                      children: [
+                        HifzuBadge(
+                          label: _levelLabel(child.learningLevel),
+                          tone: HifzuBadgeTone.info,
+                          semanticLabel:
+                              'Tahap pelajar ${_levelLabel(child.learningLevel)}',
                         ),
-                      ),
+                        HifzuBadge(
+                          label: '${child.totalXp} XP',
+                          tone: HifzuBadgeTone.gold,
+                        ),
+                      ],
                     ),
                   ],
                 ],
               ),
             ),
             const SizedBox(height: HifzuSpacing.md),
-            OutlinedButton.icon(
-              onPressed: () => showChildPickerSheet(context, ref),
+            HifzuButton.outline(
+              label: 'Tukar pelajar',
               icon: const Icon(Icons.switch_account_outlined),
-              label: const Text('Tukar pelajar'),
+              semanticLabel: 'Tukar profil pelajar',
+              onPressed: () => showChildPickerSheet(context, ref),
             ),
             const SizedBox(height: HifzuSpacing.lg),
 
             // ── Auth user info ────────────────────────────────────────────────
             if (user != null) ...[
-              const _SectionLabel(label: 'Akaun'),
+              const HifzuSectionHeader(title: 'Akaun'),
               const SizedBox(height: HifzuSpacing.sm),
               HifzuCard(
                 child: Row(
                   children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: const BoxDecoration(
-                        color: HifzuPalette.softPurple,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: Text(
-                          user.name.isNotEmpty
-                              ? user.name[0].toUpperCase()
-                              : '?',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: HifzuPalette.purple,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ),
-                    ),
+                    HifzuStudentAvatar(name: user.name, size: 42),
                     const SizedBox(width: HifzuSpacing.md),
                     Expanded(
                       child: Column(
@@ -162,16 +125,13 @@ class ProfilePage extends ConsumerWidget {
             ],
 
             // ── Logout ────────────────────────────────────────────────────────
-            const _SectionLabel(label: 'Sesi'),
+            const HifzuSectionHeader(title: 'Sesi'),
             const SizedBox(height: HifzuSpacing.sm),
-            OutlinedButton.icon(
-              onPressed: () => _logout(ref),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: HifzuPalette.danger,
-                side: const BorderSide(color: HifzuPalette.danger),
-              ),
+            HifzuButton.danger(
+              label: 'Log Keluar',
               icon: const Icon(Icons.logout_rounded),
-              label: const Text('Log Keluar'),
+              semanticLabel: 'Log keluar daripada akaun',
+              onPressed: () => _logout(ref),
             ),
             const SizedBox(height: HifzuSpacing.xxxl),
 
@@ -182,7 +142,7 @@ class ProfilePage extends ConsumerWidget {
                   HifzuLogo.compact(height: 22),
                   SizedBox(height: HifzuSpacing.xs),
                   Text(
-                    'Memorize Better.',
+                    'Hafaz Lebih Baik.',
                     style: TextStyle(
                       color: HifzuPalette.muted,
                       fontSize: 11,
@@ -194,25 +154,6 @@ class ProfilePage extends ConsumerWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      label.toUpperCase(),
-      style: const TextStyle(
-        fontSize: 10,
-        fontWeight: FontWeight.w800,
-        color: HifzuPalette.muted,
-        letterSpacing: 1.0,
       ),
     );
   }

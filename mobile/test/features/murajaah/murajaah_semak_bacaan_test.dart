@@ -1,0 +1,266 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hifzu_mobile/core/presentation/components/components.dart';
+import 'package:hifzu_mobile/features/ai_recitation/application/arabic_speech_recognizer.dart';
+import 'package:hifzu_mobile/features/ai_recitation/application/recitation_audio_recorder.dart';
+import 'package:hifzu_mobile/features/ai_recitation/data/repositories/recitation_assessment_repository_impl.dart';
+import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_assessment.dart';
+import 'package:hifzu_mobile/features/ai_recitation/domain/repositories/recitation_assessment_repository.dart';
+import 'package:hifzu_mobile/features/child/application/child_providers.dart';
+import 'package:hifzu_mobile/features/murajaah/data/repositories/murajaah_repository_impl.dart';
+import 'package:hifzu_mobile/features/murajaah/domain/entities/murajaah_due_entry.dart';
+import 'package:hifzu_mobile/features/murajaah/domain/entities/revision_session.dart';
+import 'package:hifzu_mobile/features/murajaah/domain/repositories/murajaah_repository.dart';
+import 'package:hifzu_mobile/features/murajaah/presentation/pages/murajaah_session_page.dart';
+
+// ---------------------------------------------------------------------------
+// Domain data
+// ---------------------------------------------------------------------------
+
+final _dueEntry = MurajaahDueEntry(
+  id: 'bank-1',
+  ayahId: 'ayah-1',
+  surahId: 'surah-112',
+  ayahNumber: 1,
+  ayahText: 'قُلۡ هُوَ ٱللَّهُ أَحَدٌ',
+  surahName: 'Al-Ikhlas',
+  surahNameArabic: 'الإخلاص',
+  nextRevisionAt: DateTime(2026, 6, 28),
+);
+
+// ---------------------------------------------------------------------------
+// Fakes
+// ---------------------------------------------------------------------------
+
+class _FakeMurajaahRepository implements MurajaahRepository {
+  @override
+  Future<List<MurajaahDueEntry>> getDue(String childId) async => [_dueEntry];
+
+  @override
+  Future<List<RevisionSession>> getSessions(String childId) async => const [];
+
+  @override
+  Future<RevisionSession> createSession({
+    required String childId,
+    required String surahId,
+    required int startAyah,
+    required int endAyah,
+    String murajaahType = 'scheduled',
+  }) async => const RevisionSession(
+    id: 'murajaah-session-1',
+    status: 'scheduled',
+    type: 'manual',
+  );
+
+  @override
+  Future<RevisionSession> completeSession({
+    required String sessionId,
+    required int durationSeconds,
+    required List<Map<String, dynamic>> attempts,
+  }) async => const RevisionSession(
+    id: 'murajaah-session-1',
+    status: 'completed',
+    type: 'manual',
+    xpEarned: 5,
+    accuracyScore: 100,
+  );
+}
+
+class _FakeSpeechRecognizer implements ArabicSpeechRecognizer {
+  _FakeSpeechRecognizer(this._transcript);
+  final String _transcript;
+
+  @override
+  RecitationSpeechMetadata? get lastMetadata => null;
+
+  @override
+  Future<String> listen() async => _transcript;
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> cancel() async {}
+}
+
+class _FakeAudioRecorder implements RecitationAudioRecorder {
+  @override
+  Future<void> start() async => throw StateError('no mic in tests');
+  @override
+  Future<RecordedRecitationAudio?> stop() async => null;
+  @override
+  Future<void> cancel() async {}
+}
+
+class _FakeRecitationAssessmentRepository
+    implements RecitationAssessmentRepository {
+  double accuracyScore;
+  _FakeRecitationAssessmentRepository({this.accuracyScore = 80});
+
+  @override
+  Future<RecitationAssessment> assess({
+    required String targetText,
+    required String transcript,
+    List<RecitationTargetAyah> targetAyahs = const [],
+    int? surahNumber,
+    int? ayahNumber,
+    String? ayahId,
+    RecitationSpeechMetadata? speechMetadata,
+  }) async => RecitationAssessment(
+    targetText: targetText,
+    transcript: transcript,
+    accuracyScore: accuracyScore,
+    words: const [],
+    errors: const [],
+    ayahs: const [],
+  );
+
+  @override
+  Future<RecitationAssessment> assessAudio({
+    required String targetText,
+    required RecordedRecitationAudio audio,
+    List<RecitationTargetAyah> targetAyahs = const [],
+    int? surahNumber,
+    int? ayahNumber,
+    String? ayahId,
+  }) => assess(
+    targetText: targetText,
+    transcript: 'backend transcript',
+    targetAyahs: targetAyahs,
+    surahNumber: surahNumber,
+    ayahNumber: ayahNumber,
+    ayahId: ayahId,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Test helper
+// ---------------------------------------------------------------------------
+
+Widget _buildPage({
+  _FakeMurajaahRepository? murajaahRepo,
+  ArabicSpeechRecognizer? speechRecognizer,
+  RecitationAssessmentRepository? assessmentRepo,
+}) {
+  final repo = murajaahRepo ?? _FakeMurajaahRepository();
+  final container = ProviderContainer(
+    overrides: [
+      murajaahRepositoryProvider.overrideWithValue(repo),
+      arabicSpeechRecognizerProvider.overrideWithValue(
+        speechRecognizer ?? _FakeSpeechRecognizer('قُلۡ هُوَ ٱللَّهُ أَحَدٌ'),
+      ),
+      recitationAudioRecorderProvider.overrideWithValue(_FakeAudioRecorder()),
+      if (assessmentRepo != null)
+        recitationAssessmentRepositoryProvider.overrideWithValue(
+          assessmentRepo,
+        ),
+    ],
+  );
+  container.read(selectedChildProvider.notifier).select('child-1');
+  return UncontrolledProviderScope(
+    container: container,
+    child: const MaterialApp(home: MurajaahSessionPage()),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+void main() {
+  testWidgets('MurajaahSessionPage renders Semak Bacaan button', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_buildPage());
+    await tester.pumpAndSettle();
+
+    final semakButton = tester.widget<HifzuButton>(
+      find.widgetWithText(HifzuButton, 'Semak Bacaan'),
+    );
+    expect(semakButton.variant, HifzuButtonVariant.primary);
+    expect(find.text('Semak Bacaan'), findsOneWidget);
+  });
+
+  testWidgets('tapping Semak Bacaan opens the recording sheet', (tester) async {
+    await tester.pumpWidget(_buildPage());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(HifzuButton, 'Semak Bacaan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mula Rakam'), findsOneWidget);
+  });
+
+  testWidgets('sheet shows correct surah name and ayah number', (tester) async {
+    await tester.pumpWidget(_buildPage());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(HifzuButton, 'Semak Bacaan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Al-Ikhlas'), findsWidgets);
+    expect(find.text('Ayah 1'), findsWidgets);
+  });
+
+  testWidgets('manual recall buttons work without Semak Bacaan', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_buildPage());
+    await tester.pumpAndSettle();
+
+    // Before marking recall, the advance button is disabled.
+    final before = tester.widget<HifzuButton>(
+      find.widgetWithText(HifzuButton, 'Selesai semakan'),
+    );
+    expect(before.onPressed, isNull);
+
+    // Tap 'Saya ingat' in the manual section.
+    await tester.tap(find.widgetWithText(HifzuButton, 'Saya ingat').first);
+    await tester.pump();
+
+    // After marking, the advance button is enabled.
+    final after = tester.widget<HifzuButton>(
+      find.widgetWithText(HifzuButton, 'Selesai semakan'),
+    );
+    expect(after.onPressed, isNotNull);
+  });
+
+  testWidgets('AI result and recall buttons render after mocked assessment', (
+    tester,
+  ) async {
+    final assessmentRepo = _FakeRecitationAssessmentRepository(
+      accuracyScore: 80,
+    );
+    await tester.pumpWidget(
+      _buildPage(
+        speechRecognizer: _FakeSpeechRecognizer('قُلۡ هُوَ ٱللَّهُ أَحَدٌ'),
+        assessmentRepo: assessmentRepo,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(HifzuButton, 'Semak Bacaan'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Mula Rakam'));
+    await tester.pump();
+
+    await tester.tap(find.text('Henti & Semak'));
+    await tester.pumpAndSettle();
+
+    // Score is rendered.
+    expect(find.text('80%'), findsOneWidget);
+    final rememberButtons = tester.widgetList<HifzuButton>(
+      find.widgetWithText(HifzuButton, 'Saya ingat'),
+    );
+    expect(
+      rememberButtons.where((b) => b.variant == HifzuButtonVariant.primary),
+      isNotEmpty,
+    );
+    final needsWorkButtons = tester.widgetList<HifzuButton>(
+      find.widgetWithText(HifzuButton, 'Belum ingat'),
+    );
+    expect(needsWorkButtons, isNotEmpty);
+  });
+}

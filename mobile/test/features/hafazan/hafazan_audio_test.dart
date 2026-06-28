@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/ai_recitation/application/arabic_speech_recognizer.dart';
 import 'package:hifzu_mobile/features/ai_recitation/application/recitation_audio_recorder.dart';
@@ -261,28 +262,34 @@ void main() {
       expect(find.text('Semak Bacaan'), findsOneWidget);
       expect(find.byType(QuranText), findsOneWidget);
 
-      // Primary actions use OutlinedButton (full-width, stacked).
-      expect(find.widgetWithText(OutlinedButton, 'Dengar'), findsOneWidget);
-      expect(
-        find.widgetWithText(OutlinedButton, 'Semak Bacaan'),
-        findsOneWidget,
+      // Primary actions use canonical HIFZU buttons (full-width, stacked).
+      final dengarButton = tester.widget<HifzuButton>(
+        find.widgetWithText(HifzuButton, 'Dengar'),
       );
+      final semakButton = tester.widget<HifzuButton>(
+        find.widgetWithText(HifzuButton, 'Semak Bacaan'),
+      );
+      expect(dengarButton.variant, HifzuButtonVariant.outline);
+      expect(semakButton.variant, HifzuButtonVariant.outline);
 
-      // Secondary actions use TextButton (reduced visual weight).
-      expect(find.widgetWithText(TextButton, 'Ulang · 0'), findsOneWidget);
+      // Secondary actions use ghost HIFZU buttons (reduced visual weight).
+      final ulangButton = tester.widget<HifzuButton>(
+        find.widgetWithText(HifzuButton, 'Ulang · 0'),
+      );
+      expect(ulangButton.variant, HifzuButtonVariant.ghost);
 
       // Semak Bacaan appears below Dengar.
       final dengarTop = tester
-          .getTopLeft(find.widgetWithText(OutlinedButton, 'Dengar'))
+          .getTopLeft(find.widgetWithText(HifzuButton, 'Dengar'))
           .dy;
       final semakTop = tester
-          .getTopLeft(find.widgetWithText(OutlinedButton, 'Semak Bacaan'))
+          .getTopLeft(find.widgetWithText(HifzuButton, 'Semak Bacaan'))
           .dy;
       expect(semakTop, greaterThan(dengarTop));
 
       // Secondary controls appear below the primary actions.
       final ulangTop = tester
-          .getTopLeft(find.widgetWithText(TextButton, 'Ulang · 0'))
+          .getTopLeft(find.widgetWithText(HifzuButton, 'Ulang · 0'))
           .dy;
       expect(ulangTop, greaterThan(semakTop));
     },
@@ -536,16 +543,16 @@ void main() {
     await tester.pumpWidget(_buildPage(fakePlayer, _twoAyahState));
     await tester.pumpAndSettle();
 
-    final nextButton = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Ayat seterusnya'),
+    final nextButton = tester.widget<HifzuButton>(
+      find.widgetWithText(HifzuButton, 'Ayat seterusnya'),
     );
     expect(nextButton.onPressed, isNull);
 
-    await tester.tap(find.text('Perlu latihan'));
+    await tester.tap(find.text('Belum ingat'));
     await tester.pumpAndSettle();
 
-    final nextButtonAfter = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Ayat seterusnya'),
+    final nextButtonAfter = tester.widget<HifzuButton>(
+      find.widgetWithText(HifzuButton, 'Ayat seterusnya'),
     );
     expect(nextButtonAfter.onPressed, isNotNull);
   });
@@ -555,16 +562,16 @@ void main() {
     await tester.pumpWidget(_buildPage(fakePlayer, _twoAyahState));
     await tester.pumpAndSettle();
 
-    final nextButton = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Ayat seterusnya'),
+    final nextButton = tester.widget<HifzuButton>(
+      find.widgetWithText(HifzuButton, 'Ayat seterusnya'),
     );
     expect(nextButton.onPressed, isNull);
 
     await tester.tap(find.text('Saya ingat'));
     await tester.pumpAndSettle();
 
-    final nextButtonAfter = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Ayat seterusnya'),
+    final nextButtonAfter = tester.widget<HifzuButton>(
+      find.widgetWithText(HifzuButton, 'Ayat seterusnya'),
     );
     expect(nextButtonAfter.onPressed, isNotNull);
   });
@@ -577,18 +584,24 @@ void main() {
     await tester.tap(find.text('Saya ingat'));
     await tester.pumpAndSettle();
 
-    // Saya ingat shows as FilledButton when selected (Perlu latihan is OutlinedButton).
-    expect(find.widgetWithText(FilledButton, 'Saya ingat'), findsOneWidget);
+    // Saya ingat shows as primary HIFZU button when selected.
+    final selectedRecall = tester.widget<HifzuButton>(
+      find.widgetWithText(HifzuButton, 'Saya ingat'),
+    );
+    expect(selectedRecall.variant, HifzuButtonVariant.primary);
 
     await tester.tap(find.text('Ayat seterusnya'));
     await tester.pumpAndSettle();
 
-    // On next ayah, neither recall option is selected — both are OutlinedButton.
-    expect(find.widgetWithText(OutlinedButton, 'Saya ingat'), findsOneWidget);
-    expect(
-      find.widgetWithText(OutlinedButton, 'Perlu latihan'),
-      findsOneWidget,
+    // On next ayah, neither recall option is selected — both are outline buttons.
+    final resetRemembered = tester.widget<HifzuButton>(
+      find.widgetWithText(HifzuButton, 'Saya ingat'),
     );
+    final resetNeedsWork = tester.widget<HifzuButton>(
+      find.widgetWithText(HifzuButton, 'Belum ingat'),
+    );
+    expect(resetRemembered.variant, HifzuButtonVariant.outline);
+    expect(resetNeedsWork.variant, HifzuButtonVariant.outline);
     expect(find.text('Pilih tahap hafalan untuk teruskan.'), findsOneWidget);
   });
 

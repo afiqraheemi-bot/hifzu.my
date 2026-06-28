@@ -58,6 +58,7 @@ void main() {
       await tester.pumpWidget(
         _wrap(SemakBacaanResult(assessment: _assessment(score: 95))),
       );
+      await tester.pumpAndSettle(); // wait for score count-up animation
       expect(find.text('Ketepatan hafazan · Mantap'), findsOneWidget);
       expect(find.text('95%'), findsOneWidget);
     });
@@ -159,7 +160,7 @@ void main() {
   });
 
   group('SemakBacaanResult — flat error list (showAyahBreakdown=false)', () {
-    testWidgets('missing_word error shows Perlu diperbaiki section', (
+    testWidgets('missing_word error shows Kesalahan Lafaz group', (
       tester,
     ) async {
       final ayah = _ayah(
@@ -173,7 +174,8 @@ void main() {
         ),
       );
       expect(find.text('PERLU DIPERBAIKI'), findsNothing);
-      expect(find.text('Perlu diperbaiki'), findsOneWidget);
+      expect(find.text('Kesalahan Lafaz'), findsOneWidget);
+      expect(find.text('Kritikal'), findsOneWidget);
       expect(find.text('Perkataan tertinggal'), findsOneWidget);
       expect(find.text('Dijangka'), findsOneWidget);
       expect(find.text('Dikesan'), findsOneWidget);
@@ -306,9 +308,10 @@ void main() {
         _wrap(SemakBacaanResult(assessment: _assessment(score: 0))),
       );
       expect(tester.takeException(), isNull);
+      // Score 0 (<75) shows the retry-prompt empty state.
       expect(
         find.text(
-          'Tiada kesalahan khusus dikesan. Semak bacaan semula jika audio kurang jelas.',
+          'Tiada kesalahan dikesan. Cuba rakam semula untuk hasil yang lebih tepat.',
         ),
         findsOneWidget,
       );

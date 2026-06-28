@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/core/analytics/pilot_analytics.dart';
+import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/pwa/pwa_install_provider.dart';
 import 'package:hifzu_mobile/core/pwa/pwa_install_service.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
@@ -29,7 +30,7 @@ class DashboardPage extends ConsumerWidget {
     return Scaffold(
       backgroundColor: HifzuPalette.cream,
       body: childId == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: HifzuLoadingIndicator())
           : _DashboardContent(
               childId: childId,
               studentName: child?.name,
@@ -135,8 +136,7 @@ class _PwaInstallBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return _DashboardSurface(
-      color: HifzuPalette.softPurple,
+    return HifzuCard.soft(
       padding: const EdgeInsets.all(HifzuSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -159,27 +159,10 @@ class _PwaInstallBanner extends ConsumerWidget {
               ),
               const SizedBox(width: HifzuSpacing.sm),
               const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Pasang HIFZU di telefon anda',
-                      style: TextStyle(
-                        color: HifzuPalette.ink,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 14,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
+                child: HifzuSectionHeader(
+                  title: 'Pasang HIFZU di telefon anda',
+                  subtitle:
                       'Akses hafazan anak dengan lebih mudah dari skrin utama.',
-                      style: TextStyle(
-                        color: HifzuPalette.muted,
-                        fontSize: 12,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ],
@@ -188,29 +171,19 @@ class _PwaInstallBanner extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 40),
-                    textStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+                child: HifzuButton.primary(
+                  label: 'Pasang aplikasi',
                   onPressed: () => _handleInstall(context, ref),
-                  child: const Text('Pasang aplikasi'),
                 ),
               ),
               const SizedBox(width: HifzuSpacing.sm),
-              TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(72, 40),
-                  textStyle: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
+              SizedBox(
+                width: 92,
+                child: HifzuButton.ghost(
+                  label: 'Nanti',
+                  onPressed: () =>
+                      ref.read(pwaInstallServiceProvider).dismiss(),
                 ),
-                onPressed: () => ref.read(pwaInstallServiceProvider).dismiss(),
-                child: const Text('Nanti'),
               ),
             ],
           ),
@@ -247,43 +220,22 @@ class _IosInstallInstructionsSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       top: false,
-      child: Container(
-        margin: const EdgeInsets.all(HifzuSpacing.md),
-        padding: const EdgeInsets.all(HifzuSpacing.lg),
-        decoration: BoxDecoration(
-          color: HifzuPalette.surface,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1A241F4B),
-              blurRadius: 28,
-              offset: Offset(0, 12),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Untuk pasang HIFZU:',
-              style: TextStyle(
-                color: HifzuPalette.ink,
-                fontWeight: FontWeight.w900,
-                fontSize: 18,
-              ),
-            ),
-            const SizedBox(height: HifzuSpacing.md),
-            const _InstructionRow(number: '1', text: 'Tekan butang Share'),
-            const _InstructionRow(
-              number: '2',
-              text: 'Pilih "Add to Home Screen"',
-            ),
-            const _InstructionRow(number: '3', text: 'Tekan Add'),
-            const SizedBox(height: HifzuSpacing.md),
-            FilledButton(
+      child: Padding(
+        padding: const EdgeInsets.all(HifzuSpacing.md),
+        child: HifzuBottomSheet(
+          title: 'Untuk pasang HIFZU:',
+          body: const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _InstructionRow(number: '1', text: 'Tekan butang Share'),
+              _InstructionRow(number: '2', text: 'Pilih "Add to Home Screen"'),
+              _InstructionRow(number: '3', text: 'Tekan Add'),
+            ],
+          ),
+          actions: [
+            HifzuButton.primary(
+              label: 'Faham',
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Faham'),
             ),
           ],
         ),
@@ -349,7 +301,7 @@ class _PrimaryMissionSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return missionAsync.when(
       loading: () => const _SkeletonCard(),
-      error: (_, _) => const _NoMissionCard(),
+      error: (_, _) => const _MissionErrorCard(),
       data: (mission) => mission == null
           ? const _NoMissionCard()
           : _ActiveMissionCard(
@@ -376,6 +328,23 @@ class _PrimaryMissionSection extends StatelessWidget {
   }
 }
 
+class _MissionErrorCard extends StatelessWidget {
+  const _MissionErrorCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return HifzuCard(
+      child: HifzuEmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: 'Misi tidak dapat dimuatkan',
+        body: 'Sila cuba semula sebentar lagi.',
+        ctaLabel: 'Cipta Misi Hafazan',
+        onCtaPressed: () => context.go(AppRoutes.createMission),
+      ),
+    );
+  }
+}
+
 class _ActiveMissionCard extends StatelessWidget {
   const _ActiveMissionCard({required this.mission, required this.progress});
 
@@ -386,19 +355,14 @@ class _ActiveMissionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final target = mission.surahs.isEmpty ? null : mission.surahs.first;
 
-    return _DashboardSurface(
+    return HifzuCard.elevated(
       padding: const EdgeInsets.all(HifzuSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'MISI AKTIF',
-            style: TextStyle(
-              color: HifzuPalette.purple,
-              fontSize: 11,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.9,
-            ),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: HifzuBadge(label: 'MISI AKTIF', tone: HifzuBadgeTone.info),
           ),
           const SizedBox(height: HifzuSpacing.sm),
           Text(
@@ -435,12 +399,9 @@ class _ActiveMissionCard extends StatelessWidget {
             style: const TextStyle(color: HifzuPalette.muted, fontSize: 12),
           ),
           const SizedBox(height: HifzuSpacing.md),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-            ),
+          HifzuButton.primary(
+            label: 'Sambung Hafazan',
             onPressed: () => context.go(AppRoutes.missions),
-            child: const Text('Sambung Hafazan'),
           ),
         ],
       ),
@@ -453,32 +414,20 @@ class _NoMissionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _DashboardSurface(
+    return HifzuCard.elevated(
       padding: const EdgeInsets.all(HifzuSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Mulakan hafazan',
-            style: TextStyle(
-              color: HifzuPalette.ink,
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.3,
-            ),
-          ),
-          const SizedBox(height: HifzuSpacing.xs),
-          const Text(
-            'Pilih surah dan julat ayat untuk dijadikan misi.',
-            style: TextStyle(color: HifzuPalette.muted, fontSize: 13),
+          const HifzuSectionHeader(
+            title: 'Buat Misi Pertama',
+            subtitle:
+                'Misi hafazan membantu anda mengingat ayat Al-Quran dengan latihan harian yang tersusun.',
           ),
           const SizedBox(height: HifzuSpacing.lg),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-            ),
-            onPressed: () => context.go(AppRoutes.missions),
-            child: const Text('Cipta Misi Hafazan'),
+          HifzuButton.primary(
+            label: 'Buat Misi Pertama',
+            onPressed: () => context.go(AppRoutes.createMission),
           ),
         ],
       ),
@@ -496,8 +445,8 @@ class _MurajaahDueCard extends StatelessWidget {
     final dueCount = summary?.dueMurajaah ?? 0;
     final hasDue = dueCount > 0;
 
-    return _DashboardSurface(
-      color: hasDue ? const Color(0xFFFFFBEB) : HifzuPalette.surface,
+    return HifzuCard(
+      variant: hasDue ? HifzuCardVariant.soft : HifzuCardVariant.standard,
       padding: const EdgeInsets.symmetric(
         horizontal: HifzuSpacing.md,
         vertical: HifzuSpacing.sm + 2,
@@ -509,7 +458,9 @@ class _MurajaahDueCard extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: hasDue ? const Color(0xFFFEF3C7) : HifzuPalette.softPurple,
+              color: hasDue
+                  ? HifzuPalette.warningSoft
+                  : HifzuPalette.softPurple,
               borderRadius: BorderRadius.circular(HifzuRadii.md),
             ),
             child: Icon(
@@ -550,19 +501,12 @@ class _MurajaahDueCard extends StatelessWidget {
           ),
           if (hasDue) ...[
             const SizedBox(width: HifzuSpacing.sm),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 38),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: HifzuSpacing.sm + 2,
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                ),
+            SizedBox(
+              width: 136,
+              child: HifzuButton.outline(
+                label: 'Mula Murajaah',
+                onPressed: () => context.go(AppRoutes.murajaahSession),
               ),
-              onPressed: () => context.go(AppRoutes.murajaahSession),
-              child: const Text('Mula Murajaah'),
             ),
           ],
         ],
@@ -615,7 +559,7 @@ class _StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _DashboardSurface(
+    return HifzuCard(
       padding: const EdgeInsets.symmetric(
         horizontal: HifzuSpacing.md,
         vertical: HifzuSpacing.sm,
@@ -667,9 +611,8 @@ class _QuranBrowserCard extends ConsumerWidget {
       context.push(AppRoutes.quran);
     }
 
-    return _DashboardSurface(
+    return HifzuCard.soft(
       onTap: open,
-      color: HifzuPalette.surfaceAlt,
       padding: const EdgeInsets.symmetric(
         horizontal: HifzuSpacing.md,
         vertical: HifzuSpacing.sm,
@@ -697,17 +640,9 @@ class _QuranBrowserCard extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: HifzuSpacing.sm),
-          TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(44, 36),
-              padding: const EdgeInsets.symmetric(horizontal: HifzuSpacing.sm),
-              textStyle: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            onPressed: open,
-            child: const Text('Buka'),
+          SizedBox(
+            width: 84,
+            child: HifzuButton.ghost(label: 'Buka', onPressed: open),
           ),
         ],
       ),
@@ -720,71 +655,9 @@ class _SkeletonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _DashboardSurface(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            height: 18,
-            decoration: BoxDecoration(
-              color: HifzuPalette.softPurple,
-              borderRadius: BorderRadius.circular(HifzuRadii.sm),
-            ),
-          ),
-          const SizedBox(height: HifzuSpacing.sm),
-          Container(
-            height: 12,
-            margin: const EdgeInsets.only(right: 120),
-            decoration: BoxDecoration(
-              color: HifzuPalette.softPurple,
-              borderRadius: BorderRadius.circular(HifzuRadii.sm),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DashboardSurface extends StatelessWidget {
-  const _DashboardSurface({
-    required this.child,
-    this.padding = const EdgeInsets.all(HifzuSpacing.lg),
-    this.color = HifzuPalette.surface,
-    this.onTap,
-  });
-
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-  final Color color;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final content = Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(HifzuRadii.xl),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0F241F4B),
-            blurRadius: 24,
-            offset: Offset(0, 10),
-          ),
-        ],
-      ),
-      child: child,
-    );
-
-    if (onTap == null) return content;
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(HifzuRadii.xl),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(HifzuRadii.xl),
-        child: content,
+    return const HifzuCard(
+      child: Center(
+        child: HifzuLoadingIndicator(semanticLabel: 'Memuatkan misi aktif'),
       ),
     );
   }
@@ -817,19 +690,7 @@ class _ChildSwitcherButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: const BoxDecoration(
-                    color: HifzuPalette.purple,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.person_rounded,
-                    color: Colors.white,
-                    size: 14,
-                  ),
-                ),
+                HifzuStudentAvatar(name: name ?? 'Pelajar', size: 24),
                 const SizedBox(width: HifzuSpacing.xs + 2),
                 Flexible(
                   child: Text(
