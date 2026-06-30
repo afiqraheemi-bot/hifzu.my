@@ -31,6 +31,10 @@ class MissionPage extends ConsumerWidget {
             : () => context.push(AppRoutes.createMission),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Misi Baharu'),
+        shape: const StadiumBorder(),
+        extendedIconLabelSpacing: 12,
+        elevation: 4,
+        highlightElevation: 6,
       ),
       body: childId == null
           ? const Center(child: Text('Pilih pelajar dahulu.'))
