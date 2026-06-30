@@ -9,6 +9,7 @@ class RecitationAssessment {
     this.tajwidNotes = const [],
     this.tajwidEngineStatus = 'advisory_only',
     this.tajwidDisclaimer,
+    this.usedBrowserSttFallback = false,
   });
 
   final String targetText;
@@ -20,6 +21,26 @@ class RecitationAssessment {
   final List<RecitationTajwidNote> tajwidNotes;
   final String tajwidEngineStatus;
   final String? tajwidDisclaimer;
+  /// True when the result was produced via browser Web Speech API fallback
+  /// rather than the backend audio assessment pipeline. Set by the Flutter
+  /// recording layer — not persisted in or parsed from the API response.
+  final bool usedBrowserSttFallback;
+
+  RecitationAssessment copyWith({bool? usedBrowserSttFallback}) {
+    return RecitationAssessment(
+      targetText: targetText,
+      transcript: transcript,
+      accuracyScore: accuracyScore,
+      words: words,
+      errors: errors,
+      ayahs: ayahs,
+      tajwidNotes: tajwidNotes,
+      tajwidEngineStatus: tajwidEngineStatus,
+      tajwidDisclaimer: tajwidDisclaimer,
+      usedBrowserSttFallback:
+          usedBrowserSttFallback ?? this.usedBrowserSttFallback,
+    );
+  }
 
   factory RecitationAssessment.fromJson(Map<String, dynamic> json) {
     return RecitationAssessment(

@@ -160,7 +160,7 @@ class _SemakBacaanSheetState extends ConsumerState<SemakBacaanSheet>
               targetAyahs: widget.targetAyahs,
             );
         if (!mounted) return;
-        _completeAssessment(assessment);
+        _completeAssessment(assessment, browserFallback: false);
         return;
       } catch (_) {
         if (kDebugMode) {
@@ -219,7 +219,7 @@ class _SemakBacaanSheetState extends ConsumerState<SemakBacaanSheet>
             speechMetadata: recognizer?.lastMetadata,
           );
       if (!mounted) return;
-      _completeAssessment(assessment);
+      _completeAssessment(assessment, browserFallback: true);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -230,12 +230,18 @@ class _SemakBacaanSheetState extends ConsumerState<SemakBacaanSheet>
     }
   }
 
-  void _completeAssessment(RecitationAssessment assessment) {
+  void _completeAssessment(
+    RecitationAssessment assessment, {
+    bool browserFallback = false,
+  }) {
+    final stamped = browserFallback
+        ? assessment.copyWith(usedBrowserSttFallback: true)
+        : assessment;
     setState(() {
       _isChecking = false;
       _message = null;
       _previousScore = _assessment?.accuracyScore;
-      _assessment = assessment;
+      _assessment = stamped;
     });
     ref
         .read(pilotAnalyticsProvider)

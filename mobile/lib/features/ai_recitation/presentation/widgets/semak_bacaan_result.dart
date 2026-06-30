@@ -55,7 +55,6 @@ class _SemakBacaanResultState extends State<SemakBacaanResult>
   Widget build(BuildContext context) {
     final assessment = widget.assessment;
     final score = assessment.accuracyScore;
-    final (tierLabel, tierColor) = _tier(score);
 
     final targetWords = assessment.words
         .where((w) => w.target != null)
@@ -66,12 +65,6 @@ class _SemakBacaanResultState extends State<SemakBacaanResult>
         assessment.errors.length +
         assessment.ayahs.fold<int>(0, (sum, a) => sum + a.errors.length);
 
-    final summary = totalCount > 0
-        ? '$correctCount daripada $totalCount perkataan dibaca dengan baik.'
-        : totalErrors == 0
-        ? 'Bacaan anda sangat baik. Teruskan!'
-        : '$totalErrors tempat perlu diperbaiki.';
-
     final hasLowConfidence = assessment.ayahs.any(
       (a) => a.status == 'low_confidence',
     );
@@ -81,6 +74,27 @@ class _SemakBacaanResultState extends State<SemakBacaanResult>
         : assessment.ayahs.isNotEmpty
         ? assessment.ayahs.first.errors
         : assessment.errors;
+
+    // Short-ayah uncertainty: few words detected on a short ayah with no
+    // explicit critical errors — the score is more likely a STT noise issue
+    // than a real hafazan failure.
+    final hasCriticalErrors = flatErrors.any(_ErrorBullet.isCritical);
+    final isShortAyahUncertain =
+        totalCount > 0 &&
+        totalCount <= 4 &&
+        score < 50 &&
+        !hasCriticalErrors;
+    final isUncertain = isShortAyahUncertain || hasLowConfidence;
+
+    final (tierLabel, tierColor) = _tier(score, isUncertain: isUncertain);
+
+    final summary = isUncertain
+        ? 'AI hanya mengesan sebahagian bacaan. Keputusan mungkin tidak tepat.'
+        : totalCount > 0
+        ? '$correctCount daripada $totalCount perkataan dibaca dengan baik.'
+        : totalErrors == 0
+        ? 'Bacaan anda sangat baik. Teruskan!'
+        : '$totalErrors tempat perlu diperbaiki.';
 
     final hasDetails =
         (widget.showAyahBreakdown && assessment.ayahs.isNotEmpty) ||
@@ -115,7 +129,7 @@ class _SemakBacaanResultState extends State<SemakBacaanResult>
                   const SizedBox(height: HifzuSpacing.sm),
                   HifzuBadge(
                     label: 'Ketepatan hafazan · $tierLabel',
-                    tone: _tierTone(score),
+                    tone: _tierTone(score, isUncertain: isUncertain),
                     semanticLabel: 'Tahap keputusan $tierLabel',
                   ),
                 ],
@@ -137,7 +151,7 @@ class _SemakBacaanResultState extends State<SemakBacaanResult>
           ),
           // 2 — Coach message
           const SizedBox(height: HifzuSpacing.md),
-          _CoachMessage(score: score),
+          _CoachMessage(score: score, isUncertain: isUncertain),
           const SizedBox(height: HifzuSpacing.sm),
           // 3 — Scope note
           const _ResultInfoCard(
@@ -145,7 +159,26 @@ class _SemakBacaanResultState extends State<SemakBacaanResult>
                 'Semakan ini menilai hafazan, susunan ayat dan lafaz utama. Semakan tajwid terperinci akan ditambah baik pada fasa seterusnya.',
             tone: HifzuBadgeTone.info,
           ),
-          // 4 — Low confidence warning
+          // 4a — Uncertainty banner (short ayah / low confidence)
+          if (isUncertain) ...[
+            const SizedBox(height: HifzuSpacing.sm),
+            _ResultInfoCard(
+              text: hasLowConfidence
+                  ? 'Bacaan kurang jelas dikesan. Cuba rakam semula dengan suara lebih dekat ke mikrofon.'
+                  : 'AI hanya mengesan sebahagian bacaan. Cuba rakam semula untuk semakan yang lebih tepat.',
+              tone: HifzuBadgeTone.warning,
+            ),
+          ],
+          // 4b — Browser STT fallback disclosure
+          if (assessment.usedBrowserSttFallback) ...[
+            const SizedBox(height: HifzuSpacing.sm),
+            const _ResultInfoCard(
+              text:
+                  'Semakan dibuat menggunakan pengecaman peranti. Keputusan mungkin kurang tepat.',
+              tone: HifzuBadgeTone.warning,
+            ),
+          ],
+          // 4c — Low confidence pinned warning (test-locked string)
           if (hasLowConfidence) ...[
             const SizedBox(height: HifzuSpacing.md),
             const _ResultInfoCard(
@@ -214,14 +247,16 @@ class _SemakBacaanResultState extends State<SemakBacaanResult>
     );
   }
 
-  static (String, Color) _tier(double score) {
+  static (String, Color) _tier(double score, {bool isUncertain = false}) {
+    if (isUncertain) return ('Kurang jelas', HifzuPalette.warning);
     if (score >= 90) return ('Mantap', HifzuPalette.success);
     if (score >= 75) return ('Hampir tepat', HifzuPalette.purple);
     if (score >= 50) return ('Perlu latihan', HifzuPalette.warning);
     return ('Cuba semula', HifzuPalette.muted);
   }
 
-  static HifzuBadgeTone _tierTone(double score) {
+  static HifzuBadgeTone _tierTone(double score, {bool isUncertain = false}) {
+    if (isUncertain) return HifzuBadgeTone.warning;
     if (score >= 90) return HifzuBadgeTone.success;
     if (score >= 75) return HifzuBadgeTone.info;
     if (score >= 50) return HifzuBadgeTone.warning;
@@ -232,11 +267,18 @@ class _SemakBacaanResultState extends State<SemakBacaanResult>
 // ── Coach message ──────────────────────────────────────────────────────────
 
 class _CoachMessage extends StatelessWidget {
-  const _CoachMessage({required this.score});
+  const _CoachMessage({required this.score, this.isUncertain = false});
 
   final double score;
+  final bool isUncertain;
 
-  static (String, String) _message(double s) {
+  static (String, String) _message(double s, bool uncertain) {
+    if (uncertain && s < 50) {
+      return (
+        'Bacaan kurang jelas dikesan.',
+        'Cuba rakam semula dengan suara lebih dekat ke mikrofon.',
+      );
+    }
     if (s >= 95) return ('MasyaAllah!', 'Teruskan bacaan seperti ini.');
     if (s >= 75) {
       return ('Bagus!', 'Tinggal sedikit lagi untuk bacaan yang lebih mantap.');
@@ -247,12 +289,15 @@ class _CoachMessage extends StatelessWidget {
         'Ulang sekali lagi dengan lebih perlahan.',
       );
     }
-    return ('Tidak mengapa.', 'Mari cuba semula satu ayah demi satu ayah.');
+    return (
+      'Tidak mengapa.',
+      'Cuba rakam semula dengan bacaan yang jelas dan dekat dengan mikrofon.',
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final (title, body) = _message(score);
+    final (title, body) = _message(score, isUncertain);
     return HifzuCard.soft(
       padding: const EdgeInsets.symmetric(
         horizontal: HifzuSpacing.md,

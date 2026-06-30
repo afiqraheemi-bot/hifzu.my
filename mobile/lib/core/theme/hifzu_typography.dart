@@ -46,8 +46,18 @@ abstract final class HifzuTypography {
   }
 
   // ── Quran text styles ────────────────────────────────────────────────────
+  //
+  // IMPORTANT: letterSpacing MUST be 0.0 (not null) on every Quran style.
+  //
+  // When letterSpacing is null, Flutter's text cascade fills it from the
+  // ambient DefaultTextStyle — which is the Poppins Material theme.  Poppins
+  // bodyMedium carries ~0.25 sp of letter spacing (per M3 spec).  Any
+  // non-zero letter spacing breaks Harfbuzz's Arabic GPOS mark-positioning
+  // lookups: combining marks (harakat, maddah, superscript alif, shadda)
+  // detach from their base glyphs and visually collide or stack incorrectly.
+  // Explicit 0.0 prevents theme inheritance and keeps Arabic shaping intact.
 
-  /// 30px · lh 2.05 · Amiri Quran
+  /// 30px · lh 2.05 · ls 0 · Amiri Quran
   /// Primary recitation text — Hafazan, Murajaah session cards.
   /// Never place on a coloured or gradient background.
   static TextStyle ayah({Color color = HifzuPalette.ink, double size = 30}) {
@@ -56,39 +66,45 @@ abstract final class HifzuTypography {
       fontSize: size,
       height: 2.05,
       fontWeight: FontWeight.w400,
+      letterSpacing: 0.0,
     ).copyWith(fontFamilyFallback: quranFontFallback);
   }
 
-  /// 23px · lh 2.0 · Amiri Quran
+  /// 23px · lh 2.0 · ls 0 · Amiri Quran
   /// Preview contexts — due-queue rows, Semak Bacaan contextCard, bank list.
   static TextStyle ayahPreview({Color color = HifzuPalette.ink}) {
     return GoogleFonts.amiriQuran(
       color: color,
       fontSize: 23,
-      height: 2,
+      height: 2.0,
+      fontWeight: FontWeight.w400,
+      letterSpacing: 0.0,
     ).copyWith(fontFamilyFallback: quranFontFallback);
   }
 
-  /// 22px · lh 1.4 · Amiri Quran
+  /// 22px · lh 1.9 · ls 0 · Amiri Quran
   /// Surah Arabic name in AppBar or compact header tiles.
-  /// Sized to fit a 56px toolbar row without overflow.
+  /// lh raised from 1.4 → 1.9: the old value clipped stacked Uthmani marks.
   static TextStyle surahTitle({Color color = HifzuPalette.ink}) {
     return GoogleFonts.amiriQuran(
       color: color,
       fontSize: 22,
       fontWeight: FontWeight.w400,
-      height: 1.4,
+      height: 1.9,
+      letterSpacing: 0.0,
     ).copyWith(fontFamilyFallback: quranFontFallback);
   }
 
-  /// 18px · lh 1.5 · Amiri Quran
+  /// 18px · lh 2.0 · ls 0 · Amiri Quran
   /// Basmala, short Quranic phrases embedded in UI cards.
+  /// lh raised from 1.5 → 2.0: the old value clipped stacked Uthmani marks.
   static TextStyle ayahInline({Color color = HifzuPalette.ink}) {
     return GoogleFonts.amiriQuran(
       color: color,
       fontSize: 18,
-      height: 1.5,
+      height: 2.0,
       fontWeight: FontWeight.w400,
+      letterSpacing: 0.0,
     ).copyWith(fontFamilyFallback: quranFontFallback);
   }
 

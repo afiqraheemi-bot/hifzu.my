@@ -15,6 +15,7 @@ RecitationAssessment _assessment({
   List<RecitationErrorLocation> errors = const [],
   List<RecitationAyahAssessment> ayahs = const [],
   List<RecitationTajwidNote> tajwidNotes = const [],
+  bool usedBrowserSttFallback = false,
 }) => RecitationAssessment(
   targetText: 'قل هو الله أحد',
   transcript: 'قل هو الله أحد',
@@ -23,6 +24,20 @@ RecitationAssessment _assessment({
   errors: errors,
   ayahs: ayahs,
   tajwidNotes: tajwidNotes,
+  usedBrowserSttFallback: usedBrowserSttFallback,
+);
+
+RecitationWordAssessment _word({
+  required int index,
+  required bool isCorrect,
+  String target = 'الله',
+}) => RecitationWordAssessment(
+  index: index,
+  isCorrect: isCorrect,
+  target: target,
+  spoken: isCorrect ? target : 'اللا',
+  errorType: isCorrect ? null : 'incorrect_word',
+  severity: isCorrect ? null : 'warning',
 );
 
 RecitationAyahAssessment _ayah({
@@ -331,5 +346,136 @@ void main() {
       expect(find.text('Butiran ayah'), findsNothing);
       expect(find.text('Perlu diperbaiki'), findsNothing);
     });
+  });
+
+  group('SemakBacaanResult — confidence calibration', () {
+    testWidgets(
+      'short ayah with few detected words shows Kurang jelas tier and uncertain banner',
+      (tester) async {
+        // 3 words detected, only 1 correct, no explicit critical errors
+        // — matches the Al-Kafirun "1 daripada 3" problem case.
+        final words = [
+          _word(index: 0, isCorrect: true),
+          _word(index: 1, isCorrect: false),
+          _word(index: 2, isCorrect: false),
+        ];
+        await tester.pumpWidget(
+          _wrap(SemakBacaanResult(assessment: _assessment(score: 25, words: words))),
+        );
+        // Tier must be soft amber, not punitive "Cuba semula".
+        expect(find.text('Ketepatan hafazan · Kurang jelas'), findsOneWidget);
+        expect(find.text('Ketepatan hafazan · Cuba semula'), findsNothing);
+        // Uncertainty banner must appear.
+        expect(
+          find.text(
+            'AI hanya mengesan sebahagian bacaan. Cuba rakam semula untuk semakan yang lebih tepat.',
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'low confidence result shows Kurang jelas tier not Cuba semula',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrap(
+            SemakBacaanResult(
+              assessment: _assessment(
+                score: 0,
+                ayahs: [_ayah(number: 1, status: 'low_confidence')],
+              ),
+            ),
+          ),
+        );
+        expect(find.text('Ketepatan hafazan · Kurang jelas'), findsOneWidget);
+        expect(find.text('Ketepatan hafazan · Cuba semula'), findsNothing);
+        // Low-confidence banner (new actionable text).
+        expect(
+          find.text(
+            'Bacaan kurang jelas dikesan. Cuba rakam semula dengan suara lebih dekat ke mikrofon.',
+          ),
+          findsOneWidget,
+        );
+        // Pinned legacy warning must still appear.
+        expect(find.text('Keyakinan rendah, sila cuba semula.'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'short ayah with explicit critical errors still shows Cuba semula not Kurang jelas',
+      (tester) async {
+        // Critical errors are present — the low score is warranted.
+        final words = [
+          _word(index: 0, isCorrect: true),
+          _word(index: 1, isCorrect: false),
+          _word(index: 2, isCorrect: false),
+        ];
+        await tester.pumpWidget(
+          _wrap(
+            SemakBacaanResult(
+              assessment: _assessment(
+                score: 25,
+                words: words,
+                ayahs: [
+                  _ayah(
+                    number: 1,
+                    status: 'partial',
+                    errors: [_error('missing_word')],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        // hasCriticalErrors = true → uncertain flag suppressed.
+        expect(find.text('Ketepatan hafazan · Cuba semula'), findsOneWidget);
+        expect(find.text('Ketepatan hafazan · Kurang jelas'), findsNothing);
+        // The critical error section must still render.
+        expect(find.text('Kesalahan Lafaz'), findsOneWidget);
+        expect(find.text('Kritikal'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'high-confidence correct result shows Mantap and positive coach message',
+      (tester) async {
+        final words = List.generate(
+          6,
+          (i) => _word(index: i, isCorrect: true),
+        );
+        await tester.pumpWidget(
+          _wrap(SemakBacaanResult(assessment: _assessment(score: 96, words: words))),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Ketepatan hafazan · Mantap'), findsOneWidget);
+        expect(find.text('MasyaAllah!'), findsOneWidget);
+        expect(find.text('Ketepatan hafazan · Kurang jelas'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'browser STT fallback assessment shows fallback disclosure card',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrap(
+            SemakBacaanResult(
+              assessment: _assessment(score: 80, usedBrowserSttFallback: true),
+            ),
+          ),
+        );
+        expect(
+          find.text(
+            'Semakan dibuat menggunakan pengecaman peranti. Keputusan mungkin kurang tepat.',
+          ),
+          findsOneWidget,
+        );
+        // Score 80 is still a valid Hampir tepat — fallback doesn't change tier.
+        expect(find.text('Ketepatan hafazan · Hampir tepat'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }
