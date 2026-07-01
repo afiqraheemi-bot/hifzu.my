@@ -30,6 +30,7 @@ import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 abstract final class HifzuTypography {
   // ── Arabic font fallback chain ───────────────────────────────────────────
   static const List<String> quranFontFallback = [
+    'AmiriQuran',
     'Amiri',
     'Scheherazade New',
     'Noto Naskh Arabic',
@@ -41,8 +42,9 @@ abstract final class HifzuTypography {
   // ── Text theme builder ───────────────────────────────────────────────────
   /// Applies Poppins to the full Material text theme.
   static TextTheme textTheme(TextTheme base, {required Color color}) {
-    return GoogleFonts.poppinsTextTheme(base)
-        .apply(bodyColor: color, displayColor: color);
+    return GoogleFonts.poppinsTextTheme(
+      base,
+    ).apply(bodyColor: color, displayColor: color);
   }
 
   // ── Quran text styles ────────────────────────────────────────────────────
@@ -61,51 +63,59 @@ abstract final class HifzuTypography {
   /// Primary recitation text — Hafazan, Murajaah session cards.
   /// Never place on a coloured or gradient background.
   static TextStyle ayah({Color color = HifzuPalette.ink, double size = 30}) {
-    return GoogleFonts.amiriQuran(
+    return TextStyle(
+      fontFamily: 'AmiriQuran',
+      fontFamilyFallback: quranFontFallback,
       color: color,
       fontSize: size,
       height: 2.05,
       fontWeight: FontWeight.w400,
       letterSpacing: 0.0,
-    ).copyWith(fontFamilyFallback: quranFontFallback);
+    );
   }
 
   /// 23px · lh 2.0 · ls 0 · Amiri Quran
   /// Preview contexts — due-queue rows, Semak Bacaan contextCard, bank list.
   static TextStyle ayahPreview({Color color = HifzuPalette.ink}) {
-    return GoogleFonts.amiriQuran(
+    return TextStyle(
+      fontFamily: 'AmiriQuran',
+      fontFamilyFallback: quranFontFallback,
       color: color,
       fontSize: 23,
       height: 2.0,
       fontWeight: FontWeight.w400,
       letterSpacing: 0.0,
-    ).copyWith(fontFamilyFallback: quranFontFallback);
+    );
   }
 
   /// 22px · lh 1.9 · ls 0 · Amiri Quran
   /// Surah Arabic name in AppBar or compact header tiles.
   /// lh raised from 1.4 → 1.9: the old value clipped stacked Uthmani marks.
   static TextStyle surahTitle({Color color = HifzuPalette.ink}) {
-    return GoogleFonts.amiriQuran(
+    return TextStyle(
+      fontFamily: 'AmiriQuran',
+      fontFamilyFallback: quranFontFallback,
       color: color,
       fontSize: 22,
       fontWeight: FontWeight.w400,
       height: 1.9,
       letterSpacing: 0.0,
-    ).copyWith(fontFamilyFallback: quranFontFallback);
+    );
   }
 
   /// 18px · lh 2.0 · ls 0 · Amiri Quran
   /// Basmala, short Quranic phrases embedded in UI cards.
   /// lh raised from 1.5 → 2.0: the old value clipped stacked Uthmani marks.
   static TextStyle ayahInline({Color color = HifzuPalette.ink}) {
-    return GoogleFonts.amiriQuran(
+    return TextStyle(
+      fontFamily: 'AmiriQuran',
+      fontFamilyFallback: quranFontFallback,
       color: color,
       fontSize: 18,
       height: 2.0,
       fontWeight: FontWeight.w400,
       letterSpacing: 0.0,
-    ).copyWith(fontFamilyFallback: quranFontFallback);
+    );
   }
 
   // ── Display — milestone moments ──────────────────────────────────────────
@@ -274,12 +284,7 @@ abstract final class HifzuTypography {
   );
 
   // ── Font preloading ──────────────────────────────────────────────────────
-  /// Warms the Google Fonts cache for both Quran text styles.
-  /// Call once from main() before the first Quran page renders.
-  static Future<List<void>> preload() => GoogleFonts.pendingFonts([
-    ayah(),
-    ayahPreview(),
-    surahTitle(),
-    ayahInline(),
-  ]);
+  /// Quran font is bundled locally, so there is no async font fetch to warm.
+  /// Kept for startup compatibility with [QuranText.preload].
+  static Future<List<void>> preload() async => const [];
 }

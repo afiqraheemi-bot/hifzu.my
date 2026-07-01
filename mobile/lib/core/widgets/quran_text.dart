@@ -1,20 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_typography.dart';
 
 enum QuranTextSize { ayah, preview }
 
-/// Renders Arabic Quran text using Amiri Quran with graceful fallback.
+/// Renders Arabic Quran text using the bundled Amiri Quran font.
 ///
-/// Google Fonts loads Amiri Quran asynchronously on first use.  Flutter's
-/// font-fallback system (see [HifzuTypography.quranFontFallback]) renders the
-/// text with a system Arabic/serif font immediately, then automatically
-/// re-renders once Amiri Quran is cached — no square-box glyphs, no manual
-/// future-waiting needed.
+/// The primary Quran font is registered in pubspec.yaml, so rendering does not
+/// depend on Google Fonts runtime fetching, browser cache, or network access.
+/// Flutter's fallback system (see [HifzuTypography.quranFontFallback]) remains
+/// in place for platform-level resilience.
 ///
-/// Call [QuranText.preload] at app startup to warm the font cache before the
-/// first Quran page opens, giving the smoothest possible experience.
+/// [QuranText.preload] is kept as a no-op compatibility hook for app startup.
 class QuranText extends StatelessWidget {
   const QuranText(
     this.text, {
@@ -33,12 +30,9 @@ class QuranText extends StatelessWidget {
   final int? maxLines;
   final TextOverflow? overflow;
 
-  /// Warms the Google Fonts cache for both Quran text styles.
-  /// Call once from [main] / app initialisation before the first Quran page.
-  static Future<List<void>> preload() => GoogleFonts.pendingFonts([
-    HifzuTypography.ayah(),
-    HifzuTypography.ayahPreview(),
-  ]);
+  /// Compatibility hook. The Quran font is bundled locally, so this resolves
+  /// immediately and performs no network work.
+  static Future<List<void>> preload() => HifzuTypography.preload();
 
   /// Returns the [TextStyle] for the given size and color, ready to use in
   /// any widget that needs inline Quran styling.

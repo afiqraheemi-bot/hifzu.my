@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
+import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/ai_recitation/application/arabic_speech_recognizer.dart';
 import 'package:hifzu_mobile/features/ai_recitation/application/recitation_audio_recorder.dart';
 import 'package:hifzu_mobile/features/ai_recitation/data/repositories/recitation_assessment_repository_impl.dart';
@@ -225,6 +226,34 @@ void main() {
     );
     expect(after.onPressed, isNotNull);
   });
+
+  testWidgets(
+    'Semak Bacaan recording state shows Quran target text via QuranText widget',
+    (tester) async {
+      // Regression: target ayah must be rendered through QuranText (Amiri Quran,
+      // letterSpacing 0.0) not a plain Text — plain Text inherits Poppins letter
+      // spacing which breaks GPOS mark positioning for Uthmani combining marks.
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(HifzuButton, 'Semak Bacaan'));
+      await tester.pumpAndSettle();
+
+      // Start recording — recording UI replaces the idle button.
+      await tester.tap(find.text('Mula Rakam'));
+      await tester.pump(); // allow setState(_isRecording = true) to propagate
+
+      // The ayah target text must be shown via QuranText (Amiri Quran,
+      // letterSpacing 0.0), not plain Text.  The session page + recording card
+      // both display the same ayah via QuranText — assert at least one exists.
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is QuranText && w.text == _dueEntry.ayahText,
+        ),
+        findsWidgets,
+      );
+    },
+  );
 
   testWidgets('AI result and recall buttons render after mocked assessment', (
     tester,
