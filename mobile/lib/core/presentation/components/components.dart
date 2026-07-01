@@ -9,4 +9,3 @@ export 'hifzu_loading_indicator.dart';
 export 'hifzu_progress_ring.dart';
 export 'hifzu_section_header.dart';
 export 'hifzu_student_avatar.dart';
-export 'hifzu_xp_bar.dart';

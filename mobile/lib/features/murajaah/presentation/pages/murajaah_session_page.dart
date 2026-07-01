@@ -121,7 +121,6 @@ class _MurajaahSessionPageState extends ConsumerState<MurajaahSessionPage> {
               if (value.completedSessions != null) {
                 return _ResultView(
                   accuracy: value.averageAccuracy,
-                  xp: value.totalXpEarned,
                   repetitions: value.totalRepetitions,
                   onDone: () {
                     ref.invalidate(murajaahFlowControllerProvider);
@@ -323,13 +322,11 @@ class _MurajaahSessionPageState extends ConsumerState<MurajaahSessionPage> {
 class _ResultView extends StatelessWidget {
   const _ResultView({
     required this.accuracy,
-    required this.xp,
     required this.repetitions,
     required this.onDone,
   });
 
   final double accuracy;
-  final int xp;
   final int repetitions;
   final VoidCallback onDone;
 
@@ -377,9 +374,6 @@ class _ResultView extends StatelessWidget {
                     boldText: '$repetitions',
                     mutedText: ' ulangan',
                   ),
-                ),
-                Expanded(
-                  child: HifzuResultStat(boldText: '+$xp', mutedText: ' XP'),
                 ),
               ],
             ),

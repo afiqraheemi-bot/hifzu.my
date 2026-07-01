@@ -16,8 +16,8 @@ import 'package:flutter/material.dart';
 /// COLOR USAGE RULES:
 ///   1. Never place Quran text on purple, teal, or any gradient background.
 ///      Quran text lives on surface (white), cream, or surfaceAlt only.
-///   2. Gold is reserved for XP, achievements, and streak celebration.
-///      Do not use gold for status or navigation.
+///   2. Gold is reserved for rare premium accents.
+///      Do not use gold for status, navigation, or gamified rewards.
 ///   3. Teal is reserved for live/recording indicators and Tarteel mode.
 ///      Do not use teal for generic CTAs.
 ///   4. Danger (red) is error and destructive-action only — never
@@ -26,41 +26,45 @@ import 'package:flutter/material.dart';
 ///
 abstract final class HifzuPalette {
   // ── Brand core ───────────────────────────────────────────────────────────
-  static const purple     = Color(0xFF6C4CF1); // primary — CTA, progress, brand
+  static const purple = Color(0xFF6C4CF1); // primary — CTA, progress, brand
   static const deepPurple = Color(0xFF4A36D8); // nav active, heading accent
   static const softPurple = Color(0xFFF4F1FF); // pill background, selected fill
-  static const lavender   = Color(0xFFE4DBFF); // mid-tone dividers, tinted cards
-  static const cream      = Color(0xFFFAF8F5); // scaffold background (Level 0)
-  static const ink        = Color(0xFF241F4B); // primary text
-  static const muted      = Color(0xFF7E7897); // secondary / caption text
-  static const mint       = Color(0xFFBEEAD8); // soft accent surface (reserved)
+  static const lavender = Color(0xFFE4DBFF); // mid-tone dividers, tinted cards
+  static const cream = Color(0xFFFAF8F5); // scaffold background (Level 0)
+  static const ink = Color(0xFF241F4B); // primary text
+  static const muted = Color(0xFF7E7897); // secondary / caption text
+  static const mint = Color(0xFFBEEAD8); // soft accent surface (reserved)
 
   /// Teal accent — the dot above the HIFZU wordmark.
   /// Reserved for: recording indicator, Tarteel-mode correct feedback.
   /// Do NOT use for generic primary CTAs.
   static const teal = Color(0xFF2DD4BF);
 
-  // ── Achievement / XP ─────────────────────────────────────────────────────
-  /// Gold — celebration, XP, streaks, achievement badges.
+  // ── Premium accent ───────────────────────────────────────────────────────
+  /// Gold — rare premium accent.
   /// Inspired by illuminated manuscript gold leaf.
-  static const gold     = Color(0xFFD97706); // primary gold
-  static const goldSoft = Color(0xFFFEF3C7); // gold soft surface (same as warningSoft)
+  static const gold = Color(0xFFD97706); // primary gold
+  static const goldSoft = Color(
+    0xFFFEF3C7,
+  ); // gold soft surface (same as warningSoft)
   static const goldBright = Color(0xFFF59E0B); // bright variant for star icons
 
   // ── Semantic ─────────────────────────────────────────────────────────────
-  static const success     = Color(0xFF22C55E);
+  static const success = Color(0xFF22C55E);
   static const successSoft = Color(0xFFDCFCE7);
-  static const warning     = Color(0xFFF59E0B);
+  static const warning = Color(0xFFF59E0B);
   static const warningSoft = Color(0xFFFEF3C7);
-  static const danger      = Color(0xFFEF4444);
-  static const dangerSoft  = Color(0xFFFEE2E2);
-  static const info        = Color(0xFF3B82F6);
-  static const infoSoft    = Color(0xFFEFF6FF);
+  static const danger = Color(0xFFEF4444);
+  static const dangerSoft = Color(0xFFFEE2E2);
+  static const info = Color(0xFF3B82F6);
+  static const infoSoft = Color(0xFFEFF6FF);
 
   // ── Neutral surfaces (light) ──────────────────────────────────────────────
-  static const surface    = Colors.white;          // cards, sheets (Level 2)
-  static const surfaceAlt = Color(0xFFF8F6FC);     // input fills, alt containers (Level 1)
-  static const border     = Color(0xFFEAE5F5);     // card/input border
+  static const surface = Colors.white; // cards, sheets (Level 2)
+  static const surfaceAlt = Color(
+    0xFFF8F6FC,
+  ); // input fills, alt containers (Level 1)
+  static const border = Color(0xFFEAE5F5); // card/input border
 
   // ── Elevation shadows ────────────────────────────────────────────────────
   /// Level 1 card shadow — ambient, barely perceptible.
@@ -84,17 +88,17 @@ abstract final class HifzuPalette {
   ];
 
   // ── Tarteel mode (Phase 3 reserved) ──────────────────────────────────────
-  static const tarteelStuck   = Color(0xFFEF4444);
+  static const tarteelStuck = Color(0xFFEF4444);
   static const tarteelCorrect = Color(0xFF22C55E);
   static const tarteelPending = Color(0xFF7E7897);
 
   // ── Dark theme tokens (defined, not yet activated) ────────────────────────
   static const darkBackground = Color(0xFF1B1730);
-  static const darkSurface    = Color(0xFF241F3D);
+  static const darkSurface = Color(0xFF241F3D);
   static const darkSurfaceAlt = Color(0xFF2E2750);
-  static const darkBorder     = Color(0xFF3B335C);
-  static const darkInk        = Color(0xFFF4F1FB);
-  static const darkMuted      = Color(0xFFB6AFD0);
-  static const darkPrimary    = Color(0xFF9C8CF5);
-  static const darkGold       = Color(0xFFFBBF24);
+  static const darkBorder = Color(0xFF3B335C);
+  static const darkInk = Color(0xFFF4F1FB);
+  static const darkMuted = Color(0xFFB6AFD0);
+  static const darkPrimary = Color(0xFF9C8CF5);
+  static const darkGold = Color(0xFFFBBF24);
 }

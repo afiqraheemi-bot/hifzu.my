@@ -147,8 +147,8 @@ void main() {
 
       // Result view reflects the completed session.
       expect(find.text('Semakan selesai'), findsOneWidget);
-      // HifzuResultStat renders as Text.rich; findRichText matches the combined text.
-      expect(find.text('+5 XP', findRichText: true), findsOneWidget);
+      expect(find.text('100% penilaian', findRichText: true), findsOneWidget);
+      expect(find.text('+5 XP', findRichText: true), findsNothing);
 
       // Murajaah due queue refreshes automatically and is now empty.
       expect(

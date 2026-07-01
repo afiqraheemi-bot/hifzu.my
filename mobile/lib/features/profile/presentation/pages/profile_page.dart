@@ -68,10 +68,6 @@ class ProfilePage extends ConsumerWidget {
                           semanticLabel:
                               'Tahap pelajar ${_levelLabel(child.learningLevel)}',
                         ),
-                        HifzuBadge(
-                          label: '${child.totalXp} XP',
-                          tone: HifzuBadgeTone.gold,
-                        ),
                       ],
                     ),
                   ],

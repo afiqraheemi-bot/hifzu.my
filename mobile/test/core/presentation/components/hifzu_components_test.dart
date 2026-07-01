@@ -52,7 +52,9 @@ void main() {
       expect(tapped, 1);
     });
 
-    testWidgets('HifzuCard renders variants and tappable state', (tester) async {
+    testWidgets('HifzuCard renders variants and tappable state', (
+      tester,
+    ) async {
       var tapped = false;
       await tester.pumpWidget(
         _app(
@@ -90,15 +92,21 @@ void main() {
               HifzuSectionHeader(
                 title: 'Misi aktif',
                 subtitle: 'Teruskan hafazan anda',
-                trailing: TextButton(onPressed: () {}, child: const Text('Lihat')),
+                trailing: TextButton(
+                  onPressed: () {},
+                  child: const Text('Lihat'),
+                ),
               ),
               const Wrap(
                 children: [
                   HifzuBadge(label: 'Selesai', tone: HifzuBadgeTone.success),
-                  HifzuBadge(label: 'Perlu semak', tone: HifzuBadgeTone.warning),
+                  HifzuBadge(
+                    label: 'Perlu semak',
+                    tone: HifzuBadgeTone.warning,
+                  ),
                   HifzuBadge(label: 'Ralat', tone: HifzuBadgeTone.danger),
                   HifzuBadge(label: 'Info', tone: HifzuBadgeTone.info),
-                  HifzuBadge(label: 'XP', tone: HifzuBadgeTone.gold),
+                  HifzuBadge(label: 'Khas', tone: HifzuBadgeTone.gold),
                 ],
               ),
               HifzuChip(
@@ -114,7 +122,7 @@ void main() {
 
       expect(find.text('Misi aktif'), findsOneWidget);
       expect(find.text('Teruskan hafazan anda'), findsOneWidget);
-      expect(find.text('XP'), findsOneWidget);
+      expect(find.text('Khas'), findsOneWidget);
 
       await tester.tap(find.text('Dipilih'));
       expect(selected, isFalse);
@@ -168,7 +176,10 @@ void main() {
                 title: 'Pilih Pelajar',
                 body: const Text('Afiq'),
                 actions: [
-                  HifzuButton.outline(label: 'Tambah pelajar', onPressed: () {}),
+                  HifzuButton.outline(
+                    label: 'Tambah pelajar',
+                    onPressed: () {},
+                  ),
                 ],
               ),
             ],
@@ -181,16 +192,16 @@ void main() {
       expect(find.text('Tambah pelajar'), findsOneWidget);
     });
 
-    testWidgets('progress ring, XP bar and avatar expose values', (
-      tester,
-    ) async {
+    testWidgets('progress ring and avatar expose values', (tester) async {
       await tester.pumpWidget(
         _app(
           Column(
             mainAxisSize: MainAxisSize.min,
             children: const [
-              HifzuProgressRing(percentage: 72, semanticLabel: 'Kemajuan hafazan'),
-              HifzuXPBar(currentXp: 30, nextLevelXp: 100),
+              HifzuProgressRing(
+                percentage: 72,
+                semanticLabel: 'Kemajuan hafazan',
+              ),
               HifzuStudentAvatar(name: 'Afiq Rahim', selected: true),
             ],
           ),
@@ -199,7 +210,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('72%'), findsOneWidget);
-      expect(find.text('30 / 100'), findsOneWidget);
       expect(find.text('AR'), findsOneWidget);
 
       final ring = tester.widget<CircularProgressIndicator>(

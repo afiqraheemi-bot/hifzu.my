@@ -44,10 +44,10 @@ abstract final class HifzuMotion {
   static const exit = Curves.easeInCubic;
 
   /// Emphasised decelerate — for high-attention moments (result reveal,
-  /// XP award, session completion badge).
+  /// session completion confirmation).
   static const emphasised = Curves.easeOutExpo;
 
-  /// Spring — for physical/reward interactions (XP counter, star burst).
+  /// Spring — for physical interactions that should feel responsive.
   static const spring = Curves.elasticOut;
 
   /// Linear — progress bars and timers that should not ease.
@@ -123,9 +123,7 @@ class HifzuPageTransitionBuilder extends PageTransitionsBuilder {
         position: Tween<Offset>(
           begin: const Offset(0.04, 0),
           end: Offset.zero,
-        ).animate(
-          CurvedAnimation(parent: animation, curve: HifzuMotion.enter),
-        ),
+        ).animate(CurvedAnimation(parent: animation, curve: HifzuMotion.enter)),
         child: child,
       ),
     );

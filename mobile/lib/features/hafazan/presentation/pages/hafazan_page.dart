@@ -150,7 +150,6 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
               if (completed != null) {
                 return _ResultView(
                   accuracy: completed.accuracyScore ?? 0,
-                  xp: completed.xpEarned,
                   repetitions: completed.repetitions,
                   onDone: () {
                     ref.read(selectedMissionProvider.notifier).clear();
@@ -391,13 +390,11 @@ String _friendlyError(Object error) {
 class _ResultView extends StatelessWidget {
   const _ResultView({
     required this.accuracy,
-    required this.xp,
     required this.repetitions,
     required this.onDone,
   });
 
   final double accuracy;
-  final int xp;
   final int repetitions;
   final VoidCallback onDone;
 
@@ -466,9 +463,6 @@ class _ResultView extends StatelessWidget {
                       boldText: '$repetitions',
                       mutedText: ' ulangan',
                     ),
-                  ),
-                  Expanded(
-                    child: HifzuResultStat(boldText: '+$xp', mutedText: ' XP'),
                   ),
                 ],
               ),
