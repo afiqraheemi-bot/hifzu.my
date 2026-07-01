@@ -5,6 +5,7 @@ import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/ai_recitation/application/arabic_speech_recognizer.dart';
 import 'package:hifzu_mobile/features/ai_recitation/application/recitation_audio_recorder.dart';
+import 'package:hifzu_mobile/features/ai_recitation/application/recitation_haptics.dart';
 import 'package:hifzu_mobile/features/ai_recitation/data/repositories/recitation_assessment_repository_impl.dart';
 import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_assessment.dart';
 import 'package:hifzu_mobile/features/ai_recitation/domain/repositories/recitation_assessment_repository.dart';
@@ -130,6 +131,9 @@ class _FakeSpeechRecognizer implements ArabicSpeechRecognizer {
 
 class _FakeRecitationAssessmentRepository
     implements RecitationAssessmentRepository {
+  _FakeRecitationAssessmentRepository({this.assessment});
+
+  final RecitationAssessment? assessment;
   String? lastTargetText;
   String? lastTranscript;
   int? lastSurahNumber;
@@ -153,27 +157,11 @@ class _FakeRecitationAssessmentRepository
     lastAyahNumber = ayahNumber;
     lastSpeechMetadata = speechMetadata;
     lastTargetAyahs = targetAyahs;
-    return RecitationAssessment(
-      targetText: targetText,
-      transcript: transcript,
-      accuracyScore: 100,
-      words: [
-        RecitationWordAssessment(
-          index: 0,
-          ayah: ayahNumber,
-          target: targetText,
-          spoken: transcript,
-          isCorrect: true,
-        ),
-      ],
-      errors: const [],
-      ayahs: [
-        RecitationAyahAssessment(
-          ayah: ayahNumber ?? 1,
+    return assessment ??
+        RecitationAssessment(
           targetText: targetText,
-          spokenText: transcript,
-          status: 'correct',
-          confidence: 1,
+          transcript: transcript,
+          accuracyScore: 100,
           words: [
             RecitationWordAssessment(
               index: 0,
@@ -184,9 +172,26 @@ class _FakeRecitationAssessmentRepository
             ),
           ],
           errors: const [],
-        ),
-      ],
-    );
+          ayahs: [
+            RecitationAyahAssessment(
+              ayah: ayahNumber ?? 1,
+              targetText: targetText,
+              spokenText: transcript,
+              status: 'correct',
+              confidence: 1,
+              words: [
+                RecitationWordAssessment(
+                  index: 0,
+                  ayah: ayahNumber,
+                  target: targetText,
+                  spoken: transcript,
+                  isCorrect: true,
+                ),
+              ],
+              errors: const [],
+            ),
+          ],
+        );
   }
 
   @override
@@ -207,6 +212,17 @@ class _FakeRecitationAssessmentRepository
   );
 }
 
+class _FakeRecitationHaptics implements RecitationHaptics {
+  int assessmentCount = 0;
+  RecitationAssessment? lastAssessment;
+
+  @override
+  Future<void> notifyAssessment(RecitationAssessment assessment) async {
+    assessmentCount++;
+    lastAssessment = assessment;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -216,6 +232,7 @@ Widget _buildPage(
   HafazanFlowState initialState, {
   ArabicSpeechRecognizer? speechRecognizer,
   RecitationAssessmentRepository? assessmentRepository,
+  RecitationHaptics? haptics,
 }) {
   return ProviderScope(
     overrides: [
@@ -229,6 +246,7 @@ Widget _buildPage(
         recitationAssessmentRepositoryProvider.overrideWithValue(
           assessmentRepository,
         ),
+      if (haptics != null) recitationHapticsProvider.overrideWithValue(haptics),
     ],
     child: const MaterialApp(home: HafazanPage()),
   );
@@ -384,6 +402,59 @@ void main() {
       'بسم الله',
     );
     expect(assessmentRepository.lastSpeechMetadata?.hasTimestamps, isFalse);
+  });
+
+  testWidgets('Semak Bacaan notifies haptics for critical mistakes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final fakePlayer = _FakeAudioPlayer();
+    final recognizer = _FakeSpeechRecognizer('بِسۡمِ');
+    final haptics = _FakeRecitationHaptics();
+    final assessmentRepository = _FakeRecitationAssessmentRepository(
+      assessment: const RecitationAssessment(
+        targetText: 'بِسۡمِ ٱللَّهِ',
+        transcript: 'بِسۡمِ',
+        accuracyScore: 50,
+        words: [
+          RecitationWordAssessment(
+            index: 1,
+            target: 'ٱللَّهِ',
+            isCorrect: false,
+            errorType: 'missing_word',
+            severity: 'critical',
+          ),
+        ],
+        errors: [
+          RecitationErrorLocation(
+            index: 1,
+            target: 'ٱللَّهِ',
+            errorType: 'missing_word',
+            severity: 'critical',
+          ),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(
+      _buildPage(
+        fakePlayer,
+        _twoAyahState,
+        speechRecognizer: recognizer,
+        assessmentRepository: assessmentRepository,
+        haptics: haptics,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await openAndSubmitAssessment(tester);
+
+    expect(haptics.assessmentCount, 1);
+    expect(haptics.lastAssessment?.errors.single.errorType, 'missing_word');
   });
 
   testWidgets('Moving to next ayah changes Semak Bacaan target', (

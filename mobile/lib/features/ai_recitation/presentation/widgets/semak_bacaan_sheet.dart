@@ -10,6 +10,7 @@ import 'package:hifzu_mobile/core/widgets/hifzu_card.dart';
 import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/ai_recitation/application/arabic_speech_recognizer.dart';
 import 'package:hifzu_mobile/features/ai_recitation/application/recitation_audio_recorder.dart';
+import 'package:hifzu_mobile/features/ai_recitation/application/recitation_haptics.dart';
 import 'package:hifzu_mobile/features/ai_recitation/data/repositories/recitation_assessment_repository_impl.dart';
 import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_assessment.dart';
 
@@ -164,7 +165,9 @@ class _SemakBacaanSheetState extends ConsumerState<SemakBacaanSheet>
         return;
       } catch (_) {
         if (kDebugMode) {
-          debugPrint('Backend audio assessment failed; falling back to browser STT.');
+          debugPrint(
+            'Backend audio assessment failed; falling back to browser STT.',
+          );
         }
         // Fall through to browser STT path below.
       }
@@ -243,6 +246,7 @@ class _SemakBacaanSheetState extends ConsumerState<SemakBacaanSheet>
       _previousScore = _assessment?.accuracyScore;
       _assessment = stamped;
     });
+    unawaited(ref.read(recitationHapticsProvider).notifyAssessment(stamped));
     ref
         .read(pilotAnalyticsProvider)
         .logEvent(
@@ -432,7 +436,9 @@ class _ProgressTrendRow extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: HifzuSpacing.md),
             child: Icon(
-              improved ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+              improved
+                  ? Icons.trending_up_rounded
+                  : Icons.trending_down_rounded,
               color: improved ? HifzuPalette.success : HifzuPalette.warning,
             ),
           ),
