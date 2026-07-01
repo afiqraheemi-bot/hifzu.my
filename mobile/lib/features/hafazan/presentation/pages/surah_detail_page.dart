@@ -189,7 +189,9 @@ class _BasmalaCard extends StatelessWidget {
         child: Semantics(
           label: 'Basmala',
           child: const QuranText(
-            'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+            // Uthmani Mushaf form: Alef Wasla (ٱ / U+0671) on both occurrences
+            // of 'al-', tatweel+superscript-alif (ـٰ) on al-Rahmaan.
+            'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
             textAlign: TextAlign.center,
             size: QuranTextSize.preview,
           ),
