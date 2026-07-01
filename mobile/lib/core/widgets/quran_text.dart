@@ -48,13 +48,25 @@ class QuranText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = style(size: size, color: color);
     return Text(
       text,
       textAlign: textAlign,
       textDirection: TextDirection.rtl,
       maxLines: maxLines,
       overflow: overflow,
-      style: style(size: size, color: color),
+      style: s,
+      strutStyle: HifzuTypography.quranStrut(
+        fontSize: s.fontSize!,
+        height: s.height!,
+      ),
+      // Explicitly apply the height multiplier to the first and last line so
+      // that tall superscript alif (U+0670) and maddah marks on the very
+      // first line of a Text widget are never clipped against the widget top.
+      textHeightBehavior: const TextHeightBehavior(
+        applyHeightToFirstAscent: true,
+        applyHeightToLastDescent: true,
+      ),
     );
   }
 }

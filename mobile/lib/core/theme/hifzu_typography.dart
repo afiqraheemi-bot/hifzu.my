@@ -29,6 +29,10 @@ import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 ///   Quran Header (22px, lh 1.4)  — surah name in AppBar / compact areas.
 abstract final class HifzuTypography {
   // ── Arabic font fallback chain ───────────────────────────────────────────
+  //
+  // Kept as an audit reference only. QuranText does not attach fallback fonts:
+  // if the engine falls through to another Arabic font, Uthmani mark
+  // positioning can differ and recreate the overlap bug we are preventing.
   static const List<String> quranFontFallback = [
     'AmiriQuran',
     'Amiri',
@@ -37,6 +41,28 @@ abstract final class HifzuTypography {
     'Arial',
     'Times New Roman',
     'serif',
+  ];
+
+  // ── OpenType features required for correct Uthmani Arabic shaping ────────
+  //
+  // These are enabled by default in most text engines, but are declared
+  // explicitly here to make the rendering contract auditable and to protect
+  // against any future platform or engine regression.
+  //
+  // mark / mkmk — GPOS mark attachment and mark-to-mark attachment.
+  //   Required for harakat, maddah (U+0653), superscript alif (U+0670),
+  //   shadda, and any stacked combining mark to attach correctly to the
+  //   base glyph rather than floating or overlapping.
+  //
+  // calt — contextual alternates; selects correct Uthmani glyph forms.
+  // curs — cursive attachment; joins Arabic letter strokes correctly.
+  // liga — standard ligatures (e.g., lam-alef).
+  static const List<FontFeature> quranFontFeatures = [
+    FontFeature.enable('mark'),
+    FontFeature.enable('mkmk'),
+    FontFeature.enable('calt'),
+    FontFeature.enable('curs'),
+    FontFeature.enable('liga'),
   ];
 
   // ── Text theme builder ───────────────────────────────────────────────────
@@ -59,69 +85,95 @@ abstract final class HifzuTypography {
   // detach from their base glyphs and visually collide or stack incorrectly.
   // Explicit 0.0 prevents theme inheritance and keeps Arabic shaping intact.
 
-  /// 30px · lh 2.05 · ls 0 · Amiri Quran
+  // ── Quran strut style ────────────────────────────────────────────────────
+  //
+  // A StrutStyle pins the minimum line height independently of the font
+  // metrics returned by the OS font engine, which can vary across platforms.
+  // forceStrutHeight: true makes this the authoritative value — the same
+  // height is guaranteed on Android, iOS, and Web regardless of what
+  // the shaping engine reports for Amiri Quran's ascent/descent boxes.
+  // This eliminates the class of bug where a line with only a single
+  // superscript alif or maddah character renders at a collapsed height.
+  static StrutStyle quranStrut({
+    required double fontSize,
+    required double height,
+  }) {
+    return StrutStyle(
+      fontFamily: 'AmiriQuran',
+      fontSize: fontSize,
+      height: height,
+      leading: 0,
+      forceStrutHeight: true,
+    );
+  }
+
+  /// 30px · lh 2.05 · ls 0 · ws 0 · Amiri Quran
   /// Primary recitation text — Hafazan, Murajaah session cards.
   /// Never place on a coloured or gradient background.
   static TextStyle ayah({Color color = HifzuPalette.ink, double size = 30}) {
     return TextStyle(
       fontFamily: 'AmiriQuran',
-      fontFamilyFallback: quranFontFallback,
       color: color,
       fontSize: size,
       height: 2.05,
       fontWeight: FontWeight.w400,
       letterSpacing: 0.0,
+      wordSpacing: 0.0,
+      fontFeatures: quranFontFeatures,
     );
   }
 
-  /// 23px · lh 2.0 · ls 0 · Amiri Quran
+  /// 23px · lh 2.0 · ls 0 · ws 0 · Amiri Quran
   /// Preview contexts — due-queue rows, Semak Bacaan contextCard, bank list.
   static TextStyle ayahPreview({Color color = HifzuPalette.ink}) {
     return TextStyle(
       fontFamily: 'AmiriQuran',
-      fontFamilyFallback: quranFontFallback,
       color: color,
       fontSize: 23,
       height: 2.0,
       fontWeight: FontWeight.w400,
       letterSpacing: 0.0,
+      wordSpacing: 0.0,
+      fontFeatures: quranFontFeatures,
     );
   }
 
-  /// 22px · lh 1.9 · ls 0 · Amiri Quran
+  /// 22px · lh 1.9 · ls 0 · ws 0 · Amiri Quran
   /// Surah Arabic name in AppBar or compact header tiles.
   /// lh raised from 1.4 → 1.9: the old value clipped stacked Uthmani marks.
   static TextStyle surahTitle({Color color = HifzuPalette.ink}) {
     return TextStyle(
       fontFamily: 'AmiriQuran',
-      fontFamilyFallback: quranFontFallback,
       color: color,
       fontSize: 22,
       fontWeight: FontWeight.w400,
       height: 1.9,
       letterSpacing: 0.0,
+      wordSpacing: 0.0,
+      fontFeatures: quranFontFeatures,
     );
   }
 
-  /// 18px · lh 2.0 · ls 0 · Amiri Quran
+  /// 18px · lh 2.0 · ls 0 · ws 0 · Amiri Quran
   /// Basmala, short Quranic phrases embedded in UI cards.
   /// lh raised from 1.5 → 2.0: the old value clipped stacked Uthmani marks.
   static TextStyle ayahInline({Color color = HifzuPalette.ink}) {
     return TextStyle(
       fontFamily: 'AmiriQuran',
-      fontFamilyFallback: quranFontFallback,
       color: color,
       fontSize: 18,
       height: 2.0,
       fontWeight: FontWeight.w400,
       letterSpacing: 0.0,
+      wordSpacing: 0.0,
+      fontFeatures: quranFontFeatures,
     );
   }
 
   // ── Display — milestone moments ──────────────────────────────────────────
 
   /// 56px · w800 · lh 1.0
-  /// XP/score number, session completion hero number.
+  /// Score number, session completion hero number.
   /// Appears once per screen, maximum.
   static const TextStyle displayHero = TextStyle(
     fontSize: 56,
@@ -132,7 +184,7 @@ abstract final class HifzuTypography {
   );
 
   /// 40px · w800 · lh 1.1
-  /// Section result metric ("100%", "+15 XP" in result screen).
+  /// Section result metric ("100%" in result screen).
   static const TextStyle displayMetric = TextStyle(
     fontSize: 40,
     fontWeight: FontWeight.w800,

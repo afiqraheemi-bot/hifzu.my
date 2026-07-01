@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_typography.dart';
 import 'package:hifzu_mobile/core/widgets/quran_text.dart';
+import 'package:hifzu_mobile/core/widgets/quran_typography_test_fixture.dart';
 
 // ── Test constants ─────────────────────────────────────────────────────────
 
@@ -9,8 +12,12 @@ import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 // (U+0670), maddah (U+0653), or multiple stacked harakāt that exercise the
 // GPOS mark-positioning paths in Amiri Quran.
 const _alKafirun1 = 'قُلْ يَـٰٓأَيُّهَا ٱلْكَـٰفِرُونَ';
+const _alKafirun1Cto = 'قُلْ يَـٰٓأَيُّهَا ٱلْكَـٰفِرُونَ';
+const _ulaika = 'أُولَـٰئِكَ عَلَىٰ هُدًى';
 const _rahmaan = 'الرَّحْمَـٰنِ الرَّحِيمِ';
 const _malikYawm = 'مَالِكِ يَوْمِ الدِّينِ';
+const _falaqDense = 'وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ';
+const _kawtharDense = 'إِنَّآ أَعْطَيْنَـٰكَ ٱلْكَوْثَرَ';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -76,13 +83,16 @@ void main() {
       expect(t.style?.fontFamily, isNot(contains('google')));
     });
 
-    testWidgets('has Arabic font family fallback chain', (tester) async {
+    testWidgets('does not attach fallback fonts to Quran styles', (
+      tester,
+    ) async {
       final t = await _pumpText(tester, 'test', QuranText.style());
-      expect(t.style?.fontFamilyFallback, HifzuTypography.quranFontFallback);
-      expect(t.style?.fontFamilyFallback, contains('AmiriQuran'));
-      expect(t.style?.fontFamilyFallback, contains('Amiri'));
-      expect(t.style?.fontFamilyFallback, contains('Scheherazade New'));
-      expect(t.style?.fontFamilyFallback, contains('Noto Naskh Arabic'));
+      expect(
+        t.style?.fontFamilyFallback,
+        isNull,
+        reason:
+            'QuranText must use the bundled AmiriQuran font only; fallback fonts can reshape Uthmani marks differently.',
+      );
     });
 
     test('preload is a safe no-op for the bundled Quran font', () async {
@@ -129,6 +139,20 @@ void main() {
       final t = await _pumpText(tester, 'بسم', HifzuTypography.ayahInline());
       expect(t.style?.letterSpacing, equals(0.0));
     });
+
+    testWidgets('all Quran styles have wordSpacing == 0.0', (tester) async {
+      final styles = [
+        QuranText.style(),
+        QuranText.style(size: QuranTextSize.preview),
+        HifzuTypography.surahTitle(),
+        HifzuTypography.ayahInline(),
+      ];
+
+      for (final style in styles) {
+        final t = await _pumpText(tester, 'test', style);
+        expect(t.style?.wordSpacing, equals(0.0));
+      }
+    });
   });
 
   // ── Line height — must clear stacked Uthmani combining marks ─────────────
@@ -172,6 +196,19 @@ void main() {
         expect(t.style?.height, greaterThanOrEqualTo(1.8));
       },
     );
+
+    testWidgets('QuranText applies strut and height behavior', (tester) async {
+      await tester.pumpWidget(_wrap(const QuranText(_alKafirun1Cto)));
+      await tester.pump();
+
+      final textWidget = tester.widget<Text>(find.byType(Text));
+      expect(textWidget.strutStyle?.fontFamily, equals('AmiriQuran'));
+      expect(textWidget.strutStyle?.fontFamilyFallback, isNull);
+      expect(textWidget.strutStyle?.height, greaterThanOrEqualTo(1.9));
+      expect(textWidget.strutStyle?.forceStrutHeight, isTrue);
+      expect(textWidget.textHeightBehavior?.applyHeightToFirstAscent, isTrue);
+      expect(textWidget.textHeightBehavior?.applyHeightToLastDescent, isTrue);
+    });
   });
 
   // ── Widget smoke tests — combined marks render without error ─────────────
@@ -198,6 +235,29 @@ void main() {
       await tester.pump();
       expect(find.byType(Text), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('all CTO stress strings render without mutation or crash', (
+      tester,
+    ) async {
+      const samples = [
+        _alKafirun1Cto,
+        _ulaika,
+        _rahmaan,
+        _malikYawm,
+        _falaqDense,
+        _kawtharDense,
+      ];
+
+      for (final sample in samples) {
+        await tester.pumpWidget(_wrap(QuranText(sample)));
+        await tester.pump();
+
+        final textWidget = tester.widget<Text>(find.byType(Text));
+        expect(textWidget.data, equals(sample));
+        expect(textWidget.textDirection, equals(TextDirection.rtl));
+        expect(tester.takeException(), isNull);
+      }
     });
 
     testWidgets('preview size renders Al-Kafirun 1 without crash', (
@@ -257,5 +317,70 @@ void main() {
         expect(textWidget.textDirection, equals(TextDirection.rtl));
       },
     );
+  });
+
+  group('Quran typography QA fixture', () {
+    testWidgets('renders every stress string through QuranText', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: QuranTypographyTestFixture())),
+      );
+      await tester.pump();
+
+      for (final sample in QuranTypographyTestFixture.stressStrings) {
+        expect(
+          find.byWidgetPredicate((w) => w is QuranText && w.text == sample),
+          findsOneWidget,
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('QuranText — critical surface source audit', () {
+    String read(String path) => File(path).readAsStringSync();
+
+    test('Hafazan page displays ayah text via QuranText', () {
+      final source = read(
+        'lib/features/hafazan/presentation/pages/hafazan_page.dart',
+      );
+      expect(source, contains('QuranText(ayah.text'));
+      expect(
+        source,
+        contains(
+          'QuranText(\n                                            attempt.ayah.text',
+        ),
+      );
+    });
+
+    test('Murajaah session displays ayah text via QuranText', () {
+      final source = read(
+        'lib/features/murajaah/presentation/pages/murajaah_session_page.dart',
+      );
+      expect(source, contains('QuranText(entry.ayahText'));
+    });
+
+    test('Surah detail displays ayah text via QuranText', () {
+      final source = read(
+        'lib/features/hafazan/presentation/pages/surah_detail_page.dart',
+      );
+      expect(source, contains('QuranText(ayah.text'));
+    });
+
+    test('Semak Bacaan sheet and result display Quran target via QuranText', () {
+      final sheet = read(
+        'lib/features/ai_recitation/presentation/widgets/semak_bacaan_sheet.dart',
+      );
+      final result = read(
+        'lib/features/ai_recitation/presentation/widgets/semak_bacaan_result.dart',
+      );
+      expect(
+        sheet,
+        contains('QuranText(\n                      widget.targetText'),
+      );
+      expect(result, contains('QuranText(ayah.targetText'));
+      expect(result, contains('QuranText(error.target'));
+    });
   });
 }
