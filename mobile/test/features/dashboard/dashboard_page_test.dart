@@ -61,15 +61,20 @@ void main() {
       expect(find.text(_longNameChild.name), findsOneWidget);
       final switcherSize = tester.getSize(find.text(_longNameChild.name));
       expect(switcherSize.height, lessThanOrEqualTo(20));
-      expect(find.text('An-Nas'), findsOneWidget);
-      expect(find.text('Ayah 1-4'), findsOneWidget);
-      expect(find.text('Sambung Hafazan'), findsOneWidget);
-      expect(find.text('2 ayat perlu dimurajaah hari ini'), findsOneWidget);
-      expect(find.text('Anggaran masa: 5 minit'), findsOneWidget);
-      expect(find.text('Mula Murajaah'), findsOneWidget);
-      expect(find.text('Ayat dihafal'), findsOneWidget);
-      expect(find.text('Surah dihafal'), findsOneWidget);
-      expect(find.text('Buka'), findsOneWidget);
+      expect(find.text('Teruskan perjalanan tahfiz'), findsOneWidget);
+      expect(find.text('Mutalaah'), findsOneWidget);
+      expect(find.text('Baca sambil melihat Mushaf'), findsOneWidget);
+      expect(find.text('Hafazan'), findsOneWidget);
+      expect(find.text('Hafaz sabak baharu'), findsOneWidget);
+      expect(find.text('Murajaah'), findsOneWidget);
+      expect(find.text('Ulang hafalan terdahulu'), findsOneWidget);
+      expect(find.text('Ringkasan'), findsOneWidget);
+      expect(find.text('Sasaran hari ini'), findsOneWidget);
+      expect(find.text('An-Nas · Ayah 1-4'), findsOneWidget);
+      expect(find.text('Streak semasa'), findsOneWidget);
+      expect(find.text('3 hari'), findsOneWidget);
+      expect(find.text('Kemajuan terkini'), findsOneWidget);
+      expect(find.text('4 ayat · 1 surah'), findsOneWidget);
 
       expect(find.text('Seterusnya'), findsNothing);
       expect(find.text('Teruskan hari ini'), findsNothing);
@@ -77,11 +82,14 @@ void main() {
       expect(find.text('Misi aktif'), findsNothing);
       expect(find.text('Murajaah hari ini'), findsNothing);
       expect(find.text('Hari berturut-turut'), findsNothing);
+      expect(find.text('Al-Quran'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('dashboard stat cards have equal dimensions', (tester) async {
+  testWidgets('dashboard shows three engines and compact release summary', (
+    tester,
+  ) async {
     await binding.setSurfaceSize(const Size(360, 820));
     addTearDown(() => binding.setSurfaceSize(null));
 
@@ -114,26 +122,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final ayatCard = tester.getSize(
-      find
-          .ancestor(
-            of: find.text('Ayat dihafal'),
-            matching: find.byType(SizedBox),
-          )
-          .first,
-    );
-    final surahCard = tester.getSize(
-      find
-          .ancestor(
-            of: find.text('Surah dihafal'),
-            matching: find.byType(SizedBox),
-          )
-          .first,
-    );
-
-    expect(ayatCard.width, surahCard.width);
-    expect(ayatCard.height, surahCard.height);
-    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Mutalaah'), findsOneWidget);
+    expect(find.text('Hafazan'), findsOneWidget);
+    expect(find.text('Murajaah'), findsOneWidget);
+    expect(find.text('Ringkasan'), findsOneWidget);
+    expect(find.text('4 ayat · 2 surah'), findsOneWidget);
     expect(find.text('Hari berturut-turut'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -171,9 +164,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Buat Misi Pertama'), findsWidgets);
-    expect(find.text('Tiada murajaah hari ini'), findsOneWidget);
-    expect(find.text('Mula Murajaah'), findsNothing);
+    expect(find.text('Belum ada sasaran aktif'), findsOneWidget);
+    expect(find.text('0 hari'), findsOneWidget);
+    expect(find.text('0 ayat · 0 surah'), findsOneWidget);
+    expect(find.text('Buat Misi Pertama'), findsNothing);
+    expect(find.text('Tiada murajaah hari ini'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

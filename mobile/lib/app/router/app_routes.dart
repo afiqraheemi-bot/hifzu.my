@@ -6,6 +6,8 @@ abstract final class AppRoutes {
   static const children = '/children';
   static const createChild = '/children/create';
   static const dashboard = '/dashboard';
+  static const mutalaah = '/mutalaah';
+  static const mutalaahSurah = '/mutalaah/surah/:surahId';
   static const missions = '/missions';
   static const createMission = '/missions/create';
   static const hafazan = '/hafazan';
@@ -16,6 +18,8 @@ abstract final class AppRoutes {
   static const murajaahSurah = '/murajaah/surah/:surahId';
   static const senaraiHafalan = '/senarai-hafalan';
   static const profile = '/profile';
+  static const liveRecitation = '/live-recitation';
 
+  static String mutalaahSurahPath(String surahId) => '/mutalaah/surah/$surahId';
   static String murajaahSurahPath(String surahId) => '/murajaah/surah/$surahId';
 }

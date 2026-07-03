@@ -278,35 +278,36 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Hafazan'), findsOneWidget);
-      expect(find.text('Murajaah'), findsOneWidget);
+      expect(find.text('Hafazan'), findsWidgets);
+      expect(find.text('Murajaah'), findsWidgets);
       expect(find.text('Profile'), findsOneWidget);
       expect(find.byType(NavigationDestination), findsNWidgets(4));
       expect(find.text('Aisyah'), findsOneWidget);
-      expect(find.text('Buat Misi Pertama'), findsWidgets);
-      expect(find.text('Ayat dihafal'), findsOneWidget);
-      expect(find.text('Surah dihafal'), findsOneWidget);
+      expect(find.text('Mutalaah'), findsOneWidget);
+      expect(find.text('Baca sambil melihat Mushaf'), findsOneWidget);
+      expect(find.text('Hafazan'), findsWidgets);
+      expect(find.text('Murajaah'), findsWidgets);
+      expect(find.text('Belum ada sasaran aktif'), findsOneWidget);
+      expect(find.text('Kemajuan terkini'), findsOneWidget);
       expect(find.text('Misi aktif'), findsNothing);
       expect(find.text('Murajaah hari ini'), findsNothing);
-      expect(find.text('Al-Quran'), findsOneWidget);
-      expect(find.text('Buka'), findsOneWidget);
+      expect(find.text('Al-Quran'), findsNothing);
       expect(find.text('Hafazan Hari Ini'), findsNothing);
-      expect(find.text('Ringkasan'), findsNothing);
       expect(find.text('Lihat semua 114 surah'), findsNothing);
 
-      await tester.tap(find.text('Buka'));
+      await tester.tap(find.text('Mutalaah').first);
       await tester.pumpAndSettle();
-      expect(find.text('Senarai Surah'), findsOneWidget);
+      expect(find.text('Navigasi Juz'), findsOneWidget);
       expect(find.text('An-Nas'), findsOneWidget);
       expect(find.text('6 ayat'), findsOneWidget);
       expect(find.byType(QuranText), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Kembali ke Home'));
+      await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.text('Al-Quran'), findsOneWidget);
+      expect(find.text('Al-Quran'), findsNothing);
       expect(find.text('Home'), findsOneWidget);
 
-      await tester.tap(find.text('Hafazan'));
+      await tester.tap(find.text('Hafazan').last);
       await tester.pumpAndSettle();
       expect(find.text('Belum ada misi hafazan aktif'), findsOneWidget);
 
