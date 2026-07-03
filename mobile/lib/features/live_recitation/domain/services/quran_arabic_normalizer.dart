@@ -81,6 +81,23 @@ abstract final class QuranArabicNormalizer {
   /// (ج م لا قلى …) with no actual recitation content.
   static bool isAnnotationToken(String token) => _isAnnotationToken(token);
 
+  /// Returns true when [token] should be treated as display-only — i.e. it
+  /// is not a recited word and the comparison engine discards it entirely.
+  ///
+  /// A token is display-only when [normalizeForComparison] reduces it to an
+  /// empty string. This covers two categories:
+  ///   - Unicode Quran annotation marks (U+06D6–U+06ED): ۖ ۗ ۘ ۙ ۚ ۛ ۜ ۞ ۩
+  ///     and all other characters in that range (waqaf, sajdah, rub el-hizb…).
+  ///   - Named annotation tokens: ج م س قلى صلى (waqaf guidance labels).
+  ///
+  /// Use this — not [isAnnotationToken] — to align display token count with
+  /// [tokenize] output so that [LiveWordDisplay] word count matches
+  /// [LiveRecitationSession.matchResults] length for all 6,236 Quran ayat.
+  static bool isDisplayOnlyToken(String token) {
+    final t = token.trim();
+    return t.isNotEmpty && normalizeForComparison(t).isEmpty;
+  }
+
   // ── Private helpers ───────────────────────────────────────────────────────
 
   static String _unifyLetterVariants(String word) {

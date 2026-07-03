@@ -188,19 +188,21 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
   }
 }
 
-/// Splits [text] into display tokens aligned with the controller's tokenizer.
+/// Splits [text] into display tokens aligned with the comparison engine.
 ///
-/// Keeps the original Uthmani word strings (with harakat) for rendering via
-/// [QuranText], but filters standalone annotation tokens (ج، م، س، قلى) that
-/// [QuranArabicNormalizer.tokenize] also drops, so word count matches
-/// [LiveRecitationSession.matchResults].
+/// Keeps original Uthmani word strings (with harakat) for rendering via
+/// [QuranText], but filters tokens that [QuranArabicNormalizer.tokenize]
+/// would also discard, so [words.length == matchResults.length] holds for
+/// every ayah in the Quran. Filtered tokens include:
+///   - Unicode Quran marks U+06D6–U+06ED (ۖ ۚ ۗ ۛ ۞ ۩ …).
+///   - Named annotation tokens (ج م س قلى صلى).
 List<String> _displayTokens(String text) {
   return text
       .split(RegExp(r'\s+'))
       .where((word) {
         final trimmed = word.trim();
         return trimmed.isNotEmpty &&
-            !QuranArabicNormalizer.isAnnotationToken(trimmed);
+            !QuranArabicNormalizer.isDisplayOnlyToken(trimmed);
       })
       .toList(growable: false);
 }

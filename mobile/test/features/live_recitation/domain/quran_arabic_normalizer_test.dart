@@ -119,4 +119,152 @@ void main() {
       expect(QuranArabicNormalizer.isAnnotationToken('قُلۡ'), isFalse);
     });
   });
+
+  group('QuranArabicNormalizer.isDisplayOnlyToken', () {
+    // Unicode Quran annotation marks (U+06D6–U+06ED) — the 9 symbols found
+    // across 2,719 ayat in the V1 Quran token scan report.
+
+    test('ۖ (U+06D6 waqaf — 1682 occurrences) is display-only', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken('ۖ'), isTrue);
+    });
+
+    test('ۚ (U+06DA waqaf lazim — 1972 occurrences) is display-only', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken('ۚ'), isTrue);
+    });
+
+    test('ۗ (U+06D7 qaf above — 603 occurrences) is display-only', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken('ۗ'), isTrue);
+    });
+
+    test('۞ (U+06DE rub el-hizb — 199 occurrences) is display-only', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken('۞'), isTrue);
+    });
+
+    test('ۙ (U+06D9 lam above — 68 occurrences) is display-only', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken('ۙ'), isTrue);
+    });
+
+    test('ۘ (U+06D8 meem above — 22 occurrences) is display-only', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken('ۘ'), isTrue);
+    });
+
+    test('۩ (U+06E9 place of sajdah — 15 occurrences) is display-only', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken('۩'), isTrue);
+    });
+
+    test('ۛ (U+06DB high seen — 12 occurrences) is display-only', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken('ۛ'), isTrue);
+    });
+
+    test('ۜ (U+06DC high ain — 5 occurrences) is display-only', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken('ۜ'), isTrue);
+    });
+
+    // Named annotation tokens still identified correctly
+    test('ج (waqaf guidance) is display-only', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken('ج'), isTrue);
+    });
+
+    test('م (waqaf lazim label) is display-only', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken('م'), isTrue);
+    });
+
+    test('س is display-only', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken('س'), isTrue);
+    });
+
+    test('قلى is display-only', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken('قلى'), isTrue);
+    });
+
+    // Real Arabic words must NOT be filtered
+    test('does not flag الله as display-only', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken('الله'), isFalse);
+    });
+
+    test('does not flag ٱللَّهُ (Uthmani form) as display-only', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken('ٱللَّهُ'), isFalse);
+    });
+
+    test('does not flag قُلْ as display-only', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken('قُلْ'), isFalse);
+    });
+
+    test('empty string is not display-only (no-op guard)', () {
+      expect(QuranArabicNormalizer.isDisplayOnlyToken(''), isFalse);
+    });
+  });
+
+  group('_displayTokens alignment with tokenize — affected ayat from scan report', () {
+    // Verifies that splitting on whitespace + isDisplayOnlyToken filter produces
+    // the same word COUNT as QuranArabicNormalizer.tokenize for real ayah texts.
+
+    List<String> displayTokens(String text) {
+      return text
+          .split(RegExp(r'\s+'))
+          .where((w) {
+            final t = w.trim();
+            return t.isNotEmpty && !QuranArabicNormalizer.isDisplayOnlyToken(t);
+          })
+          .toList();
+    }
+
+    void expectAligned(String label, String text) {
+      final display = displayTokens(text);
+      final normalized = QuranArabicNormalizer.tokenize(text);
+      expect(
+        display.length,
+        normalized.length,
+        reason: '$label: display=${display.length} vs normalized=${normalized.length}',
+      );
+    }
+
+    test('Basmala (1:1) — no annotation marks, count matches', () {
+      expectAligned(
+        '1:1',
+        'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
+      );
+    });
+
+    test('Al-Ikhlas (112:1) — no annotation marks, count matches', () {
+      expectAligned('112:1', 'قُلْ هُوَ ٱللَّهُ أَحَدٌ');
+    });
+
+    test('2:5 — contains standalone ۖ (waqaf sign)', () {
+      expectAligned(
+        '2:5',
+        'أُو۟لَٰٓئِكَ عَلَىٰ هُدًۭى مِّن رَّبِّهِمْ ۖ وَأُو۟لَٰٓئِكَ هُمُ ٱلْمُفْلِحُونَ',
+      );
+    });
+
+    test('2:2 — contains two standalone ۛ (high seen)', () {
+      expectAligned(
+        '2:2',
+        'ذَٰلِكَ ٱلْكِتَٰبُ لَا رَيْبَ ۛ فِيهِ ۛ هُدًۭى لِّلْمُتَّقِينَ',
+      );
+    });
+
+    test('2:255 (Ayah al-Kursi) — 8 annotation marks: ۚ ۚ ۗ ۚ ۖ ۚ ۖ ۚ', () {
+      expectAligned(
+        '2:255',
+        'ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ ٱلْحَىُّ ٱلْقَيُّومُ ۚ لَا تَأْخُذُهُۥ سِنَةٌۭ وَلَا نَوْمٌۭ ۚ لَّهُۥ مَا فِى ٱلسَّمَٰوَٰتِ وَمَا فِى ٱلْأَرْضِ ۗ مَن ذَا ٱلَّذِى يَشْفَعُ عِندَهُۥٓ إِلَّا بِإِذْنِهِۦ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَىْءٍۢ مِّنْ عِلْمِهِۦٓ إِلَّا بِمَا شَآءَ ۚ وَسِعَ كُرْسِيُّهُ ٱلسَّمَٰوَٰتِ وَٱلْأَرْضَ ۖ وَلَا يَـُٔودُهُۥ حِفْظُهُمَا ۚ وَهُوَ ٱلْعَلِىُّ ٱلْعَظِيمُ',
+      );
+    });
+
+    test('5:41 — contains ۞ ۛ ۛ ۖ ۖ ۚ ۚ ۚ ۖ (9 display-only tokens)', () {
+      expectAligned(
+        '5:41',
+        '۞ يَٰٓأَيُّهَا ٱلرَّسُولُ لَا يَحْزُنكَ ٱلَّذِينَ يُسَٰرِعُونَ فِى ٱلْكُفْرِ مِنَ ٱلَّذِينَ قَالُوٓا۟ ءَامَنَّا بِأَفْوَٰهِهِمْ وَلَمْ تُؤْمِن قُلُوبُهُمْ ۛ وَمِنَ ٱلَّذِينَ هَادُوا۟ ۛ سَمَّٰعُونَ لِلْكَذِبِ سَمَّٰعُونَ لِقَوْمٍ ءَاخَرِينَ لَمْ يَأْتُوكَ ۖ يُحَرِّفُونَ ٱلْكَلِمَ مِنۢ بَعْدِ مَوَاضِعِهِۦ ۖ يَقُولُونَ إِنْ أُوتِيتُمْ هَٰذَا فَخُذُوهُ وَإِن لَّمْ تُؤْتَوْهُ فَٱحْذَرُوا۟ ۚ وَمَن يُرِدِ ٱللَّهُ فِتْنَتَهُۥ فَلَن تَمْلِكَ لَهُۥ مِنَ ٱللَّهِ شَيْـًٔا ۚ أُو۟لَٰٓئِكَ ٱلَّذِينَ لَمْ يُرِدِ ٱللَّهُ أَن يُطَهِّرَ قُلُوبَهُمْ ۚ لَهُمْ فِى ٱلدُّنْيَا خِزْىٌۭ ۖ وَلَهُمْ فِى ٱلْءَاخِرَةِ عَذَابٌ عَظِيمٌۭ',
+      );
+    });
+
+    test('display tokens preserve original Uthmani text (not normalized)', () {
+      // Words in display tokens must NOT be stripped of harakat.
+      const text = 'بِسْمِ ٱللَّهِ ۚ ٱلرَّحْمَٰنِ';
+      final tokens = displayTokens(text);
+      expect(tokens, contains('بِسْمِ'));   // harakat preserved
+      expect(tokens, contains('ٱللَّهِ')); // Alef wasla preserved
+      expect(tokens, isNot(contains('ۚ'))); // mark filtered
+    });
+  });
 }
