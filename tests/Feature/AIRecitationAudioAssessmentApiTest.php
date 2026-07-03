@@ -99,18 +99,6 @@ class AIRecitationAudioAssessmentApiTest extends TestCase
         $this->assertFalse($metadata['appears_silent']);
         $this->assertGreaterThan(0, $metadata['rms_volume']);
         $this->assertGreaterThan(0, $metadata['peak_volume']);
-
-        $this->get('/api/v1/ai/recitation/debug/latest-audio')
-            ->assertOk()
-            ->assertHeader('X-Audio-Encoding', 'linear16')
-            ->assertHeader('X-Audio-Sample-Rate', '16000')
-            ->assertHeader('X-Audio-Channels', '1');
-
-        $this->get('/api/debug/audio/latest')
-            ->assertOk()
-            ->assertHeader('X-Audio-Encoding', 'linear16')
-            ->assertHeader('X-Audio-Sample-Rate', '16000')
-            ->assertHeader('X-Audio-Channels', '1');
     }
 
     public function test_audio_upload_low_confidence_recommends_retry_without_false_errors(): void

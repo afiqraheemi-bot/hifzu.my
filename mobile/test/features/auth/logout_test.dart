@@ -5,6 +5,7 @@ import 'package:hifzu_mobile/app/app.dart';
 import 'package:hifzu_mobile/core/storage/token_storage.dart';
 import 'package:hifzu_mobile/features/auth/application/auth_controller.dart';
 import 'package:hifzu_mobile/features/auth/domain/entities/auth_session.dart';
+import 'package:hifzu_mobile/features/bank_hafazan/application/bank_hafazan_providers.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/data/repositories/bank_hafazan_repository_impl.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/bank_entry.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/domain/repositories/bank_hafazan_repository.dart';
@@ -17,6 +18,7 @@ import 'package:hifzu_mobile/features/hafazan/data/repositories/hafazan_reposito
 import 'package:hifzu_mobile/features/hafazan/domain/entities/hafazan_session.dart';
 import 'package:hifzu_mobile/features/hafazan/domain/entities/quran.dart';
 import 'package:hifzu_mobile/features/hafazan/domain/repositories/hafazan_repository.dart';
+import 'package:hifzu_mobile/features/mission/application/mission_providers.dart';
 import 'package:hifzu_mobile/features/mission/data/repositories/mission_repository_impl.dart';
 import 'package:hifzu_mobile/features/mission/domain/entities/mission.dart';
 import 'package:hifzu_mobile/features/mission/domain/entities/mission_surah_option.dart';
@@ -119,6 +121,11 @@ class _FakeMurajaahRepository implements MurajaahRepository {
 
 void main() {
   testWidgets('Profile page renders Log Keluar button', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final controller = _FakeAuthController();
     final container = ProviderContainer(
       overrides: [
@@ -126,6 +133,8 @@ void main() {
         tokenStorageProvider.overrideWithValue(_FakeTokenStorage()),
         childrenProvider.overrideWith((ref) async => const [_child]),
         selectedChildProvider.overrideWith(() => SelectedChildController()),
+        bankEntriesProvider(_child.id).overrideWith((ref) async => const []),
+        activeMissionProvider(_child.id).overrideWith((ref) async => null),
       ],
     );
     addTearDown(container.dispose);
@@ -142,9 +151,11 @@ void main() {
     expect(find.text('Log Keluar'), findsOneWidget);
     expect(find.text(_user.name), findsOneWidget);
     expect(find.text(_user.email), findsOneWidget);
-    expect(find.text('Pemula'), findsOneWidget);
+    expect(find.text('Pemula'), findsNothing);
     expect(find.text('beginner'), findsNothing);
-    expect(find.text('Hafaz Lebih Baik.'), findsOneWidget);
+    expect(find.text('Profil Tahfiz'), findsOneWidget);
+    expect(find.text('Tetapan'), findsOneWidget);
+    expect(find.text('Hafaz Lebih Baik.'), findsWidgets);
   });
 
   testWidgets('Tapping Log Keluar clears auth state', (tester) async {

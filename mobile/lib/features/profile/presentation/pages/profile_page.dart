@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/core/analytics/pilot_analytics.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
@@ -8,7 +10,9 @@ import 'package:hifzu_mobile/core/widgets/child_picker_sheet.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_logo.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_page.dart';
 import 'package:hifzu_mobile/features/auth/application/auth_controller.dart';
+import 'package:hifzu_mobile/features/bank_hafazan/application/bank_hafazan_providers.dart';
 import 'package:hifzu_mobile/features/child/application/child_providers.dart';
+import 'package:hifzu_mobile/features/mission/application/mission_providers.dart';
 
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
@@ -19,17 +23,11 @@ class ProfilePage extends ConsumerWidget {
     ref.invalidate(selectedChildProvider);
   }
 
-  static String _levelLabel(String? level) => switch (level) {
-    'intermediate' => 'Sederhana',
-    'advanced' => 'Mahir',
-    'beginner' => 'Pemula',
-    _ => 'Pemula',
-  };
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider).asData?.value.user;
     final child = ref.watch(selectedChildDataProvider);
+    final childId = ref.watch(selectedChildProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profil')),
@@ -55,22 +53,6 @@ class ProfilePage extends ConsumerWidget {
                         ? 'Pilih profil pelajar untuk meneruskan hafazan.'
                         : 'Hafaz Lebih Baik.',
                   ),
-                  if (child != null) ...[
-                    const SizedBox(height: HifzuSpacing.md),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: HifzuSpacing.sm,
-                      runSpacing: HifzuSpacing.sm,
-                      children: [
-                        HifzuBadge(
-                          label: _levelLabel(child.learningLevel),
-                          tone: HifzuBadgeTone.info,
-                          semanticLabel:
-                              'Tahap pelajar ${_levelLabel(child.learningLevel)}',
-                        ),
-                      ],
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -82,6 +64,14 @@ class ProfilePage extends ConsumerWidget {
               onPressed: () => showChildPickerSheet(context, ref),
             ),
             const SizedBox(height: HifzuSpacing.lg),
+
+            // ── Hafazan stats ─────────────────────────────────────────────────
+            if (childId != null) ...[
+              const HifzuSectionHeader(title: 'Profil Tahfiz'),
+              const SizedBox(height: HifzuSpacing.sm),
+              _HafazanStatsSection(childId: childId),
+              const SizedBox(height: HifzuSpacing.lg),
+            ],
 
             // ── Auth user info ────────────────────────────────────────────────
             if (user != null) ...[
@@ -120,8 +110,8 @@ class ProfilePage extends ConsumerWidget {
               const SizedBox(height: HifzuSpacing.lg),
             ],
 
-            // ── Logout ────────────────────────────────────────────────────────
-            const HifzuSectionHeader(title: 'Sesi'),
+            // ── Settings ──────────────────────────────────────────────────────
+            const HifzuSectionHeader(title: 'Tetapan'),
             const SizedBox(height: HifzuSpacing.sm),
             HifzuButton.danger(
               label: 'Log Keluar',
@@ -153,4 +143,161 @@ class ProfilePage extends ConsumerWidget {
       ),
     );
   }
+}
+
+// ── Hafazan stats section ──────────────────────────────────────────────────────
+
+class _HafazanStatsSection extends ConsumerWidget {
+  const _HafazanStatsSection({required this.childId});
+
+  final String childId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final entriesAsync = ref.watch(bankEntriesProvider(childId));
+    final missionAsync = ref.watch(activeMissionProvider(childId));
+
+    final entries = entriesAsync.asData?.value ?? [];
+    final totalAyahs = entries.length;
+    final totalSurahs = entries.map((e) => e.surahId).toSet().length;
+    final mission = missionAsync.asData?.value;
+    final missionTarget = mission?.surahs.isNotEmpty == true
+        ? mission!.surahs.first
+        : null;
+    final missionLabel = missionTarget == null
+        ? 'Tiada sasaran aktif'
+        : '${missionTarget.name} · Ayah ${missionTarget.startAyah}-${missionTarget.endAyah}';
+    final scheduledEntries =
+        entries.where((entry) => entry.nextRevisionAt != null).toList()
+          ..sort((a, b) => a.nextRevisionAt!.compareTo(b.nextRevisionAt!));
+    final nextRevision = scheduledEntries.isEmpty
+        ? 'Belum dijadualkan'
+        : _formatRevisionDate(scheduledEntries.first.nextRevisionAt!);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ProfileInfoCard(
+          rows: [
+            _ProfileInfoRow(
+              icon: Icons.flag_rounded,
+              label: 'Sasaran semasa',
+              value: missionLabel,
+            ),
+            _ProfileInfoRow(
+              icon: Icons.auto_stories_rounded,
+              label: 'Surah dihafal',
+              value: '$totalSurahs surah · $totalAyahs ayat',
+            ),
+            _ProfileInfoRow(
+              icon: Icons.replay_rounded,
+              label: 'Jadual murajaah',
+              value: nextRevision,
+            ),
+            _ProfileInfoRow(
+              icon: Icons.menu_book_rounded,
+              label: 'Statistik bacaan',
+              value: '$totalAyahs ayat direkodkan',
+            ),
+            const _ProfileInfoRow(
+              icon: Icons.history_rounded,
+              label: 'Sejarah sesi',
+              value: 'Dipaparkan selepas sesi selesai',
+            ),
+          ],
+        ),
+        const SizedBox(height: HifzuSpacing.sm),
+        HifzuButton.outline(
+          label: 'Jadual Murajaah',
+          icon: const Icon(Icons.replay_rounded),
+          onPressed: () => context.go(AppRoutes.murajaah),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProfileInfoCard extends StatelessWidget {
+  const _ProfileInfoCard({required this.rows});
+
+  final List<_ProfileInfoRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return HifzuCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: HifzuSpacing.md,
+        vertical: HifzuSpacing.sm,
+      ),
+      child: Column(
+        children: [
+          for (var index = 0; index < rows.length; index++) ...[
+            rows[index],
+            if (index != rows.length - 1)
+              const Divider(
+                color: HifzuPalette.border,
+                height: HifzuSpacing.lg,
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileInfoRow extends StatelessWidget {
+  const _ProfileInfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, color: HifzuPalette.deepPurple, size: 18),
+        const SizedBox(width: HifzuSpacing.sm),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  color: HifzuPalette.muted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: HifzuPalette.ink,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+String _formatRevisionDate(DateTime date) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final revisionDay = DateTime(date.year, date.month, date.day);
+  final days = revisionDay.difference(today).inDays;
+  if (days <= 0) return 'Hari ini';
+  if (days == 1) return 'Esok';
+  return '$days hari lagi';
 }
