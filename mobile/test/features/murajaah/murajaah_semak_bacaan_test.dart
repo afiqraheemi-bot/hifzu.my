@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/ai_recitation/application/arabic_speech_recognizer.dart';
@@ -143,6 +145,7 @@ Widget _buildPage({
   _FakeMurajaahRepository? murajaahRepo,
   ArabicSpeechRecognizer? speechRecognizer,
   RecitationAssessmentRepository? assessmentRepo,
+  bool liveRecitationEnabled = false,
 }) {
   final repo = murajaahRepo ?? _FakeMurajaahRepository();
   final container = ProviderContainer(
@@ -159,6 +162,41 @@ Widget _buildPage({
     ],
   );
   container.read(selectedChildProvider.notifier).select('child-1');
+
+  if (liveRecitationEnabled) {
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) =>
+              const MurajaahSessionPage(liveRecitationEnabled: true),
+        ),
+        GoRoute(
+          path: AppRoutes.liveRecitation,
+          builder: (_, state) {
+            final extra = state.extra as Map<String, dynamic>;
+            return Scaffold(
+              body: Column(
+                children: [
+                  const Text('Live Recitation Route'),
+                  Text(extra['targetText'] as String),
+                  Text(extra['surahName'] as String),
+                  Text('Ayah ${extra['ayahNumber']}'),
+                  Text(extra['mode'] as String),
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+    return UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp.router(routerConfig: router),
+    );
+  }
+
   return UncontrolledProviderScope(
     container: container,
     child: const MaterialApp(home: MurajaahSessionPage()),
@@ -192,6 +230,24 @@ void main() {
 
     expect(find.text('Mula Rakam'), findsOneWidget);
   });
+
+  testWidgets(
+    'tapping Semak Bacaan routes to Live Recitation when flag is true',
+    (tester) async {
+      await tester.pumpWidget(_buildPage(liveRecitationEnabled: true));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(HifzuButton, 'Semak Bacaan'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Live Recitation Route'), findsOneWidget);
+      expect(find.text(_dueEntry.ayahText), findsOneWidget);
+      expect(find.text('Al-Ikhlas'), findsOneWidget);
+      expect(find.text('Ayah 1'), findsOneWidget);
+      expect(find.text('murajaah'), findsOneWidget);
+      expect(find.text('Mula Rakam'), findsNothing);
+    },
+  );
 
   testWidgets('sheet shows correct surah name and ayah number', (tester) async {
     await tester.pumpWidget(_buildPage());

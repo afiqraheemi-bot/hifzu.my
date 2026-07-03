@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
-import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_controller.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/word_match_result.dart';
@@ -15,12 +14,16 @@ class LiveRecitationPage extends ConsumerStatefulWidget {
     required this.targetText,
     this.surahName,
     this.ayahNumber,
+    this.mode = 'hafazan',
     super.key,
   });
+
+  static const batchFallbackResult = 'batch_fallback';
 
   final String targetText;
   final String? surahName;
   final int? ayahNumber;
+  final String mode;
 
   @override
   ConsumerState<LiveRecitationPage> createState() => _LiveRecitationPageState();
@@ -57,10 +60,10 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
           )
         : session.matchResults;
 
-    final title =
-        widget.surahName != null && widget.ayahNumber != null
-            ? '${widget.surahName} · Ayah ${widget.ayahNumber}'
-            : widget.surahName ?? 'Tilawah Langsung';
+    final title = widget.surahName != null && widget.ayahNumber != null
+        ? '${widget.surahName} · Ayah ${widget.ayahNumber}'
+        : widget.surahName ?? 'Tilawah Langsung';
+    final modeLabel = widget.mode == 'murajaah' ? 'Murajaah' : 'Hafazan';
 
     return Scaffold(
       backgroundColor: HifzuPalette.cream,
@@ -88,27 +91,32 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
                 HifzuSpacing.xxl,
               ),
               children: [
-                // ── Quran text + word tracking ────────────────────────────
+                // ── Live word tracking ────────────────────────────────────
                 HifzuCard(
                   padding: const EdgeInsets.all(HifzuSpacing.xl),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Full ayah display (always visible — Mutalaah mode)
-                      QuranText(
-                        widget.targetText,
-                        textAlign: TextAlign.right,
-                        size: QuranTextSize.ayah,
+                      HifzuBadge(
+                        label: modeLabel,
+                        tone: HifzuBadgeTone.info,
+                        semanticLabel: 'Mod bacaan langsung $modeLabel',
                       ),
-                      const Divider(
-                        color: HifzuPalette.border,
-                        height: HifzuSpacing.xxl,
+                      const SizedBox(height: HifzuSpacing.md),
+                      const Text(
+                        'Baca ayat ini daripada ingatan.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: HifzuPalette.muted,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      // Live word-by-word tracking
+                      const SizedBox(height: HifzuSpacing.lg),
                       LiveWordDisplay(
                         words: _displayWords,
                         matchResults: matchResults,
                         activePointer: session.wordPointer,
+                        hidePendingWords: true,
                       ),
                     ],
                   ),
@@ -143,13 +151,17 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
                 ],
 
                 if (session.hasError) ...[
-                  HifzuEmptyState(
-                    icon: Icons.wifi_off,
-                    title: 'Sambungan langsung tidak dapat disambungkan',
-                    body: 'Sambungan terputus selepas beberapa percubaan. '
-                        'Sila semak sambungan internet dan cuba semula.',
-                    ctaLabel: 'Cuba semula',
-                    onCtaPressed: () => _controller.start(widget.targetText),
+                  HifzuCard(
+                    child: HifzuEmptyState(
+                      icon: Icons.wifi_off,
+                      title: 'Sambungan langsung tidak dapat disambungkan',
+                      body:
+                          'Sambungan langsung tidak stabil. Gunakan Semak Bacaan biasa.',
+                      ctaLabel: 'Guna Semak Bacaan biasa',
+                      onCtaPressed: () => Navigator.of(
+                        context,
+                      ).pop(LiveRecitationPage.batchFallbackResult),
+                    ),
                   ),
                 ],
               ],
@@ -176,8 +188,8 @@ class _LiveIndicator extends StatelessWidget {
     final color = isLive
         ? HifzuPalette.teal
         : isReconnecting
-            ? HifzuPalette.warning
-            : HifzuPalette.muted;
+        ? HifzuPalette.warning
+        : HifzuPalette.muted;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -193,10 +205,10 @@ class _LiveIndicator extends StatelessWidget {
           isLive
               ? 'LIVE'
               : isReconnecting
-                  ? 'Menyambung...'
-                  : session.isConnecting
-                      ? 'Menyambung...'
-                      : '',
+              ? 'Menyambung...'
+              : session.isConnecting
+              ? 'Menyambung...'
+              : '',
           style: TextStyle(
             color: color,
             fontSize: 11,
@@ -234,10 +246,7 @@ class _StatusCard extends StatelessWidget {
             SizedBox(
               width: 18,
               height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: color,
-              ),
+              child: CircularProgressIndicator(strokeWidth: 2, color: color),
             )
           else
             Icon(icon, color: color, size: 18),
@@ -261,10 +270,7 @@ class _StatusCard extends StatelessWidget {
 // ── Result card ───────────────────────────────────────────────────────────────
 
 class _ResultCard extends StatelessWidget {
-  const _ResultCard({
-    required this.session,
-    required this.totalWords,
-  });
+  const _ResultCard({required this.session, required this.totalWords});
 
   final LiveRecitationSession session;
   final int totalWords;
@@ -275,9 +281,7 @@ class _ResultCard extends StatelessWidget {
     final mistakes = session.mistakeWords;
     final accuracy = totalWords == 0 ? 0 : (correct * 100 ~/ totalWords);
     final duration = session.sessionDuration;
-    final durationLabel = duration != null
-        ? '${duration.inSeconds}s'
-        : null;
+    final durationLabel = duration != null ? '${duration.inSeconds}s' : null;
 
     return HifzuCard(
       padding: const EdgeInsets.all(HifzuSpacing.xl),
@@ -335,11 +339,7 @@ class _ResultCard extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({
-    required this.value,
-    required this.label,
-    required this.color,
-  });
+  const _Stat({required this.value, required this.label, required this.color});
 
   final String value;
   final String label;

@@ -183,6 +183,7 @@ List<RouteBase> buildAppRoutes({
             targetText: extra['targetText'] as String? ?? '',
             surahName: extra['surahName'] as String?,
             ayahNumber: extra['ayahNumber'] as int?,
+            mode: extra['mode'] as String? ?? 'hafazan',
           );
         },
       ),

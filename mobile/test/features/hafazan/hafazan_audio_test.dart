@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/ai_recitation/application/arabic_speech_recognizer.dart';
@@ -233,21 +235,57 @@ Widget _buildPage(
   ArabicSpeechRecognizer? speechRecognizer,
   RecitationAssessmentRepository? assessmentRepository,
   RecitationHaptics? haptics,
+  bool liveRecitationEnabled = false,
 }) {
-  return ProviderScope(
-    overrides: [
-      hafazanFlowControllerProvider.overrideWith(
-        () => _FakeFlowController(initialState),
+  final overrides = [
+    hafazanFlowControllerProvider.overrideWith(
+      () => _FakeFlowController(initialState),
+    ),
+    hafazanAudioPlayerProvider.overrideWithValue(fakePlayer),
+    if (speechRecognizer != null)
+      arabicSpeechRecognizerProvider.overrideWithValue(speechRecognizer),
+    if (assessmentRepository != null)
+      recitationAssessmentRepositoryProvider.overrideWithValue(
+        assessmentRepository,
       ),
-      hafazanAudioPlayerProvider.overrideWithValue(fakePlayer),
-      if (speechRecognizer != null)
-        arabicSpeechRecognizerProvider.overrideWithValue(speechRecognizer),
-      if (assessmentRepository != null)
-        recitationAssessmentRepositoryProvider.overrideWithValue(
-          assessmentRepository,
+    if (haptics != null) recitationHapticsProvider.overrideWithValue(haptics),
+  ];
+
+  if (liveRecitationEnabled) {
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const HafazanPage(liveRecitationEnabled: true),
         ),
-      if (haptics != null) recitationHapticsProvider.overrideWithValue(haptics),
-    ],
+        GoRoute(
+          path: AppRoutes.liveRecitation,
+          builder: (_, state) {
+            final extra = state.extra as Map<String, dynamic>;
+            return Scaffold(
+              body: Column(
+                children: [
+                  const Text('Live Recitation Route'),
+                  Text(extra['targetText'] as String),
+                  Text(extra['surahName'] as String),
+                  Text('Ayah ${extra['ayahNumber']}'),
+                  Text(extra['mode'] as String),
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+    return ProviderScope(
+      overrides: overrides,
+      child: MaterialApp.router(routerConfig: router),
+    );
+  }
+
+  return ProviderScope(
+    overrides: overrides,
     child: const MaterialApp(home: HafazanPage()),
   );
 }
@@ -360,6 +398,31 @@ void main() {
     expect(assessmentRepository.lastTargetAyahs.single.text, _ayah1.text);
     expect(find.text('100%'), findsOneWidget);
     expect(find.text('Ketepatan hafazan · Mantap'), findsOneWidget);
+  });
+
+  testWidgets('Semak Bacaan routes to Live Recitation when flag is true', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final fakePlayer = _FakeAudioPlayer();
+    await tester.pumpWidget(
+      _buildPage(fakePlayer, _twoAyahState, liveRecitationEnabled: true),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Semak Bacaan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Live Recitation Route'), findsOneWidget);
+    expect(find.text(_ayah1.text), findsOneWidget);
+    expect(find.text('Al-Fatihah'), findsOneWidget);
+    expect(find.text('Ayah 1'), findsOneWidget);
+    expect(find.text('hafazan'), findsOneWidget);
+    expect(find.text('Mula Rakam'), findsNothing);
   });
 
   testWidgets('Semak Bacaan forwards STT confidence metadata', (tester) async {

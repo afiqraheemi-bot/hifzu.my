@@ -84,6 +84,49 @@ void main() {
     expect(find.text('Ketepatan'), findsOneWidget);
     expect(find.text('Selesai'), findsOneWidget);
   });
+
+  testWidgets('page receives target data and hides pending ayah words', (
+    tester,
+  ) async {
+    final harness = _WidgetHarness();
+    addTearDown(harness.dispose);
+
+    await tester.pumpWidget(
+      harness.wrap(
+        const LiveRecitationPage(
+          surahName: 'Al-Ikhlas',
+          ayahNumber: 1,
+          targetText: 'قُلْ هُوَ',
+          mode: 'murajaah',
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Al-Ikhlas · Ayah 1'), findsOneWidget);
+    expect(find.text('Murajaah'), findsOneWidget);
+    expect(find.text('Baca ayat ini daripada ingatan.'), findsOneWidget);
+    expect(find.text('قُلْ'), findsNothing);
+    expect(find.text('هُوَ'), findsNothing);
+  });
+
+  testWidgets('error state shows fallback button to batch Semak Bacaan', (
+    tester,
+  ) async {
+    final harness = _WidgetHarness(credentialExpired: true);
+    addTearDown(harness.dispose);
+
+    await tester.pumpWidget(harness.wrap(const _TestLivePage()));
+    await tester.pump();
+    await _waitFor(
+      () =>
+          harness.container.read(liveRecitationControllerProvider).status ==
+          LiveRecitationStatus.error,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Guna Semak Bacaan biasa'), findsOneWidget);
+  });
 }
 
 class _TestLivePage extends StatelessWidget {
@@ -100,14 +143,14 @@ class _TestLivePage extends StatelessWidget {
 }
 
 class _WidgetHarness {
-  _WidgetHarness()
+  _WidgetHarness({bool credentialExpired = false})
     : recorder = _FakeLiveAudioRecorder(),
       socket = _FakeLiveSttSocketConnection(),
       haptics = _FakeLiveRecitationHaptics() {
     container = ProviderContainer(
       overrides: [
         liveSttRemoteDataSourceProvider.overrideWithValue(
-          _FakeLiveSttRemoteDataSource(),
+          _FakeLiveSttRemoteDataSource(credentialExpired: credentialExpired),
         ),
         speechAudioStreamerProvider.overrideWithValue(
           SpeechAudioStreamer(recorder),
@@ -163,13 +206,19 @@ bool _containsPath(List<RouteBase> routes, String path) {
 }
 
 class _FakeLiveSttRemoteDataSource implements LiveSttRemoteDataSource {
+  const _FakeLiveSttRemoteDataSource({this.credentialExpired = false});
+
+  final bool credentialExpired;
+
   @override
   Future<LiveSttCredential> createSession() async {
     return LiveSttCredential(
       wsUrl: 'wss://example.test/live',
       token: 'temporary-token',
       authorizationType: 'bearer',
-      expiresAt: DateTime.now().add(const Duration(minutes: 1)),
+      expiresAt: credentialExpired
+          ? DateTime.now().subtract(const Duration(seconds: 1))
+          : DateTime.now().add(const Duration(minutes: 1)),
       provider: 'deepgram',
       config: const {
         'encoding': 'linear16',

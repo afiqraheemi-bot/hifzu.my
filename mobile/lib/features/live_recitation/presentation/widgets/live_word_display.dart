@@ -24,6 +24,7 @@ class LiveWordDisplay extends StatelessWidget {
     required this.matchResults,
     this.activePointer = 0,
     this.fontSize,
+    this.hidePendingWords = false,
     super.key,
   }) : assert(
          words.length == matchResults.length,
@@ -34,6 +35,7 @@ class LiveWordDisplay extends StatelessWidget {
   final List<WordMatchResult> matchResults;
   final int activePointer;
   final double? fontSize;
+  final bool hidePendingWords;
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +53,7 @@ class LiveWordDisplay extends StatelessWidget {
             isActive: i == activePointer,
             baseColor: theme.colorScheme.onSurface,
             fontSize: fontSize,
+            hidePendingWord: hidePendingWords && matchResults[i].isPending,
           ),
       ],
     );
@@ -63,6 +66,7 @@ class _WordChip extends StatelessWidget {
     required this.result,
     required this.isActive,
     required this.baseColor,
+    required this.hidePendingWord,
     this.fontSize,
   });
 
@@ -70,6 +74,7 @@ class _WordChip extends StatelessWidget {
   final WordMatchResult result;
   final bool isActive;
   final Color baseColor;
+  final bool hidePendingWord;
   final double? fontSize;
 
   @override
@@ -87,7 +92,18 @@ class _WordChip extends StatelessWidget {
               ),
             )
           : null,
-      child: QuranText(word, size: QuranTextSize.preview, color: color),
+      child: hidePendingWord
+          ? Text(
+              '•••',
+              textDirection: TextDirection.rtl,
+              style: TextStyle(
+                color: color.withValues(alpha: 0.54),
+                fontSize: fontSize ?? 20,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.5,
+              ),
+            )
+          : QuranText(word, size: QuranTextSize.preview, color: color),
     );
   }
 

@@ -12,10 +12,16 @@ import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_assessment.dart';
 import 'package:hifzu_mobile/features/ai_recitation/presentation/widgets/semak_bacaan_result.dart';
 import 'package:hifzu_mobile/features/ai_recitation/presentation/widgets/semak_bacaan_sheet.dart';
+import 'package:hifzu_mobile/features/live_recitation/presentation/pages/live_recitation_page.dart';
 import 'package:hifzu_mobile/features/murajaah/application/murajaah_providers.dart';
 
 class MurajaahSessionPage extends ConsumerStatefulWidget {
-  const MurajaahSessionPage({super.key});
+  const MurajaahSessionPage({
+    this.liveRecitationEnabled = FeatureFlags.liveRecitation,
+    super.key,
+  });
+
+  final bool liveRecitationEnabled;
 
   @override
   ConsumerState<MurajaahSessionPage> createState() =>
@@ -48,20 +54,30 @@ class _MurajaahSessionPageState extends ConsumerState<MurajaahSessionPage> {
     }
   }
 
-  void _openSemakBacaan(MurajaahAttemptDraft attempt) {
+  Future<void> _openSemakBacaan(MurajaahAttemptDraft attempt) async {
     final entry = attempt.entry;
 
-    if (FeatureFlags.liveRecitation) {
-      context.push(
+    if (widget.liveRecitationEnabled) {
+      final result = await context.push<String>(
         AppRoutes.liveRecitation,
         extra: <String, dynamic>{
           'targetText': entry.ayahText,
           'surahName': entry.surahName,
           'ayahNumber': entry.ayahNumber,
+          'mode': 'murajaah',
         },
       );
+      if (result == LiveRecitationPage.batchFallbackResult && mounted) {
+        _openBatchSemakBacaan(attempt);
+      }
       return;
     }
+
+    _openBatchSemakBacaan(attempt);
+  }
+
+  void _openBatchSemakBacaan(MurajaahAttemptDraft attempt) {
+    final entry = attempt.entry;
 
     showModalBottomSheet<void>(
       context: context,

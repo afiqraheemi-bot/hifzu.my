@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
+import 'package:hifzu_mobile/core/feature_flags.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
@@ -12,11 +13,17 @@ import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_a
 import 'package:hifzu_mobile/features/ai_recitation/presentation/widgets/semak_bacaan_result.dart';
 import 'package:hifzu_mobile/features/ai_recitation/presentation/widgets/semak_bacaan_sheet.dart';
 import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
+import 'package:hifzu_mobile/features/live_recitation/presentation/pages/live_recitation_page.dart';
 import 'package:hifzu_mobile/features/mission/application/mission_providers.dart';
 import 'package:just_audio/just_audio.dart';
 
 class HafazanPage extends ConsumerStatefulWidget {
-  const HafazanPage({super.key});
+  const HafazanPage({
+    this.liveRecitationEnabled = FeatureFlags.liveRecitation,
+    super.key,
+  });
+
+  final bool liveRecitationEnabled;
 
   @override
   ConsumerState<HafazanPage> createState() => _HafazanPageState();
@@ -26,7 +33,31 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
   bool _audioLoading = false;
   AudioPlayer? _audioPlayer;
 
-  void _openCurrentAyahCheck(HafazanFlowState value) {
+  Future<void> _openCurrentAyahCheck(HafazanFlowState value) async {
+    if (widget.liveRecitationEnabled) {
+      final target = value.mission.surahs.isEmpty
+          ? null
+          : value.mission.surahs.first;
+      final ayah = value.current.ayah;
+      final result = await context.push<String>(
+        AppRoutes.liveRecitation,
+        extra: <String, dynamic>{
+          'targetText': ayah.text,
+          'surahName': target?.name ?? 'Surah',
+          'ayahNumber': ayah.number,
+          'mode': 'hafazan',
+        },
+      );
+      if (result == LiveRecitationPage.batchFallbackResult && mounted) {
+        _openBatchCurrentAyahCheck(value);
+      }
+      return;
+    }
+
+    _openBatchCurrentAyahCheck(value);
+  }
+
+  void _openBatchCurrentAyahCheck(HafazanFlowState value) {
     final target = value.mission.surahs.isEmpty
         ? null
         : value.mission.surahs.first;
