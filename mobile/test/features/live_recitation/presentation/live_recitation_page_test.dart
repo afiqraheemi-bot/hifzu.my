@@ -97,7 +97,7 @@ void main() {
           surahName: 'Al-Ikhlas',
           ayahNumber: 1,
           targetText: 'قُلْ هُوَ',
-          mode: 'murajaah',
+          mode: LiveRecitationMode.murajaah,
         ),
       ),
     );
@@ -106,6 +106,74 @@ void main() {
     expect(find.text('Al-Ikhlas · Ayah 1'), findsOneWidget);
     expect(find.text('Murajaah'), findsOneWidget);
     expect(find.text('Baca ayat ini daripada ingatan.'), findsOneWidget);
+    expect(find.text('قُلْ'), findsNothing);
+    expect(find.text('هُوَ'), findsNothing);
+  });
+
+  testWidgets('mutalaah mode shows Quran text openly', (tester) async {
+    final harness = _WidgetHarness();
+    addTearDown(harness.dispose);
+
+    await tester.pumpWidget(
+      harness.wrap(
+        const LiveRecitationPage(
+          surahName: 'Al-Ikhlas',
+          ayahNumber: 1,
+          targetText: 'قُلْ هُوَ',
+          mode: LiveRecitationMode.mutalaah,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Mutalaah'), findsOneWidget);
+    expect(find.text('Baca sambil melihat ayat.'), findsOneWidget);
+    expect(find.text('قُلْ هُوَ'), findsOneWidget);
+    expect(find.text('قُلْ'), findsOneWidget);
+    expect(find.text('هُوَ'), findsOneWidget);
+  });
+
+  testWidgets('hafazan mode hides Quran text by default', (tester) async {
+    final harness = _WidgetHarness();
+    addTearDown(harness.dispose);
+
+    await tester.pumpWidget(
+      harness.wrap(
+        const LiveRecitationPage(
+          surahName: 'Al-Ikhlas',
+          ayahNumber: 1,
+          targetText: 'قُلْ هُوَ',
+          mode: LiveRecitationMode.hafazan,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Hafazan'), findsOneWidget);
+    expect(find.text('Baca ayat ini daripada ingatan.'), findsOneWidget);
+    expect(find.text('قُلْ هُوَ'), findsNothing);
+    expect(find.text('قُلْ'), findsNothing);
+    expect(find.text('هُوَ'), findsNothing);
+  });
+
+  testWidgets('murajaah mode hides Quran text by default', (tester) async {
+    final harness = _WidgetHarness();
+    addTearDown(harness.dispose);
+
+    await tester.pumpWidget(
+      harness.wrap(
+        const LiveRecitationPage(
+          surahName: 'Al-Ikhlas',
+          ayahNumber: 1,
+          targetText: 'قُلْ هُوَ',
+          mode: LiveRecitationMode.murajaah,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Murajaah'), findsOneWidget);
+    expect(find.text('قُلْ هُوَ'), findsNothing);
     expect(find.text('قُلْ'), findsNothing);
     expect(find.text('هُوَ'), findsNothing);
   });

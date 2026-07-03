@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
+import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_controller.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/word_match_result.dart';
-import 'package:hifzu_mobile/features/live_recitation/domain/services/quran_arabic_normalizer.dart';
 import 'package:hifzu_mobile/features/live_recitation/presentation/widgets/live_word_display.dart';
 
 class LiveRecitationPage extends ConsumerStatefulWidget {
@@ -14,7 +14,7 @@ class LiveRecitationPage extends ConsumerStatefulWidget {
     required this.targetText,
     this.surahName,
     this.ayahNumber,
-    this.mode = 'hafazan',
+    this.mode = LiveRecitationMode.hafazan,
     super.key,
   });
 
@@ -23,7 +23,7 @@ class LiveRecitationPage extends ConsumerStatefulWidget {
   final String targetText;
   final String? surahName;
   final int? ayahNumber;
-  final String mode;
+  final LiveRecitationMode mode;
 
   @override
   ConsumerState<LiveRecitationPage> createState() => _LiveRecitationPageState();
@@ -36,7 +36,7 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
   @override
   void initState() {
     super.initState();
-    _displayWords = QuranArabicNormalizer.tokenize(widget.targetText);
+    _displayWords = _displayTokens(widget.targetText);
     _controller = ref.read(liveRecitationControllerProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _controller.start(widget.targetText);
@@ -63,7 +63,12 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
     final title = widget.surahName != null && widget.ayahNumber != null
         ? '${widget.surahName} · Ayah ${widget.ayahNumber}'
         : widget.surahName ?? 'Tilawah Langsung';
-    final modeLabel = widget.mode == 'murajaah' ? 'Murajaah' : 'Hafazan';
+    final modeLabel = switch (widget.mode) {
+      LiveRecitationMode.mutalaah => 'Mutalaah',
+      LiveRecitationMode.hafazan => 'Hafazan',
+      LiveRecitationMode.murajaah => 'Murajaah',
+    };
+    final isMutalaah = widget.mode == LiveRecitationMode.mutalaah;
 
     return Scaffold(
       backgroundColor: HifzuPalette.cream,
@@ -103,20 +108,29 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
                         semanticLabel: 'Mod bacaan langsung $modeLabel',
                       ),
                       const SizedBox(height: HifzuSpacing.md),
-                      const Text(
-                        'Baca ayat ini daripada ingatan.',
+                      Text(
+                        isMutalaah
+                            ? 'Baca sambil melihat ayat.'
+                            : 'Baca ayat ini daripada ingatan.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: HifzuPalette.muted,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
+                      if (isMutalaah) ...[
+                        const SizedBox(height: HifzuSpacing.lg),
+                        QuranText(
+                          widget.targetText,
+                          textAlign: TextAlign.right,
+                        ),
+                      ],
                       const SizedBox(height: HifzuSpacing.lg),
                       LiveWordDisplay(
                         words: _displayWords,
                         matchResults: matchResults,
                         activePointer: session.wordPointer,
-                        hidePendingWords: true,
+                        hidePendingWords: !isMutalaah,
                       ),
                     ],
                   ),
@@ -171,6 +185,13 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
       ),
     );
   }
+}
+
+List<String> _displayTokens(String text) {
+  return text
+      .split(RegExp(r'\s+'))
+      .where((word) => word.trim().isNotEmpty)
+      .toList(growable: false);
 }
 
 // ── Live indicator ────────────────────────────────────────────────────────────

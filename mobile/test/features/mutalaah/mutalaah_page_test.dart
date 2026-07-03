@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
 import 'package:hifzu_mobile/features/hafazan/domain/entities/quran.dart';
@@ -74,7 +76,88 @@ void main() {
     expect(find.byType(QuranText), findsWidgets);
     expect(find.text('Say, He is Allah, One'), findsNothing);
     expect(find.text('Pilih Sasaran Hafazan'), findsOneWidget);
+    expect(find.text('Baca Dengan AI'), findsNothing);
   });
+
+  testWidgets('Mutalaah AI CTA appears only when feature flag is true', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          surahAyahsProvider.overrideWith(
+            (ref, surah) async => const [
+              Ayah(id: 'ayah-1', number: 1, text: 'قُلْ هُوَ ٱللَّهُ أَحَدٌ'),
+            ],
+          ),
+        ],
+        child: MaterialApp.router(routerConfig: _mutalaahLiveRouter()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Baca Dengan AI'), findsOneWidget);
+  });
+
+  testWidgets('Mutalaah passes target ayah data to LiveRecitationPage', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          surahAyahsProvider.overrideWith(
+            (ref, surah) async => const [
+              Ayah(id: 'ayah-1', number: 1, text: 'قُلْ هُوَ ٱللَّهُ أَحَدٌ'),
+            ],
+          ),
+        ],
+        child: MaterialApp.router(routerConfig: _mutalaahLiveRouter()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Baca Dengan AI'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Live Recitation Route'), findsOneWidget);
+    expect(find.text('قُلْ هُوَ ٱللَّهُ أَحَدٌ'), findsOneWidget);
+    expect(find.text('Al-Ikhlas'), findsOneWidget);
+    expect(find.text('Ayah 1'), findsOneWidget);
+    expect(find.text('mutalaah'), findsOneWidget);
+  });
+}
+
+GoRouter _mutalaahLiveRouter() {
+  return GoRouter(
+    initialLocation: '/',
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (_, _) => const MutalaahReadPage(
+          surahId: 'surah-112',
+          surah: _ikhlas,
+          liveRecitationEnabled: true,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.liveRecitation,
+        builder: (_, state) {
+          final extra = state.extra as Map<String, dynamic>;
+          return Scaffold(
+            body: Column(
+              children: [
+                const Text('Live Recitation Route'),
+                Text(extra['targetText'] as String),
+                Text(extra['surahName'] as String),
+                Text('Ayah ${extra['ayahNumber']}'),
+                Text(extra['mode'] as String),
+              ],
+            ),
+          );
+        },
+      ),
+    ],
+  );
 }
 
 const _fatihah = Surah(

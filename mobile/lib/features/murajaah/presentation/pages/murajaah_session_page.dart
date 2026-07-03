@@ -12,6 +12,7 @@ import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_assessment.dart';
 import 'package:hifzu_mobile/features/ai_recitation/presentation/widgets/semak_bacaan_result.dart';
 import 'package:hifzu_mobile/features/ai_recitation/presentation/widgets/semak_bacaan_sheet.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
 import 'package:hifzu_mobile/features/live_recitation/presentation/pages/live_recitation_page.dart';
 import 'package:hifzu_mobile/features/murajaah/application/murajaah_providers.dart';
 
@@ -64,7 +65,7 @@ class _MurajaahSessionPageState extends ConsumerState<MurajaahSessionPage> {
           'targetText': entry.ayahText,
           'surahName': entry.surahName,
           'ayahNumber': entry.ayahNumber,
-          'mode': 'murajaah',
+          'mode': LiveRecitationMode.murajaah.name,
         },
       );
       if (result == LiveRecitationPage.batchFallbackResult && mounted) {

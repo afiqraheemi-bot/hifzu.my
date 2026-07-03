@@ -13,6 +13,7 @@ import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_a
 import 'package:hifzu_mobile/features/ai_recitation/presentation/widgets/semak_bacaan_result.dart';
 import 'package:hifzu_mobile/features/ai_recitation/presentation/widgets/semak_bacaan_sheet.dart';
 import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
 import 'package:hifzu_mobile/features/live_recitation/presentation/pages/live_recitation_page.dart';
 import 'package:hifzu_mobile/features/mission/application/mission_providers.dart';
 import 'package:just_audio/just_audio.dart';
@@ -45,7 +46,7 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
           'targetText': ayah.text,
           'surahName': target?.name ?? 'Surah',
           'ayahNumber': ayah.number,
-          'mode': 'hafazan',
+          'mode': LiveRecitationMode.hafazan.name,
         },
       );
       if (result == LiveRecitationPage.batchFallbackResult && mounted) {

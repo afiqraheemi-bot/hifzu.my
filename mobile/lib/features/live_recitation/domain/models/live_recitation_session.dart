@@ -3,6 +3,14 @@ import 'package:hifzu_mobile/features/live_recitation/domain/models/live_transcr
 import 'package:hifzu_mobile/features/live_recitation/domain/models/word_match_result.dart';
 
 /// Lifecycle states of a live recitation session.
+enum LiveRecitationMode { mutalaah, hafazan, murajaah }
+
+LiveRecitationMode liveRecitationModeFromName(String? name) => switch (name) {
+  'mutalaah' => LiveRecitationMode.mutalaah,
+  'murajaah' => LiveRecitationMode.murajaah,
+  _ => LiveRecitationMode.hafazan,
+};
+
 enum LiveRecitationStatus {
   /// No session active.
   idle,

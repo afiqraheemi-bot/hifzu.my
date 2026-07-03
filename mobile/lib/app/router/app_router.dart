@@ -17,6 +17,7 @@ import 'package:hifzu_mobile/features/hafazan/domain/entities/quran.dart';
 import 'package:hifzu_mobile/features/hafazan/presentation/pages/hafazan_page.dart';
 import 'package:hifzu_mobile/features/hafazan/presentation/pages/quran_browser_page.dart';
 import 'package:hifzu_mobile/features/hafazan/presentation/pages/surah_detail_page.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
 import 'package:hifzu_mobile/features/live_recitation/presentation/pages/live_recitation_page.dart';
 import 'package:hifzu_mobile/features/mission/presentation/pages/mission_create_page.dart';
 import 'package:hifzu_mobile/features/mission/presentation/pages/mission_page.dart';
@@ -183,7 +184,9 @@ List<RouteBase> buildAppRoutes({
             targetText: extra['targetText'] as String? ?? '',
             surahName: extra['surahName'] as String?,
             ayahNumber: extra['ayahNumber'] as int?,
-            mode: extra['mode'] as String? ?? 'hafazan',
+            mode: extra['mode'] is LiveRecitationMode
+                ? extra['mode'] as LiveRecitationMode
+                : liveRecitationModeFromName(extra['mode'] as String?),
           );
         },
       ),
