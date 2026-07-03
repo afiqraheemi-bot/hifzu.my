@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hifzu_mobile/features/live_recitation/application/speech_audio_streamer.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
 import 'package:record/record.dart';
 
 void main() {
@@ -23,11 +24,14 @@ void main() {
       await streamer.stop();
     });
 
-    test('throws when microphone permission is unavailable', () async {
+    test('throws LiveRecitationStartException when microphone permission is unavailable', () async {
       final recorder = _FakeLiveAudioRecorder(hasPermissionResult: false);
       final streamer = SpeechAudioStreamer(recorder);
 
-      expect(streamer.start(), throwsStateError);
+      expect(
+        streamer.start(),
+        throwsA(isA<LiveRecitationStartException>()),
+      );
       expect(recorder.startStreamCalls, 0);
     });
 

@@ -7,6 +7,7 @@ import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_controller.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/word_match_result.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/services/quran_arabic_normalizer.dart';
 import 'package:hifzu_mobile/features/live_recitation/presentation/widgets/live_word_display.dart';
 
 class LiveRecitationPage extends ConsumerStatefulWidget {
@@ -187,10 +188,20 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
   }
 }
 
+/// Splits [text] into display tokens aligned with the controller's tokenizer.
+///
+/// Keeps the original Uthmani word strings (with harakat) for rendering via
+/// [QuranText], but filters standalone annotation tokens (ج، م، س، قلى) that
+/// [QuranArabicNormalizer.tokenize] also drops, so word count matches
+/// [LiveRecitationSession.matchResults].
 List<String> _displayTokens(String text) {
   return text
       .split(RegExp(r'\s+'))
-      .where((word) => word.trim().isNotEmpty)
+      .where((word) {
+        final trimmed = word.trim();
+        return trimmed.isNotEmpty &&
+            !QuranArabicNormalizer.isAnnotationToken(trimmed);
+      })
       .toList(growable: false);
 }
 

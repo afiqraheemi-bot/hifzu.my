@@ -181,6 +181,9 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   Future<void> _doReconnect() async {
     if (!state.isReconnecting) return;
 
+    _keepAliveTimer?.cancel();
+    _keepAliveTimer = null;
+
     // Tear down old connection without transitioning state
     try {
       _ws?.sendCloseStream();
@@ -257,14 +260,13 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
       unawaited(_haptics.notifyMismatch());
     }
 
-    final latencyMs = word.endMs != null
-        ? DateTime.now().millisecondsSinceEpoch - word.endMs!
-        : null;
-
+    // Latency cannot be computed here: word.endMs is stream-relative (ms since
+    // audio buffer start), not a wall-clock timestamp. Pass null until a
+    // session-start anchor is added.
     _metrics.recordWordResult(
       isCorrect: event.result.isCorrect,
       isSkip: event.result.type == WordMatchType.skip,
-      latencyMs: latencyMs,
+      latencyMs: null,
     );
 
     state = state.copyWith(
@@ -355,15 +357,6 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     if (value is! num) return null;
     return (value.toDouble() * 1000).round();
   }
-}
-
-class LiveRecitationStartException implements Exception {
-  const LiveRecitationStartException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => message;
 }
 
 final liveRecitationControllerProvider =

@@ -131,3 +131,17 @@ class LiveRecitationSession {
     completedAt,
   );
 }
+
+/// Thrown during session start for permanent, non-retryable failures.
+///
+/// Use this for failures where retrying would not help: expired credentials,
+/// denied microphone permission, or any other unrecoverable error. The
+/// controller handles these by surfacing an immediate error state.
+class LiveRecitationStartException implements Exception {
+  const LiveRecitationStartException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}

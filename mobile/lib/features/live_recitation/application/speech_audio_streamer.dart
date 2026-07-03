@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
 import 'package:record/record.dart';
 
 abstract interface class LiveAudioRecorder {
@@ -76,8 +77,9 @@ class SpeechAudioStreamer {
 
     final hasPermission = await _recorder.hasPermission();
     if (!hasPermission) {
-      throw StateError(
-        'Microphone permission is required for live recitation.',
+      throw const LiveRecitationStartException(
+        'Izin mikrofon diperlukan untuk bacaan langsung. '
+        'Sila benarkan akses mikrofon dalam tetapan peranti.',
       );
     }
 
@@ -120,7 +122,7 @@ class SpeechAudioStreamer {
   }
 }
 
-final speechAudioStreamerProvider = Provider.autoDispose<SpeechAudioStreamer>((
+final speechAudioStreamerProvider = Provider<SpeechAudioStreamer>((
   ref,
 ) {
   final streamer = SpeechAudioStreamer(RecordPackageLiveAudioRecorder());
