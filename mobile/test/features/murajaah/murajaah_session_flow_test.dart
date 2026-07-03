@@ -179,7 +179,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('15 XP'), findsNothing);
-      expect(find.text('Surah dihafal'), findsOneWidget);
+      expect(find.text('Kemajuan terkini'), findsOneWidget);
       expect(find.text('Hari berturut-turut'), findsNothing);
     },
   );

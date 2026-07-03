@@ -1,0 +1,269 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hifzu_mobile/app/router/app_router.dart';
+import 'package:hifzu_mobile/app/router/app_routes.dart';
+import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_controller.dart';
+import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_haptics.dart';
+import 'package:hifzu_mobile/features/live_recitation/application/speech_audio_streamer.dart';
+import 'package:hifzu_mobile/features/live_recitation/data/datasources/live_stt_remote_data_source.dart';
+import 'package:hifzu_mobile/features/live_recitation/data/datasources/live_stt_socket.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
+import 'package:hifzu_mobile/features/live_recitation/presentation/pages/live_recitation_page.dart';
+import 'package:record/record.dart';
+
+void main() {
+  test('feature flag blocks live route when false', () {
+    final routes = buildAppRoutes(liveRecitationEnabled: false);
+
+    expect(_containsPath(routes, AppRoutes.liveRecitation), isFalse);
+  });
+
+  test('live route exists when feature flag is enabled', () {
+    final routes = buildAppRoutes(liveRecitationEnabled: true);
+
+    expect(_containsPath(routes, AppRoutes.liveRecitation), isTrue);
+  });
+
+  testWidgets('page auto-starts without a manual start button', (tester) async {
+    final harness = _WidgetHarness();
+    addTearDown(harness.dispose);
+
+    await tester.pumpWidget(harness.wrap(const _TestLivePage()));
+    await tester.pump(); // fire addPostFrameCallback → start() called
+
+    expect(find.text('Mula Live'), findsNothing);
+
+    await _waitFor(
+      () =>
+          harness.container.read(liveRecitationControllerProvider).status ==
+          LiveRecitationStatus.listening,
+    );
+    await tester.pump();
+
+    expect(
+      harness.container.read(liveRecitationControllerProvider).isListening,
+      isTrue,
+    );
+    expect(find.text('Mula Live'), findsNothing);
+  });
+
+  testWidgets('page shows result card when ayah completes', (tester) async {
+    final harness = _WidgetHarness();
+    addTearDown(harness.dispose);
+
+    await tester.pumpWidget(harness.wrap(const _TestLivePage()));
+    await tester.pump(); // fire addPostFrameCallback
+
+    await _waitFor(
+      () =>
+          harness.container.read(liveRecitationControllerProvider).status ==
+          LiveRecitationStatus.listening,
+    );
+    await harness.socket.listenerReady;
+
+    harness.socket.emitFinalWords(['قل', 'هو']);
+    await _flushMicrotasks();
+
+    final session = harness.container.read(liveRecitationControllerProvider);
+    expect(
+      session.status,
+      LiveRecitationStatus.completed,
+      reason:
+          'status=${session.status}, error=${session.errorMessage}, '
+          'results=${session.matchResults}',
+    );
+    await tester.pump();
+
+    expect(find.text('Hasil Bacaan'), findsOneWidget);
+    expect(find.text('Ketepatan'), findsOneWidget);
+    expect(find.text('Selesai'), findsOneWidget);
+  });
+}
+
+class _TestLivePage extends StatelessWidget {
+  const _TestLivePage();
+
+  @override
+  Widget build(BuildContext context) {
+    return const LiveRecitationPage(
+      surahName: 'Al-Ikhlas',
+      ayahNumber: 1,
+      targetText: 'قُلْ هُوَ',
+    );
+  }
+}
+
+class _WidgetHarness {
+  _WidgetHarness()
+    : recorder = _FakeLiveAudioRecorder(),
+      socket = _FakeLiveSttSocketConnection(),
+      haptics = _FakeLiveRecitationHaptics() {
+    container = ProviderContainer(
+      overrides: [
+        liveSttRemoteDataSourceProvider.overrideWithValue(
+          _FakeLiveSttRemoteDataSource(),
+        ),
+        speechAudioStreamerProvider.overrideWithValue(
+          SpeechAudioStreamer(recorder),
+        ),
+        liveSttSocketConnectorProvider.overrideWithValue(
+          _FakeLiveSttSocketConnector(socket),
+        ),
+        liveRecitationHapticsProvider.overrideWithValue(haptics),
+      ],
+    );
+  }
+
+  late final ProviderContainer container;
+  final _FakeLiveAudioRecorder recorder;
+  final _FakeLiveSttSocketConnection socket;
+  final _FakeLiveRecitationHaptics haptics;
+
+  Widget wrap(Widget child) {
+    return UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(home: child),
+    );
+  }
+
+  void dispose() => container.dispose();
+}
+
+Future<void> _waitFor(bool Function() condition, {int attempts = 50}) async {
+  for (var i = 0; i < attempts; i++) {
+    if (condition()) return;
+    await Future<void>.microtask(() {});
+  }
+  throw StateError('Timed out waiting for condition.');
+}
+
+Future<void> _flushMicrotasks([int count = 10]) async {
+  for (var i = 0; i < count; i++) {
+    await Future<void>.microtask(() {});
+  }
+}
+
+bool _containsPath(List<RouteBase> routes, String path) {
+  for (final route in routes) {
+    if (route is GoRoute && route.path == path) return true;
+    if (route is GoRoute && _containsPath(route.routes, path)) return true;
+    if (route is StatefulShellRoute) {
+      for (final branch in route.branches) {
+        if (_containsPath(branch.routes, path)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+class _FakeLiveSttRemoteDataSource implements LiveSttRemoteDataSource {
+  @override
+  Future<LiveSttCredential> createSession() async {
+    return LiveSttCredential(
+      wsUrl: 'wss://example.test/live',
+      token: 'temporary-token',
+      authorizationType: 'bearer',
+      expiresAt: DateTime.now().add(const Duration(minutes: 1)),
+      provider: 'deepgram',
+      config: const {
+        'encoding': 'linear16',
+        'sample_rate': 16000,
+        'channels': 1,
+      },
+    );
+  }
+}
+
+class _FakeLiveSttSocketConnector implements LiveSttSocketConnector {
+  const _FakeLiveSttSocketConnector(this.connection);
+
+  final _FakeLiveSttSocketConnection connection;
+
+  @override
+  LiveSttSocketConnection connect(LiveSttCredential credential) => connection;
+}
+
+class _FakeLiveSttSocketConnection implements LiveSttSocketConnection {
+  _FakeLiveSttSocketConnection() {
+    _controller = StreamController<dynamic>.broadcast(
+      onListen: () {
+        if (!_listenerReady.isCompleted) {
+          _listenerReady.complete();
+        }
+      },
+    );
+  }
+
+  late final StreamController<dynamic> _controller;
+  final _listenerReady = Completer<void>();
+
+  Future<void> get listenerReady => _listenerReady.future;
+
+  void emitFinalWords(List<String> words) {
+    _controller.add(
+      jsonEncode({
+        'is_final': true,
+        'channel': {
+          'alternatives': [
+            {
+              'transcript': words.join(' '),
+              'words': [
+                for (final entry in words.asMap().entries)
+                  {
+                    'word': entry.value,
+                    'start': entry.key * 0.3,
+                    'end': entry.key * 0.3 + 0.2,
+                    'confidence': 0.95,
+                  },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+  }
+
+  @override
+  Stream<dynamic> get stream => _controller.stream;
+
+  @override
+  void sendAudio(Uint8List chunk) {}
+
+  @override
+  void sendKeepAlive() {}
+
+  @override
+  void sendCloseStream() {}
+
+  @override
+  Future<void> close() async => _controller.close();
+}
+
+class _FakeLiveRecitationHaptics implements LiveRecitationHaptics {
+  @override
+  Future<void> notifyMismatch() async {}
+}
+
+class _FakeLiveAudioRecorder implements LiveAudioRecorder {
+  final _controller = StreamController<Uint8List>.broadcast();
+
+  @override
+  Future<bool> hasPermission() async => true;
+
+  @override
+  Future<Stream<Uint8List>> startStream(RecordConfig config) async {
+    return _controller.stream;
+  }
+
+  @override
+  Future<String?> stop() async => null;
+
+  @override
+  void dispose() {}
+}

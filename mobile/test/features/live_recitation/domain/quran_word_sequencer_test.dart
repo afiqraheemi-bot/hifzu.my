@@ -1,0 +1,214 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_transcript_word.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/word_match_result.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/services/quran_word_sequencer.dart';
+
+// Helper to build a final word with normalized text pre-computed.
+LiveTranscriptWord _word(String text, {double? confidence}) {
+  return LiveTranscriptWord(
+    text: text,
+    normalizedText: text, // normalized form — tests supply already-normalized
+    confidence: confidence,
+    isFinal: true,
+  );
+}
+
+void main() {
+  group('QuranWordSequencer — basic matching', () {
+    test('exact match advances pointer and returns match type', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['قل', 'هو', 'الله']);
+
+      final event = seq.advance(_word('قل'));
+
+      expect(event, isNotNull);
+      expect(event!.result.type, WordMatchType.match);
+      expect(event.result.expectedIndex, 0);
+      expect(event.result.receivedWord, 'قل');
+      expect(seq.pointer, 1);
+    });
+
+    test('processes all matching words in order', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: ['قل', 'هو', 'الله', 'احد'],
+      );
+
+      final words = ['قل', 'هو', 'الله', 'احد'];
+      for (var i = 0; i < words.length; i++) {
+        final event = seq.advance(_word(words[i]));
+        expect(event!.result.type, WordMatchType.match);
+        expect(event.result.expectedIndex, i);
+      }
+
+      expect(seq.isDone, isTrue);
+    });
+
+    test('isDone is true only after last word', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['قل', 'هو']);
+
+      expect(seq.isDone, isFalse);
+      seq.advance(_word('قل'));
+      expect(seq.isDone, isFalse);
+      seq.advance(_word('هو'));
+      expect(seq.isDone, isTrue);
+    });
+
+    test('advance returns null when already done', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['قل']);
+      seq.advance(_word('قل'));
+      expect(seq.advance(_word('هو')), isNull);
+    });
+  });
+
+  group('QuranWordSequencer — mismatch handling', () {
+    test('mismatch does not advance pointer immediately', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: ['قل', 'هو'],
+        maxConsecutiveMismatches: 3,
+      );
+
+      seq.advance(_word('الله')); // mismatch
+      expect(seq.pointer, 0);
+    });
+
+    test('mismatch event carries correct type and received word', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['قل']);
+
+      final event = seq.advance(_word('هو'));
+
+      expect(event!.result.type, WordMatchType.mismatch);
+      expect(event.result.receivedWord, 'هو');
+      expect(event.result.expectedWord, 'قل');
+    });
+
+    test('auto-advances after maxConsecutiveMismatches', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: ['قل', 'هو'],
+        maxConsecutiveMismatches: 2,
+      );
+
+      seq.advance(_word('الله')); // mismatch 1
+      expect(seq.pointer, 0);
+      final event = seq.advance(_word('رب')); // mismatch 2 → auto-advance
+      expect(seq.pointer, 1);
+      expect(event!.pointer, 1);
+    });
+
+    test('correct word after mismatches resets mismatch counter', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: ['قل', 'هو', 'الله'],
+        maxConsecutiveMismatches: 3,
+      );
+
+      seq.advance(_word('رب')); // mismatch
+      seq.advance(_word('قل')); // match — resets counter
+      seq.advance(_word('رب')); // mismatch (counter back at 1)
+      seq.advance(_word('رب')); // mismatch (2)
+      // not yet at 3 — pointer still at 1
+      expect(seq.pointer, 1);
+    });
+  });
+
+  group('QuranWordSequencer — skip', () {
+    test('skip advances pointer and returns skip type', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['قل', 'هو']);
+      final event = seq.skip();
+
+      expect(event!.result.type, WordMatchType.skip);
+      expect(event.result.expectedIndex, 0);
+      expect(seq.pointer, 1);
+    });
+
+    test('skip returns null when done', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['قل']);
+      seq.advance(_word('قل'));
+      expect(seq.skip(), isNull);
+    });
+  });
+
+  group('QuranWordSequencer — reset', () {
+    test('reset returns pointer to 0 and clears mismatch count', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: ['قل', 'هو'],
+        maxConsecutiveMismatches: 3,
+      );
+
+      seq.advance(_word('قل')); // match
+      seq.advance(_word('رب')); // mismatch
+      seq.reset();
+
+      expect(seq.pointer, 0);
+      expect(seq.isDone, isFalse);
+      // After reset, first mismatch should not auto-advance
+      seq.advance(_word('رب'));
+      expect(seq.pointer, 0);
+    });
+  });
+
+  group('QuranWordSequencer — WordMatchEvent', () {
+    test('event pointer is post-advance position on match', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['قل', 'هو', 'الله']);
+      final event = seq.advance(_word('قل'));
+      expect(event!.pointer, 1); // after match, pointer moved to 1
+    });
+
+    test('isDone flag is true in event when last word matched', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['قل']);
+      final event = seq.advance(_word('قل'));
+      expect(event!.isDone, isTrue);
+    });
+
+    test('isDone flag is false in event when words remain', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['قل', 'هو']);
+      final event = seq.advance(_word('قل'));
+      expect(event!.isDone, isFalse);
+    });
+
+    test('lookahead event marks every skipped word before matched word', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: ['قل', 'هو', 'الله', 'احد'],
+        lookaheadWords: 3,
+      );
+
+      final event = seq.advance(_word('احد'));
+
+      expect(event, isNotNull);
+      expect(event!.pointer, 4);
+      expect(event.result.type, WordMatchType.match);
+      expect(event.result.expectedIndex, 3);
+      expect(
+        event.additionalResults.map((result) => result.type),
+        everyElement(WordMatchType.skip),
+      );
+      expect(event.additionalResults.map((result) => result.expectedIndex), [
+        0,
+        1,
+        2,
+      ]);
+      expect(event.isDone, isTrue);
+    });
+  });
+
+  group('QuranWordSequencer — buildPendingResults', () {
+    test('returns pending entries for all unprocessed words', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: ['قل', 'هو', 'الله', 'احد'],
+      );
+      seq.advance(_word('قل')); // 1 match result
+
+      final results = seq.buildPendingResults([
+        WordMatchResult(
+          type: WordMatchType.match,
+          expectedWord: 'قل',
+          expectedIndex: 0,
+          receivedWord: 'قل',
+        ),
+      ]);
+
+      expect(results.length, 4);
+      expect(results[0].type, WordMatchType.match);
+      expect(results[1].type, WordMatchType.pending);
+      expect(results[2].type, WordMatchType.pending);
+      expect(results[3].type, WordMatchType.pending);
+    });
+  });
+}

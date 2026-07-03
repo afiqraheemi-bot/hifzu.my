@@ -1,0 +1,374 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hifzu_mobile/core/presentation/components/components.dart';
+import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
+import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
+import 'package:hifzu_mobile/core/widgets/quran_text.dart';
+import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_controller.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/word_match_result.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/services/quran_arabic_normalizer.dart';
+import 'package:hifzu_mobile/features/live_recitation/presentation/widgets/live_word_display.dart';
+
+class LiveRecitationPage extends ConsumerStatefulWidget {
+  const LiveRecitationPage({
+    required this.targetText,
+    this.surahName,
+    this.ayahNumber,
+    super.key,
+  });
+
+  final String targetText;
+  final String? surahName;
+  final int? ayahNumber;
+
+  @override
+  ConsumerState<LiveRecitationPage> createState() => _LiveRecitationPageState();
+}
+
+class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
+  late List<String> _displayWords;
+  late LiveRecitationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _displayWords = QuranArabicNormalizer.tokenize(widget.targetText);
+    _controller = ref.read(liveRecitationControllerProvider.notifier);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _controller.start(widget.targetText);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = ref.watch(liveRecitationControllerProvider);
+
+    final matchResults = session.matchResults.isEmpty
+        ? List.generate(
+            _displayWords.length,
+            (i) => WordMatchResult.pending(_displayWords[i], i),
+          )
+        : session.matchResults;
+
+    final title =
+        widget.surahName != null && widget.ayahNumber != null
+            ? '${widget.surahName} · Ayah ${widget.ayahNumber}'
+            : widget.surahName ?? 'Tilawah Langsung';
+
+    return Scaffold(
+      backgroundColor: HifzuPalette.cream,
+      appBar: AppBar(
+        backgroundColor: HifzuPalette.cream,
+        elevation: 0,
+        title: Text(title),
+        centerTitle: true,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: HifzuSpacing.md),
+            child: _LiveIndicator(session: session),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                HifzuSpacing.lg,
+                HifzuSpacing.md,
+                HifzuSpacing.lg,
+                HifzuSpacing.xxl,
+              ),
+              children: [
+                // ── Quran text + word tracking ────────────────────────────
+                HifzuCard(
+                  padding: const EdgeInsets.all(HifzuSpacing.xl),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Full ayah display (always visible — Mutalaah mode)
+                      QuranText(
+                        widget.targetText,
+                        textAlign: TextAlign.right,
+                        size: QuranTextSize.ayah,
+                      ),
+                      const Divider(
+                        color: HifzuPalette.border,
+                        height: HifzuSpacing.xxl,
+                      ),
+                      // Live word-by-word tracking
+                      LiveWordDisplay(
+                        words: _displayWords,
+                        matchResults: matchResults,
+                        activePointer: session.wordPointer,
+                      ),
+                    ],
+                  ),
+                ),
+
+                // ── State-specific feedback ───────────────────────────────
+                const SizedBox(height: HifzuSpacing.md),
+
+                if (session.isConnecting) ...[
+                  _StatusCard(
+                    icon: Icons.wifi,
+                    message: 'Menyambung ke AI...',
+                    color: HifzuPalette.muted,
+                    showSpinner: true,
+                  ),
+                ],
+
+                if (session.isReconnecting) ...[
+                  _StatusCard(
+                    icon: Icons.wifi_off,
+                    message: 'Sambungan terputus. Menyambung semula...',
+                    color: HifzuPalette.warning,
+                    showSpinner: true,
+                  ),
+                ],
+
+                if (session.isCompleted) ...[
+                  _ResultCard(
+                    session: session,
+                    totalWords: _displayWords.length,
+                  ),
+                ],
+
+                if (session.hasError) ...[
+                  HifzuEmptyState(
+                    icon: Icons.wifi_off,
+                    title: 'Sambungan langsung tidak dapat disambungkan',
+                    body: 'Sambungan terputus selepas beberapa percubaan. '
+                        'Sila semak sambungan internet dan cuba semula.',
+                    ctaLabel: 'Cuba semula',
+                    onCtaPressed: () => _controller.start(widget.targetText),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Live indicator ────────────────────────────────────────────────────────────
+
+class _LiveIndicator extends StatelessWidget {
+  const _LiveIndicator({required this.session});
+
+  final LiveRecitationSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final isLive = session.isListening;
+    final isReconnecting = session.isReconnecting;
+
+    final color = isLive
+        ? HifzuPalette.teal
+        : isReconnecting
+            ? HifzuPalette.warning
+            : HifzuPalette.muted;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          isLive
+              ? 'LIVE'
+              : isReconnecting
+                  ? 'Menyambung...'
+                  : session.isConnecting
+                      ? 'Menyambung...'
+                      : '',
+          style: TextStyle(
+            color: color,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.5,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Status card (connecting / reconnecting) ───────────────────────────────────
+
+class _StatusCard extends StatelessWidget {
+  const _StatusCard({
+    required this.icon,
+    required this.message,
+    required this.color,
+    required this.showSpinner,
+  });
+
+  final IconData icon;
+  final String message;
+  final Color color;
+  final bool showSpinner;
+
+  @override
+  Widget build(BuildContext context) {
+    return HifzuCard.soft(
+      padding: const EdgeInsets.all(HifzuSpacing.md),
+      child: Row(
+        children: [
+          if (showSpinner)
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: color,
+              ),
+            )
+          else
+            Icon(icon, color: color, size: 18),
+          const SizedBox(width: HifzuSpacing.sm),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: color,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Result card ───────────────────────────────────────────────────────────────
+
+class _ResultCard extends StatelessWidget {
+  const _ResultCard({
+    required this.session,
+    required this.totalWords,
+  });
+
+  final LiveRecitationSession session;
+  final int totalWords;
+
+  @override
+  Widget build(BuildContext context) {
+    final correct = session.correctWords;
+    final mistakes = session.mistakeWords;
+    final accuracy = totalWords == 0 ? 0 : (correct * 100 ~/ totalWords);
+    final duration = session.sessionDuration;
+    final durationLabel = duration != null
+        ? '${duration.inSeconds}s'
+        : null;
+
+    return HifzuCard(
+      padding: const EdgeInsets.all(HifzuSpacing.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const HifzuSectionHeader(title: 'Hasil Bacaan'),
+          const SizedBox(height: HifzuSpacing.lg),
+          Row(
+            children: [
+              Expanded(
+                child: _Stat(
+                  value: '$accuracy%',
+                  label: 'Ketepatan',
+                  color: accuracy >= 80
+                      ? HifzuPalette.tarteelCorrect
+                      : HifzuPalette.warning,
+                ),
+              ),
+              Expanded(
+                child: _Stat(
+                  value: '$correct',
+                  label: 'Tepat',
+                  color: HifzuPalette.tarteelCorrect,
+                ),
+              ),
+              Expanded(
+                child: _Stat(
+                  value: '$mistakes',
+                  label: 'Perlu baiki',
+                  color: mistakes > 0
+                      ? HifzuPalette.tarteelStuck
+                      : HifzuPalette.muted,
+                ),
+              ),
+              if (durationLabel != null)
+                Expanded(
+                  child: _Stat(
+                    value: durationLabel,
+                    label: 'Masa',
+                    color: HifzuPalette.muted,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: HifzuSpacing.lg),
+          HifzuButton.primary(
+            label: 'Selesai',
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({
+    required this.value,
+    required this.label,
+    required this.color,
+  });
+
+  final String value;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            color: color,
+            fontSize: 22,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.5,
+            height: 1.1,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: const TextStyle(
+            color: HifzuPalette.muted,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}

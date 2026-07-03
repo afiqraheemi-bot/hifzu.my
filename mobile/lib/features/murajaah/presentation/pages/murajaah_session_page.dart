@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/core/analytics/pilot_analytics.dart';
+import 'package:hifzu_mobile/core/feature_flags.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
@@ -49,6 +50,19 @@ class _MurajaahSessionPageState extends ConsumerState<MurajaahSessionPage> {
 
   void _openSemakBacaan(MurajaahAttemptDraft attempt) {
     final entry = attempt.entry;
+
+    if (FeatureFlags.liveRecitation) {
+      context.push(
+        AppRoutes.liveRecitation,
+        extra: <String, dynamic>{
+          'targetText': entry.ayahText,
+          'surahName': entry.surahName,
+          'ayahNumber': entry.ayahNumber,
+        },
+      );
+      return;
+    }
+
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,

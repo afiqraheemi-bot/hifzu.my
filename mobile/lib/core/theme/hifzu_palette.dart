@@ -87,10 +87,11 @@ abstract final class HifzuPalette {
     BoxShadow(color: Color(0x26241F4B), blurRadius: 48, offset: Offset(0, 16)),
   ];
 
-  // ── Tarteel mode (Phase 3 reserved) ──────────────────────────────────────
-  static const tarteelStuck = Color(0xFFEF4444);
-  static const tarteelCorrect = Color(0xFF22C55E);
-  static const tarteelPending = Color(0xFF7E7897);
+  // ── Tarteel mode ──────────────────────────────────────────────────────────
+  static const tarteelCorrect = Color(0xFF22C55E); // word matched — green
+  static const tarteelSkipped = Color(0xFFF59E0B); // lookahead skip — amber
+  static const tarteelStuck = Color(0xFFEF4444);   // mismatch — reserved for errors only
+  static const tarteelPending = Color(0xFF7E7897); // not yet reached
 
   // ── Dark theme tokens (defined, not yet activated) ────────────────────────
   static const darkBackground = Color(0xFF1B1730);

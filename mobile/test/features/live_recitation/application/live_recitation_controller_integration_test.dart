@@ -1,0 +1,279 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_controller.dart';
+import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_haptics.dart';
+import 'package:hifzu_mobile/features/live_recitation/application/speech_audio_streamer.dart';
+import 'package:hifzu_mobile/features/live_recitation/data/datasources/live_stt_remote_data_source.dart';
+import 'package:hifzu_mobile/features/live_recitation/data/datasources/live_stt_socket.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/word_match_result.dart';
+import 'package:record/record.dart';
+
+void main() {
+  group('LiveRecitationController integration', () {
+    test('correct word advances pointer', () async {
+      final harness = _Harness();
+      addTearDown(harness.dispose);
+
+      await harness.start('قُلْ هُوَ');
+      harness.emitFinalWords(['قل']);
+      await _flush();
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.status, LiveRecitationStatus.listening);
+      expect(session.wordPointer, 1);
+      expect(session.matchResults[0].type, WordMatchType.match);
+      expect(harness.haptics.mismatchCount, 0);
+    });
+
+    test('wrong word triggers mistake state and haptic', () async {
+      final harness = _Harness();
+      addTearDown(harness.dispose);
+
+      await harness.start('قُلْ هُوَ');
+      harness.emitFinalWords(['رب']);
+      await _flush();
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.wordPointer, 0);
+      expect(session.matchResults[0].type, WordMatchType.mismatch);
+      expect(session.matchResults[0].receivedWord, 'رب');
+      expect(harness.haptics.mismatchCount, 1);
+    });
+
+    test(
+      'skipped word recovery marks skipped word and keeps later word matched',
+      () async {
+        final harness = _Harness();
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ هُوَ ٱللَّهُ');
+        harness.emitFinalWords(['قل', 'الله']);
+        await _flush();
+
+        final session = harness.container.read(
+          liveRecitationControllerProvider,
+        );
+        expect(session.wordPointer, 3);
+        expect(session.matchResults[0].type, WordMatchType.match);
+        expect(session.matchResults[1].type, WordMatchType.skip);
+        expect(session.matchResults[2].type, WordMatchType.match);
+        expect(harness.haptics.mismatchCount, 0);
+      },
+    );
+
+    test('haptic fires only on mismatch', () async {
+      final harness = _Harness();
+      addTearDown(harness.dispose);
+
+      await harness.start('قُلْ هُوَ ٱللَّهُ');
+      harness.emitFinalWords(['قل', 'الله', 'رب']);
+      await _flush();
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.matchResults[0].type, WordMatchType.match);
+      expect(session.matchResults[1].type, WordMatchType.skip);
+      expect(session.matchResults[2].type, WordMatchType.match);
+      expect(harness.haptics.mismatchCount, 0);
+    });
+
+    test('done state is reached when target ayah completes', () async {
+      final harness = _Harness();
+      addTearDown(harness.dispose);
+
+      await harness.start('قُلْ هُوَ');
+      harness.emitFinalWords(['قل', 'هو']);
+      await _flush();
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.status, LiveRecitationStatus.completed);
+      expect(session.wordPointer, 2);
+      expect(harness.socket.closeStreamSent, isTrue);
+    });
+
+    test('audio chunks are forwarded to the streaming socket', () async {
+      final harness = _Harness();
+      addTearDown(harness.dispose);
+
+      await harness.start('قُلْ');
+      harness.recorder.emit(Uint8List.fromList([1, 2, 3]));
+      await _flush();
+
+      expect(harness.socket.audioChunks, hasLength(1));
+      expect(harness.socket.audioChunks.single, [1, 2, 3]);
+    });
+
+    test('expired credential aborts before websocket connection', () async {
+      final harness = _Harness(credentialExpired: true);
+      addTearDown(harness.dispose);
+
+      await harness.start('قُلْ');
+      await _flush();
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.status, LiveRecitationStatus.error);
+      expect(session.errorMessage, contains('credential has expired'));
+      expect(harness.socketConnector.connectCount, 0);
+      expect(harness.recorder.started, isFalse);
+    });
+  });
+}
+
+class _Harness {
+  _Harness({bool credentialExpired = false})
+    : recorder = _FakeLiveAudioRecorder(),
+      socket = _FakeLiveSttSocketConnection(),
+      socketConnector = _FakeLiveSttSocketConnector(
+        _FakeLiveSttSocketConnection(),
+      ),
+      haptics = _FakeLiveRecitationHaptics() {
+    socketConnector.connection = socket;
+    container = ProviderContainer(
+      overrides: [
+        liveSttRemoteDataSourceProvider.overrideWithValue(
+          _FakeLiveSttRemoteDataSource(credentialExpired: credentialExpired),
+        ),
+        speechAudioStreamerProvider.overrideWithValue(
+          SpeechAudioStreamer(recorder),
+        ),
+        liveSttSocketConnectorProvider.overrideWithValue(socketConnector),
+        liveRecitationHapticsProvider.overrideWithValue(haptics),
+      ],
+    );
+  }
+
+  late final ProviderContainer container;
+  final _FakeLiveAudioRecorder recorder;
+  final _FakeLiveSttSocketConnection socket;
+  final _FakeLiveSttSocketConnector socketConnector;
+  final _FakeLiveRecitationHaptics haptics;
+
+  Future<void> start(String targetText) {
+    return container
+        .read(liveRecitationControllerProvider.notifier)
+        .start(targetText);
+  }
+
+  void emitFinalWords(List<String> words) => socket.emit(
+    jsonEncode({
+      'is_final': true,
+      'channel': {
+        'alternatives': [
+          {
+            'transcript': words.join(' '),
+            'words': [
+              for (var i = 0; i < words.length; i++)
+                {
+                  'word': words[i],
+                  'start': i * 0.4,
+                  'end': i * 0.4 + 0.25,
+                  'confidence': 0.93,
+                },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+
+  void dispose() => container.dispose();
+}
+
+class _FakeLiveSttRemoteDataSource implements LiveSttRemoteDataSource {
+  const _FakeLiveSttRemoteDataSource({this.credentialExpired = false});
+
+  final bool credentialExpired;
+
+  @override
+  Future<LiveSttCredential> createSession() async {
+    return LiveSttCredential(
+      wsUrl: 'wss://example.test/live',
+      token: 'temporary-token',
+      authorizationType: 'bearer',
+      expiresAt: credentialExpired
+          ? DateTime.now().subtract(const Duration(seconds: 1))
+          : DateTime.now().add(const Duration(minutes: 1)),
+      provider: 'deepgram',
+      config: const {
+        'encoding': 'linear16',
+        'sample_rate': 16000,
+        'channels': 1,
+      },
+    );
+  }
+}
+
+class _FakeLiveSttSocketConnector implements LiveSttSocketConnector {
+  _FakeLiveSttSocketConnector(this.connection);
+
+  _FakeLiveSttSocketConnection connection;
+  int connectCount = 0;
+
+  @override
+  LiveSttSocketConnection connect(LiveSttCredential credential) {
+    connectCount++;
+    return connection;
+  }
+}
+
+class _FakeLiveSttSocketConnection implements LiveSttSocketConnection {
+  final _controller = StreamController<dynamic>.broadcast();
+  final audioChunks = <Uint8List>[];
+  bool closeStreamSent = false;
+  bool closed = false;
+
+  void emit(String message) => _controller.add(message);
+
+  @override
+  Stream<dynamic> get stream => _controller.stream;
+
+  @override
+  void sendAudio(Uint8List chunk) => audioChunks.add(chunk);
+
+  @override
+  void sendKeepAlive() {}
+
+  @override
+  void sendCloseStream() => closeStreamSent = true;
+
+  @override
+  Future<void> close() async {
+    closed = true;
+    await _controller.close();
+  }
+}
+
+class _FakeLiveRecitationHaptics implements LiveRecitationHaptics {
+  int mismatchCount = 0;
+
+  @override
+  Future<void> notifyMismatch() async => mismatchCount++;
+}
+
+class _FakeLiveAudioRecorder implements LiveAudioRecorder {
+  final _controller = StreamController<Uint8List>.broadcast();
+  bool started = false;
+
+  void emit(Uint8List chunk) => _controller.add(chunk);
+
+  @override
+  Future<bool> hasPermission() async => true;
+
+  @override
+  Future<Stream<Uint8List>> startStream(RecordConfig config) async {
+    started = true;
+    return _controller.stream;
+  }
+
+  @override
+  Future<String?> stop() async => null;
+
+  @override
+  void dispose() {}
+}
+
+Future<void> _flush() => Future<void>.delayed(Duration.zero);

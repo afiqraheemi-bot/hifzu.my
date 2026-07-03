@@ -1,0 +1,109 @@
+/// Dart port of the PHP QuranTextNormalizer.
+///
+/// Normalizes Arabic text ONLY for comparison — never for rendering.
+/// The original Uthmani text must always remain untouched.
+///
+/// Normalization order (mirrors the PHP implementation exactly):
+///  1. Remove Quran-specific annotations (U+06D6–U+06ED), digits.
+///  2. Remove standalone annotation tokens (قلى، صلى، ج، م، س).
+///  3. Remove tatweel / kashida (U+0640).
+///  4. Strip harakat (U+064B–U+065F) + superscript alif (U+0670).
+///  5. Unify alif variants (أ إ آ ٱ → ا).
+///  6. Unify ya-maqsurah (ى → ي).
+///  7. Normalize ta-marbuta (ة → ه).
+///  8. Remove non-Arabic characters.
+///  9. Collapse whitespace.
+abstract final class QuranArabicNormalizer {
+  // ── Unicode ranges as RegExp character classes ───────────────────────────
+
+  // Quran annotation marks U+06D6–U+06ED (waqaf, sajdah, rub el-hizb …)
+  static final _quranMarks = RegExp(r'[ۖ-ۭ]');
+
+  // Arabic-Indic digits U+0660–U+0669 and Extended U+06F0–U+06F9
+  static final _arabicDigits = RegExp(r'[٠-٩۰-۹]');
+
+  // Standard harakat U+064B–U+065F + superscript alif U+0670
+  static final _harakat = RegExp(r'[ً-ٰٟ]');
+
+  // Tatweel U+0640
+  static final _tatweel = RegExp(r'ـ');
+
+  // Arabic presentation forms U+FB50–U+FDFF, U+FE70–U+FEFF
+  static final _presentationForms = RegExp(r'[ﭐ-﷿ﹰ-﻿]');
+
+  // Any character that is NOT a basic Arabic letter U+0600–U+06FF
+  // (after all marks/digits have been removed)
+  static final _nonArabic = RegExp(r'[^؀-ۿ]');
+
+  static final _multiSpace = RegExp(r'\s+');
+
+  // ── Public API ────────────────────────────────────────────────────────────
+
+  /// Normalize a single word for sequential comparison.
+  ///
+  /// Both the expected Uthmani word and the STT-received word must be
+  /// normalized through this method before equality comparison.
+  static String normalizeForComparison(String word) {
+    var w = word;
+    w = w.replaceAll(_quranMarks, '');
+    w = w.replaceAll(_arabicDigits, ' ');
+    w = w.replaceAll(RegExp(r'[0-9]'), ' ');
+    w = w.replaceAll(_tatweel, '');
+    w = w.replaceAll(_harakat, '');
+    w = _unifyLetterVariants(w);
+    w = w.replaceAll(_presentationForms, ' ');
+    w = w.replaceAll(_nonArabic, ' ');
+    w = w.replaceAll(_multiSpace, ' ').trim();
+
+    if (w.isEmpty) return '';
+
+    return w
+        .split(' ')
+        .where((token) => token.isNotEmpty && !_isAnnotationToken(token))
+        .join(' ');
+  }
+
+  /// Tokenize a full ayah or multi-ayah text into individual words.
+  ///
+  /// Applies full normalization, then splits on whitespace.
+  /// Returns an empty list for blank input.
+  static List<String> tokenize(String text) {
+    if (text.trim().isEmpty) return const [];
+
+    final t = normalizeForComparison(text);
+
+    if (t.isEmpty) return const [];
+
+    return t.split(' ').where((token) => token.isNotEmpty).toList();
+  }
+
+  /// Returns true when [token] is a standalone Quran annotation token
+  /// (ج م لا قلى …) with no actual recitation content.
+  static bool isAnnotationToken(String token) => _isAnnotationToken(token);
+
+  // ── Private helpers ───────────────────────────────────────────────────────
+
+  static String _unifyLetterVariants(String word) {
+    return word
+        .replaceAll('ٱ', 'ا') // Alef Wasla U+0671 → Alef
+        .replaceAll('أ', 'ا') // Alef with hamza above
+        .replaceAll('إ', 'ا') // Alef with hamza below
+        .replaceAll('آ', 'ا') // Alef with madda above
+        .replaceAll('ى', 'ي') // Ya maqsurah → Ya
+        .replaceAll('ة', 'ه'); // Ta marbuta → Ha
+  }
+
+  static bool _isAnnotationToken(String token) {
+    var arabicOnly = token;
+    arabicOnly = arabicOnly.replaceAll(_quranMarks, '');
+    arabicOnly = arabicOnly.replaceAll(_arabicDigits, '');
+    arabicOnly = arabicOnly.replaceAll(RegExp(r'[0-9]'), '');
+    arabicOnly = arabicOnly.replaceAll(_tatweel, '');
+    arabicOnly = arabicOnly.replaceAll(_harakat, '');
+    arabicOnly = _unifyLetterVariants(arabicOnly);
+    arabicOnly = arabicOnly.replaceAll(_presentationForms, '');
+    arabicOnly = arabicOnly.replaceAll(_nonArabic, '');
+
+    return RegExp(r'^(?:قلي|صلي|[جمس])$').hasMatch(arabicOnly);
+  }
+}
