@@ -9,7 +9,10 @@ import 'package:hifzu_mobile/features/live_recitation/domain/models/live_transcr
 class LiveTranscript {
   const LiveTranscript({this.finalWords = const [], this.interimText = ''});
 
-  /// Words where [LiveTranscriptWord.isFinal] is true, in order received.
+  /// Words accepted by the live alignment engine, in order received.
+  ///
+  /// These are usually final provider words, but may include timestamped
+  /// interim words for low-latency live highlighting.
   final List<LiveTranscriptWord> finalWords;
 
   /// Current in-progress (non-final) partial transcript from the provider.
@@ -20,7 +23,6 @@ class LiveTranscript {
   bool get isEmpty => finalWords.isEmpty && interimText.isEmpty;
 
   LiveTranscript addFinalWord(LiveTranscriptWord word) {
-    assert(word.isFinal, 'Only final words should be added to transcript');
     return LiveTranscript(finalWords: [...finalWords, word], interimText: '');
   }
 

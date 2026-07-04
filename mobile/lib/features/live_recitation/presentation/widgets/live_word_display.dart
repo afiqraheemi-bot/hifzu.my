@@ -53,7 +53,7 @@ class LiveWordDisplay extends StatelessWidget {
             isActive: i == activePointer,
             baseColor: theme.colorScheme.onSurface,
             fontSize: fontSize,
-            hidePendingWord: hidePendingWords && matchResults[i].isPending,
+            hideWord: hidePendingWords && !matchResults[i].isCorrect,
           ),
       ],
     );
@@ -66,7 +66,7 @@ class _WordChip extends StatelessWidget {
     required this.result,
     required this.isActive,
     required this.baseColor,
-    required this.hidePendingWord,
+    required this.hideWord,
     this.fontSize,
   });
 
@@ -74,7 +74,7 @@ class _WordChip extends StatelessWidget {
   final WordMatchResult result;
   final bool isActive;
   final Color baseColor;
-  final bool hidePendingWord;
+  final bool hideWord;
   final double? fontSize;
 
   @override
@@ -92,7 +92,7 @@ class _WordChip extends StatelessWidget {
               ),
             )
           : null,
-      child: hidePendingWord
+      child: hideWord
           ? Text(
               '•••',
               textDirection: TextDirection.rtl,

@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart';
 /// [text] is the raw word as transcribed.
 /// [normalizedText] is pre-computed for comparison — never used for rendering.
 /// [isFinal] follows the provider's own finalization concept (e.g. Deepgram
-/// `is_final`). Only final words should be passed to the QuranWordSequencer.
+/// `is_final`). Live Recitation may still process timestamped interim words
+/// for low-latency highlighting; duplicate final words are de-duplicated by
+/// provider timestamps before reaching the UI.
 @immutable
 class LiveTranscriptWord {
   const LiveTranscriptWord({

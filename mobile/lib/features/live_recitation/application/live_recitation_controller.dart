@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_haptics.dart';
 import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_metrics.dart';
@@ -37,6 +37,12 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   List<WordMatchResult> _matchResults = [];
   List<String> _expectedDisplay = [];
   final _metrics = LiveRecitationMetrics();
+  int _lastProcessedWordEndMs = -1;
+  int _audioChunkCount = 0;
+  final List<int> _firstAudioChunkSizes = [];
+  int _wsMessageCount = 0;
+  int _interimMessageCount = 0;
+  int _finalMessageCount = 0;
 
   // ── Reconnect state ───────────────────────────────────────────────────────
 
@@ -123,6 +129,11 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
 
       _ws = _socketConnector.connect(credential);
       _metrics.recordConnected();
+      _debugLog(
+        'LiveRecitation websocket connected provider=${credential.provider} '
+        'encoding=${credential.encoding} sampleRate=${credential.sampleRate} '
+        'channels=${credential.channels}',
+      );
 
       state = state.copyWith(
         status: LiveRecitationStatus.listening,
@@ -138,10 +149,8 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
       _startKeepAlive();
 
       final audioStream = await _streamer.start();
-      _audioSub = audioStream.listen(
-        _onAudioChunk,
-        onError: _onAudioError,
-      );
+      _debugLog('LiveRecitation microphone stream started');
+      _audioSub = audioStream.listen(_onAudioChunk, onError: _onAudioError);
     } on LiveRecitationStartException catch (e) {
       // Permanent failure (e.g. expired credential) — do not retry.
       state = state.copyWith(
@@ -173,7 +182,9 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     state = state.copyWith(status: LiveRecitationStatus.reconnecting);
 
     // Exponential backoff: 1s, 2s, 4s
-    final delay = Duration(milliseconds: 1000 * (1 << (_reconnectAttempts - 1)));
+    final delay = Duration(
+      milliseconds: 1000 * (1 << (_reconnectAttempts - 1)),
+    );
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(delay, _doReconnect);
   }
@@ -204,52 +215,118 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
 
   void _onWsMessage(dynamic raw) {
     if (raw is! String) return;
+    _wsMessageCount++;
 
     final Map<String, dynamic> payload;
     try {
       payload = jsonDecode(raw) as Map<String, dynamic>;
     } catch (_) {
+      _debugLog('LiveRecitation ignored non-JSON websocket message');
       return;
     }
 
     final results = payload['channel']?['alternatives'] as List?;
-    if (results == null || results.isEmpty) return;
+    if (results == null || results.isEmpty) {
+      _debugLog('LiveRecitation websocket message without alternatives');
+      return;
+    }
 
     final alternative = results.first as Map<String, dynamic>;
     final isFinal = payload['is_final'] as bool? ?? false;
-    final words = alternative['words'] as List? ?? [];
-
     if (isFinal) {
-      for (final wordData in words) {
-        if (wordData is! Map<String, dynamic>) continue;
-        final rawWord = (wordData['word'] as String? ?? '').trim();
-        if (rawWord.isEmpty) continue;
-
-        final endMs = _secondsToMilliseconds(wordData['end']);
-        final startMs = _secondsToMilliseconds(wordData['start']);
-
-        final word = LiveTranscriptWord(
-          text: rawWord,
-          normalizedText: QuranArabicNormalizer.normalizeForComparison(rawWord),
-          confidence: (wordData['confidence'] as num?)?.toDouble(),
-          startMs: startMs,
-          endMs: endMs,
-          isFinal: true,
-        );
-
-        _processWord(word);
-      }
+      _finalMessageCount++;
     } else {
-      final interimText = (alternative['transcript'] as String? ?? '').trim();
+      _interimMessageCount++;
+    }
+    final words = alternative['words'] as List? ?? [];
+    final transcript = (alternative['transcript'] as String? ?? '').trim();
+
+    _debugLog(
+      'LiveRecitation matching rawTranscript="$transcript" '
+      'message=$_wsMessageCount final=$isFinal '
+      'interim=$_interimMessageCount finalCount=$_finalMessageCount '
+      'words=${words.length}',
+    );
+
+    var processedWords = 0;
+    for (final wordData in words) {
+      if (wordData is! Map<String, dynamic>) continue;
+      final word = _wordFromDeepgram(wordData, isFinal: isFinal);
+      if (word == null || _hasProcessedProviderWord(word)) continue;
+      _markProviderWordProcessed(word);
+      _processWord(word);
+      processedWords++;
+    }
+
+    if (!isFinal) {
       state = state.copyWith(
-        transcript: state.transcript.withInterim(interimText),
+        transcript: state.transcript.withInterim(transcript),
       );
+    } else if (processedWords == 0) {
+      state = state.copyWith(transcript: state.transcript.clearInterim());
+    }
+
+    _debugLog(
+      'LiveRecitation processed $processedWords word(s); '
+      'pointer=${state.wordPointer}',
+    );
+  }
+
+  LiveTranscriptWord? _wordFromDeepgram(
+    Map<String, dynamic> wordData, {
+    required bool isFinal,
+  }) {
+    final rawWord = (wordData['word'] as String? ?? '').trim();
+    if (rawWord.isEmpty) return null;
+
+    final normalized = QuranArabicNormalizer.normalizeForComparison(rawWord);
+    if (normalized.isEmpty) return null;
+
+    return LiveTranscriptWord(
+      text: rawWord,
+      normalizedText: normalized,
+      confidence: (wordData['confidence'] as num?)?.toDouble(),
+      startMs: _secondsToMilliseconds(wordData['start']),
+      endMs: _secondsToMilliseconds(wordData['end']),
+      isFinal: isFinal,
+    );
+  }
+
+  bool _hasProcessedProviderWord(LiveTranscriptWord word) {
+    final endMs = word.endMs;
+    if (endMs == null) return false;
+    return endMs <= _lastProcessedWordEndMs;
+  }
+
+  void _markProviderWordProcessed(LiveTranscriptWord word) {
+    final endMs = word.endMs;
+    if (endMs == null) return;
+    if (endMs > _lastProcessedWordEndMs) {
+      _lastProcessedWordEndMs = endMs;
     }
   }
 
   void _processWord(LiveTranscriptWord word) {
+    final pointerBefore = state.wordPointer;
+    final expectedWord = _expectedDisplayWord(pointerBefore);
+    final expectedNorm = _sequencer?.currentExpected;
+    _debugLog(
+      'LiveRecitation matching before '
+      'pointer=$pointerBefore '
+      'deepgramWord="${word.text}" '
+      'deepgramNorm="${word.normalizedText}" '
+      'expectedWord="${expectedWord ?? '-'}" '
+      'expectedNorm="${expectedNorm ?? '-'}"',
+    );
+
     final event = _sequencer?.advance(word);
-    if (event == null) return;
+    if (event == null) {
+      _debugLog(
+        'LiveRecitation matching reject '
+        'pointerBefore=$pointerBefore reason=sequencer_done_or_missing',
+      );
+      return;
+    }
 
     for (final result in event.additionalResults) {
       _setMatchResult(result);
@@ -275,6 +352,15 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
       transcript: state.transcript.addFinalWord(word),
     );
 
+    _debugLog(
+      'LiveRecitation matching result '
+      'pointerBefore=$pointerBefore '
+      'pointerAfter=${event.pointer} '
+      'type=${event.result.type.name} '
+      'reason=${_debugReasonFor(event, word, expectedNorm)} '
+      'skipped=${event.additionalResults.map((r) => r.expectedWord).join('|')}',
+    );
+
     if (event.isDone) {
       _reconnectTimer?.cancel();
       state = state.copyWith(
@@ -293,8 +379,20 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   }
 
   void _onAudioChunk(Uint8List chunk) {
+    _audioChunkCount++;
+    if (_firstAudioChunkSizes.length < 5) {
+      _firstAudioChunkSizes.add(chunk.lengthInBytes);
+      _debugLog(
+        'LiveRecitation audio chunk #$_audioChunkCount '
+        'bytes=${chunk.lengthInBytes} firstSizes=$_firstAudioChunkSizes',
+      );
+    }
+
     try {
       _ws?.sendAudio(chunk);
+      if (_audioChunkCount <= 5) {
+        _debugLog('LiveRecitation sent audio chunk #$_audioChunkCount');
+      }
     } catch (_) {
       // WebSocket closed — reconnect will handle it
     }
@@ -350,12 +448,46 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     _sequencer = null;
     _matchResults = [];
     _expectedDisplay = [];
+    _lastProcessedWordEndMs = -1;
+    _audioChunkCount = 0;
+    _firstAudioChunkSizes.clear();
+    _wsMessageCount = 0;
+    _interimMessageCount = 0;
+    _finalMessageCount = 0;
     _metrics.reset();
   }
 
   int? _secondsToMilliseconds(Object? value) {
     if (value is! num) return null;
     return (value.toDouble() * 1000).round();
+  }
+
+  String? _expectedDisplayWord(int pointer) {
+    if (pointer < 0 || pointer >= _expectedDisplay.length) return null;
+    return _expectedDisplay[pointer];
+  }
+
+  String _debugReasonFor(
+    WordMatchEvent event,
+    LiveTranscriptWord word,
+    String? expectedNorm,
+  ) {
+    return switch (event.result.type) {
+      WordMatchType.match =>
+        word.normalizedText == expectedNorm
+            ? 'exact_normalized_match'
+            : 'lookahead_recovery_match',
+      WordMatchType.skip => 'expected_word_skipped',
+      WordMatchType.pending => 'pending',
+      WordMatchType.mismatch =>
+        'normalized_mismatch_no_lookahead received="${word.normalizedText}" expected="${expectedNorm ?? '-'}"',
+    };
+  }
+
+  void _debugLog(String message) {
+    if (kDebugMode) {
+      debugPrint(message);
+    }
   }
 }
 

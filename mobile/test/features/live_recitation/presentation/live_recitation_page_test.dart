@@ -156,6 +156,55 @@ void main() {
     expect(find.text('هُوَ'), findsNothing);
   });
 
+  testWidgets('hafazan mode reveals memorized words as they are recited', (
+    tester,
+  ) async {
+    final harness = _WidgetHarness();
+    addTearDown(harness.dispose);
+
+    await tester.pumpWidget(
+      harness.wrap(
+        const LiveRecitationPage(
+          surahName: 'Al-Kafirun',
+          ayahNumber: 1,
+          targetText: 'قُلْ يَـٰٓأَيُّهَا ٱلْكَـٰفِرُونَ',
+          mode: LiveRecitationMode.hafazan,
+        ),
+      ),
+    );
+    await tester.pump();
+    await harness.socket.listenerReady;
+
+    expect(find.text('قُلْ'), findsNothing);
+    expect(find.text('يَـٰٓأَيُّهَا'), findsNothing);
+    expect(find.text('ٱلْكَـٰفِرُونَ'), findsNothing);
+    expect(find.text('•••'), findsNWidgets(3));
+
+    harness.socket.emitFinalWords(['قُلْ']);
+    await _flushMicrotasks();
+    await tester.pump();
+    expect(find.text('قُلْ'), findsOneWidget);
+    expect(find.text('يَـٰٓأَيُّهَا'), findsNothing);
+    expect(find.text('ٱلْكَـٰفِرُونَ'), findsNothing);
+    expect(find.text('•••'), findsNWidgets(2));
+
+    harness.socket.emitFinalWords(['يَـٰٓأَيُّهَا']);
+    await _flushMicrotasks();
+    await tester.pump();
+    expect(find.text('قُلْ'), findsOneWidget);
+    expect(find.text('يَـٰٓأَيُّهَا'), findsOneWidget);
+    expect(find.text('ٱلْكَـٰفِرُونَ'), findsNothing);
+    expect(find.text('•••'), findsOneWidget);
+
+    harness.socket.emitFinalWords(['ٱلْكَـٰفِرُونَ']);
+    await _flushMicrotasks();
+    await tester.pump();
+    expect(find.text('قُلْ'), findsOneWidget);
+    expect(find.text('يَـٰٓأَيُّهَا'), findsOneWidget);
+    expect(find.text('ٱلْكَـٰفِرُونَ'), findsOneWidget);
+    expect(find.text('•••'), findsNothing);
+  });
+
   testWidgets('murajaah mode hides Quran text by default', (tester) async {
     final harness = _WidgetHarness();
     addTearDown(harness.dispose);
@@ -176,6 +225,38 @@ void main() {
     expect(find.text('قُلْ هُوَ'), findsNothing);
     expect(find.text('قُلْ'), findsNothing);
     expect(find.text('هُوَ'), findsNothing);
+  });
+
+  testWidgets('murajaah mode reveals confirmed words like hafazan', (
+    tester,
+  ) async {
+    final harness = _WidgetHarness();
+    addTearDown(harness.dispose);
+
+    await tester.pumpWidget(
+      harness.wrap(
+        const LiveRecitationPage(
+          surahName: 'Al-Kafirun',
+          ayahNumber: 1,
+          targetText: 'قُلْ يَـٰٓأَيُّهَا ٱلْكَـٰفِرُونَ',
+          mode: LiveRecitationMode.murajaah,
+        ),
+      ),
+    );
+    await tester.pump();
+    await harness.socket.listenerReady;
+
+    expect(find.text('قُلْ'), findsNothing);
+    expect(find.text('•••'), findsNWidgets(3));
+
+    harness.socket.emitFinalWords(['قُلْ']);
+    await _flushMicrotasks();
+    await tester.pump();
+
+    expect(find.text('قُلْ'), findsOneWidget);
+    expect(find.text('يَـٰٓأَيُّهَا'), findsNothing);
+    expect(find.text('ٱلْكَـٰفِرُونَ'), findsNothing);
+    expect(find.text('•••'), findsNWidgets(2));
   });
 
   testWidgets('error state shows fallback button to batch Semak Bacaan', (
@@ -319,10 +400,13 @@ class _FakeLiveSttSocketConnection implements LiveSttSocketConnection {
 
   late final StreamController<dynamic> _controller;
   final _listenerReady = Completer<void>();
+  int _nextWordIndex = 0;
 
   Future<void> get listenerReady => _listenerReady.future;
 
   void emitFinalWords(List<String> words) {
+    final startIndex = _nextWordIndex;
+    _nextWordIndex += words.length;
     _controller.add(
       jsonEncode({
         'is_final': true,
@@ -334,8 +418,8 @@ class _FakeLiveSttSocketConnection implements LiveSttSocketConnection {
                 for (final entry in words.asMap().entries)
                   {
                     'word': entry.value,
-                    'start': entry.key * 0.3,
-                    'end': entry.key * 0.3 + 0.2,
+                    'start': (startIndex + entry.key) * 0.3,
+                    'end': (startIndex + entry.key) * 0.3 + 0.2,
                     'confidence': 0.95,
                   },
               ],

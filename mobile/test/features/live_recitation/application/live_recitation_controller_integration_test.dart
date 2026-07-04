@@ -30,6 +30,37 @@ void main() {
       expect(harness.haptics.mismatchCount, 0);
     });
 
+    test('interim words advance pointer before finalization', () async {
+      final harness = _Harness();
+      addTearDown(harness.dispose);
+
+      await harness.start('قُلْ هُوَ');
+      harness.emitInterimWords(['قل']);
+      await _flush();
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.status, LiveRecitationStatus.listening);
+      expect(session.wordPointer, 1);
+      expect(session.matchResults[0].type, WordMatchType.match);
+      expect(session.transcript.interimText, 'قل');
+    });
+
+    test('final repeat of processed interim word is ignored', () async {
+      final harness = _Harness();
+      addTearDown(harness.dispose);
+
+      await harness.start('قُلْ هُوَ');
+      harness.emitInterimWords(['قل']);
+      await _flush();
+      harness.emitFinalWords(['قل']);
+      await _flush();
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.wordPointer, 1);
+      expect(session.matchResults[0].type, WordMatchType.match);
+      expect(session.matchResults[1].type, WordMatchType.pending);
+    });
+
     test('wrong word triggers mistake state and haptic', () async {
       final harness = _Harness();
       addTearDown(harness.dispose);
@@ -158,27 +189,11 @@ class _Harness {
         .start(targetText);
   }
 
-  void emitFinalWords(List<String> words) => socket.emit(
-    jsonEncode({
-      'is_final': true,
-      'channel': {
-        'alternatives': [
-          {
-            'transcript': words.join(' '),
-            'words': [
-              for (var i = 0; i < words.length; i++)
-                {
-                  'word': words[i],
-                  'start': i * 0.4,
-                  'end': i * 0.4 + 0.25,
-                  'confidence': 0.93,
-                },
-            ],
-          },
-        ],
-      },
-    }),
-  );
+  void emitFinalWords(List<String> words) =>
+      socket.emitWords(words, isFinal: true);
+
+  void emitInterimWords(List<String> words) =>
+      socket.emitWords(words, isFinal: false);
 
   void dispose() => container.dispose();
 }
@@ -227,6 +242,28 @@ class _FakeLiveSttSocketConnection implements LiveSttSocketConnection {
   bool closed = false;
 
   void emit(String message) => _controller.add(message);
+
+  void emitWords(List<String> words, {required bool isFinal}) => emit(
+    jsonEncode({
+      'is_final': isFinal,
+      'channel': {
+        'alternatives': [
+          {
+            'transcript': words.join(' '),
+            'words': [
+              for (var i = 0; i < words.length; i++)
+                {
+                  'word': words[i],
+                  'start': i * 0.4,
+                  'end': i * 0.4 + 0.25,
+                  'confidence': 0.93,
+                },
+            ],
+          },
+        ],
+      },
+    }),
+  );
 
   @override
   Stream<dynamic> get stream => _controller.stream;

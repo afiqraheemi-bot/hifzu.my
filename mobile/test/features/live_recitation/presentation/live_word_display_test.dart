@@ -55,6 +55,54 @@ void main() {
       }
     });
 
+    testWidgets('hidden mode reveals only correctly detected words', (
+      tester,
+    ) async {
+      const words = ['قُلْ', 'يَـٰٓأَيُّهَا', 'ٱلْكَـٰفِرُونَ'];
+      await tester.pumpWidget(
+        app(
+          LiveWordDisplay(
+            words: words,
+            hidePendingWords: true,
+            matchResults: results([
+              WordMatchType.match,
+              WordMatchType.pending,
+              WordMatchType.mismatch,
+            ], words),
+          ),
+        ),
+      );
+
+      expect(find.text('قُلْ'), findsOneWidget);
+      expect(find.text('يَـٰٓأَيُّهَا'), findsNothing);
+      expect(find.text('ٱلْكَـٰفِرُونَ'), findsNothing);
+      expect(find.text('•••'), findsNWidgets(2));
+    });
+
+    testWidgets('visible mode shows all Quran words from start', (
+      tester,
+    ) async {
+      const words = ['قُلْ', 'يَـٰٓأَيُّهَا', 'ٱلْكَـٰفِرُونَ'];
+      await tester.pumpWidget(
+        app(
+          LiveWordDisplay(
+            words: words,
+            hidePendingWords: false,
+            matchResults: results([
+              WordMatchType.match,
+              WordMatchType.pending,
+              WordMatchType.pending,
+            ], words),
+          ),
+        ),
+      );
+
+      for (final word in words) {
+        expect(find.text(word), findsOneWidget);
+      }
+      expect(find.text('•••'), findsNothing);
+    });
+
     testWidgets('renders without crash with all pending words', (tester) async {
       const words = ['قل', 'هو', 'الله'];
       await tester.pumpWidget(

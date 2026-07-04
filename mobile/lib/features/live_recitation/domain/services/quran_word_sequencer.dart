@@ -83,8 +83,6 @@ class QuranWordSequencer {
   /// Advances the pointer on match, or after [maxConsecutiveMismatches].
   WordMatchEvent? advance(LiveTranscriptWord word) {
     if (isDone) return null;
-    assert(word.isFinal, 'Only final words should be passed to the sequencer');
-
     final expectedNorm = _expected[_pointer];
     final receivedNorm = word.normalizedText;
     final now = DateTime.now().difference(_sessionStart);
