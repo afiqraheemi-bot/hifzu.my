@@ -26,10 +26,15 @@ class WebSocketLiveSttConnector implements LiveSttSocketConnector {
 
   @override
   LiveSttSocketConnection connect(LiveSttCredential credential) {
-    final channel = WebSocketChannel.connect(
-      Uri.parse(credential.wsUrl),
-      protocols: ['token', credential.token],
+    // Browser WebSocket API cannot set custom headers (e.g. Authorization).
+    // Deepgram supports Auth Grant tokens as a URL query param — safe because
+    // the token is a short-lived JWT (30s TTL) with asr:write scope only,
+    // never the master API key. This also works on native platforms.
+    final base = Uri.parse(credential.wsUrl);
+    final uri = base.replace(
+      queryParameters: {...base.queryParameters, 'token': credential.token},
     );
+    final channel = WebSocketChannel.connect(uri);
     return WebSocketLiveSttConnection(channel);
   }
 }
