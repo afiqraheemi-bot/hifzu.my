@@ -45,7 +45,7 @@ class LiveSttRemoteDataSource {
 
   Future<LiveSttCredential> createSession() async {
     final response = await _dio.post<Map<String, dynamic>>(
-      '/api/v1/ai/stt/live-session',
+      '/ai/stt/live-session',
     );
     return LiveSttCredential.fromJson(response.data!);
   }
