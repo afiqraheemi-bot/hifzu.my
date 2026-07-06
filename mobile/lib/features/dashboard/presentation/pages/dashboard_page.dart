@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
@@ -6,6 +7,7 @@ import 'package:hifzu_mobile/core/analytics/pilot_analytics.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/pwa/pwa_install_provider.dart';
 import 'package:hifzu_mobile/core/pwa/pwa_install_service.dart';
+import 'package:hifzu_mobile/core/theme/hifzu_motion.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_typography.dart';
@@ -153,7 +155,6 @@ class _EngineGrid extends StatelessWidget {
           title: 'Hafazan',
           subtitle: 'Hafaz sabak baharu',
           icon: Icons.auto_stories_rounded,
-          emphasized: true,
           onTap: () => context.go(AppRoutes.missions),
         ),
         const SizedBox(height: HifzuSpacing.md),
@@ -168,81 +169,154 @@ class _EngineGrid extends StatelessWidget {
   }
 }
 
-class _EngineCard extends StatelessWidget {
+class _EngineCard extends StatefulWidget {
   const _EngineCard({
     required this.title,
     required this.subtitle,
     required this.icon,
     required this.onTap,
-    this.emphasized = false,
   });
 
   final String title;
   final String subtitle;
   final IconData icon;
   final VoidCallback onTap;
-  final bool emphasized;
+
+  @override
+  State<_EngineCard> createState() => _EngineCardState();
+}
+
+class _EngineCardState extends State<_EngineCard> {
+  bool _hovered = false;
+  bool _focused = false;
+  bool _pressed = false;
+
+  bool get _highlighted => _hovered || _focused || _pressed;
+
+  Future<void> _handleTap() async {
+    if (!_pressed) {
+      setState(() => _pressed = true);
+    }
+    await Future<void>.delayed(HifzuMotion.instant);
+    if (!mounted) return;
+    setState(() => _pressed = false);
+    widget.onTap();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final titleColor = emphasized ? HifzuPalette.surface : HifzuPalette.ink;
-    final subtitleColor = emphasized
+    final highlighted = _highlighted;
+    final titleColor = highlighted ? HifzuPalette.surface : HifzuPalette.ink;
+    final subtitleColor = highlighted
         ? HifzuPalette.surfaceAlt
         : HifzuPalette.muted;
-    final iconColor = emphasized
+    final iconColor = highlighted
         ? HifzuPalette.deepPurple
         : HifzuPalette.surface;
-    final iconBackground = emphasized
+    final iconBackground = highlighted
         ? HifzuPalette.surface
         : HifzuPalette.purple;
+    final radius = BorderRadius.circular(HifzuRadii.xl);
 
-    return HifzuCard(
-      variant: emphasized ? HifzuCardVariant.hero : HifzuCardVariant.standard,
-      onTap: onTap,
-      padding: EdgeInsets.all(emphasized ? HifzuSpacing.xl : HifzuSpacing.lg),
-      child: Row(
-        children: [
-          Container(
-            width: emphasized ? 56 : 50,
-            height: emphasized ? 56 : 50,
-            decoration: BoxDecoration(
-              color: iconBackground,
-              borderRadius: BorderRadius.circular(HifzuRadii.lg),
-            ),
-            child: Icon(icon, color: iconColor, size: emphasized ? 28 : 24),
-          ),
-          const SizedBox(width: HifzuSpacing.lg),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: HifzuTypography.titleLarge.copyWith(
-                    color: titleColor,
-                    letterSpacing: -0.3,
-                  ),
+    return FocusableActionDetector(
+      shortcuts: const {
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+      },
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            _handleTap();
+            return null;
+          },
+        ),
+      },
+      mouseCursor: SystemMouseCursors.click,
+      onShowHoverHighlight: (value) => setState(() => _hovered = value),
+      onShowFocusHighlight: (value) => setState(() => _focused = value),
+      child: Semantics(
+        button: true,
+        label: widget.title,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          child: InkWell(
+            onTap: _handleTap,
+            onTapDown: (_) => setState(() => _pressed = true),
+            onTapCancel: () => setState(() => _pressed = false),
+            borderRadius: radius,
+            child: AnimatedContainer(
+              key: ValueKey('dashboard-engine-card-${widget.title}'),
+              duration: HifzuMotion.micro,
+              curve: HifzuMotion.enter,
+              padding: const EdgeInsets.all(HifzuSpacing.lg),
+              decoration: BoxDecoration(
+                color: highlighted ? HifzuPalette.purple : HifzuPalette.surface,
+                gradient: highlighted
+                    ? const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [HifzuPalette.purple, HifzuPalette.deepPurple],
+                      )
+                    : null,
+                borderRadius: radius,
+                border: Border.all(
+                  color: highlighted
+                      ? HifzuPalette.purple
+                      : HifzuPalette.border,
+                  width: _focused ? 1.6 : 1,
                 ),
-                const SizedBox(height: HifzuSpacing.xs),
-                Text(
-                  subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: HifzuTypography.bodySmall.copyWith(
+                boxShadow: highlighted
+                    ? HifzuPalette.shadowHero
+                    : HifzuPalette.shadowCard,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: iconBackground,
+                      borderRadius: BorderRadius.circular(HifzuRadii.lg),
+                    ),
+                    child: Icon(widget.icon, color: iconColor, size: 24),
+                  ),
+                  const SizedBox(width: HifzuSpacing.lg),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.title,
+                          style: HifzuTypography.titleLarge.copyWith(
+                            color: titleColor,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        const SizedBox(height: HifzuSpacing.xs),
+                        Text(
+                          widget.subtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: HifzuTypography.bodySmall.copyWith(
+                            color: subtitleColor,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: HifzuSpacing.sm),
+                  Icon(
+                    Icons.chevron_right_rounded,
                     color: subtitleColor,
-                    height: 1.35,
+                    size: 24,
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-          const SizedBox(width: HifzuSpacing.sm),
-          Icon(
-            Icons.chevron_right_rounded,
-            color: subtitleColor,
-            size: emphasized ? 26 : 24,
-          ),
-        ],
+        ),
       ),
     );
   }

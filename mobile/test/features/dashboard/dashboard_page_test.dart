@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hifzu_mobile/core/pwa/pwa_install_provider.dart';
 import 'package:hifzu_mobile/core/pwa/pwa_install_service.dart';
+import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_logo.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/application/bank_hafazan_providers.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/bank_entry.dart';
@@ -128,6 +129,57 @@ void main() {
     expect(find.text('Ringkasan'), findsOneWidget);
     expect(find.text('4 ayat · 2 surah'), findsOneWidget);
     expect(find.text('Hari berturut-turut'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('engine cards highlight on press without default hero card', (
+    tester,
+  ) async {
+    await binding.setSurfaceSize(const Size(390, 820));
+    addTearDown(() => binding.setSurfaceSize(null));
+
+    final pwaService = _FakePwaInstallService(const PwaInstallState.hidden());
+    addTearDown(pwaService.dispose);
+
+    await _pumpDashboard(tester, pwaService);
+
+    const engineLabels = ['Mutalaah', 'Hafazan', 'Murajaah'];
+    for (final label in engineLabels) {
+      final decoration = _engineCardDecoration(tester, label);
+      expect(
+        decoration.gradient,
+        isNull,
+        reason: '$label should not start with selected purple styling.',
+      );
+      expect(decoration.color, HifzuPalette.surface);
+    }
+
+    for (final label in engineLabels) {
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text(label)),
+      );
+      await tester.pump(const Duration(milliseconds: 150));
+
+      final highlighted = _engineCardDecoration(tester, label);
+      expect(
+        highlighted.gradient,
+        isNotNull,
+        reason: '$label should use purple highlight while pressed.',
+      );
+      expect(highlighted.color, HifzuPalette.purple);
+
+      for (final other in engineLabels.where((engine) => engine != label)) {
+        expect(
+          _engineCardDecoration(tester, other).gradient,
+          isNull,
+          reason: '$other should remain neutral while $label is pressed.',
+        );
+      }
+
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+    }
+
     expect(tester.takeException(), isNull);
   });
 
@@ -368,6 +420,14 @@ void main() {
     expect(find.text('Tekan Add'), findsOneWidget);
     expect(pwaService.installCount, 0);
   });
+}
+
+BoxDecoration _engineCardDecoration(WidgetTester tester, String label) {
+  final card = tester.widget<AnimatedContainer>(
+    find.byKey(ValueKey('dashboard-engine-card-$label')),
+  );
+
+  return card.decoration! as BoxDecoration;
 }
 
 Future<void> _pumpDashboard(
