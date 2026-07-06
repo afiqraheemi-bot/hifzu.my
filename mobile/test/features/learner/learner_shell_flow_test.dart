@@ -277,11 +277,10 @@ void main() {
       // ChildPage auto-selects the first child and redirects to Dashboard.
       await tester.pumpAndSettle();
 
-      expect(find.text('Home'), findsOneWidget);
       expect(find.text('Hafazan'), findsWidgets);
       expect(find.text('Murajaah'), findsWidgets);
-      expect(find.text('Profile'), findsOneWidget);
-      expect(find.byType(NavigationDestination), findsNWidgets(4));
+      expect(find.byType(NavigationDestination), findsNothing);
+      expect(find.byTooltip('Profil'), findsOneWidget);
       expect(find.text('Aisyah'), findsOneWidget);
       expect(find.text('Mutalaah'), findsOneWidget);
       expect(find.text('Baca sambil melihat Mushaf'), findsOneWidget);
@@ -305,7 +304,14 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('Al-Quran'), findsNothing);
-      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Mutalaah'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Profil'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tukar pelajar'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Mutalaah'), findsOneWidget);
 
       await tester.tap(find.text('Hafazan').last);
       await tester.pumpAndSettle();
@@ -342,19 +348,7 @@ void main() {
 
       expect(find.text('An-Nas'), findsOneWidget);
       expect(find.text('1/6 ayat · Ayah 1'), findsOneWidget);
-
-      await tester.tap(find.text('Hafazan'));
-      await tester.pumpAndSettle();
-      expect(find.text('Belum ada misi hafazan aktif'), findsOneWidget);
-
-      await tester.tap(find.text('Murajaah'));
-      await tester.pumpAndSettle();
-      expect(find.text('An-Nas'), findsOneWidget);
       expect(find.byType(TabBar), findsNothing);
-
-      await tester.tap(find.text('Profile'));
-      await tester.pumpAndSettle();
-      expect(find.text('Tukar pelajar'), findsOneWidget);
       expect(find.byTooltip('Profile'), findsNothing);
     },
   );

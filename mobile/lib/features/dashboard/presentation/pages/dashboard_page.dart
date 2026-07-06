@@ -38,6 +38,7 @@ class DashboardPage extends ConsumerWidget {
               childId: childId,
               studentName: child?.name,
               onSwitchStudent: () => showChildPickerSheet(context, ref),
+              onOpenProfile: () => context.push(AppRoutes.profile),
             ),
     );
   }
@@ -48,11 +49,13 @@ class _DashboardContent extends ConsumerWidget {
     required this.childId,
     required this.studentName,
     required this.onSwitchStudent,
+    required this.onOpenProfile,
   });
 
   final String childId;
   final String? studentName;
   final VoidCallback onSwitchStudent;
+  final VoidCallback onOpenProfile;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -62,7 +65,6 @@ class _DashboardContent extends ConsumerWidget {
         ref.watch(bankEntriesProvider(childId)).asData?.value ?? const [];
     final installState = currentPwaInstallState(ref);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    const navClearance = 112.0;
 
     return SafeArea(
       child: HifzuPage(
@@ -73,7 +75,7 @@ class _DashboardContent extends ConsumerWidget {
             HifzuSpacing.lg,
             HifzuSpacing.md,
             HifzuSpacing.lg,
-            bottomInset + navClearance,
+            bottomInset + HifzuSpacing.xl,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -81,6 +83,7 @@ class _DashboardContent extends ConsumerWidget {
               _DashboardHeader(
                 studentName: studentName,
                 onSwitchStudent: onSwitchStudent,
+                onOpenProfile: onOpenProfile,
               ),
               const SizedBox(height: HifzuSpacing.lg),
               if (installState.shouldShow) ...[
@@ -111,10 +114,12 @@ class _DashboardHeader extends StatelessWidget {
   const _DashboardHeader({
     required this.studentName,
     required this.onSwitchStudent,
+    required this.onOpenProfile,
   });
 
   final String? studentName;
   final VoidCallback onSwitchStudent;
+  final VoidCallback onOpenProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -132,6 +137,8 @@ class _DashboardHeader extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(width: HifzuSpacing.sm),
+        _ProfileHeaderButton(name: studentName, onTap: onOpenProfile),
       ],
     );
   }
@@ -641,6 +648,42 @@ class _ChildSwitcherButton extends StatelessWidget {
                   size: 18,
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileHeaderButton extends StatelessWidget {
+  const _ProfileHeaderButton({required this.name, required this.onTap});
+
+  final String? name;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Profil',
+      child: Semantics(
+        button: true,
+        label: 'Buka profil',
+        child: Material(
+          color: HifzuPalette.softPurple,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: const BorderSide(color: HifzuPalette.border),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: Center(
+                child: HifzuStudentAvatar(name: name ?? 'Profil', size: 28),
+              ),
             ),
           ),
         ),

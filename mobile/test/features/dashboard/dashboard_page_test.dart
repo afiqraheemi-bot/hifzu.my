@@ -59,6 +59,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(HifzuLogo), findsOneWidget);
+      expect(find.byTooltip('Profil'), findsOneWidget);
       expect(find.text(_longNameChild.name), findsOneWidget);
       final switcherSize = tester.getSize(find.text(_longNameChild.name));
       expect(switcherSize.height, lessThanOrEqualTo(20));
@@ -183,7 +184,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('summary remains scrollable above mobile bottom navigation', (
+  testWidgets('summary remains scrollable without bottom navigation overlap', (
     tester,
   ) async {
     await binding.setSurfaceSize(const Size(360, 640));
@@ -229,8 +230,8 @@ void main() {
     expect(find.text('4 ayat · 1 surah'), findsOneWidget);
     expect(
       tester.getBottomLeft(find.text('4 ayat · 1 surah')).dy,
-      lessThanOrEqualTo(640 - 96),
-      reason: 'Last summary row should clear the floating bottom navigation.',
+      lessThanOrEqualTo(640),
+      reason: 'Last summary row should remain visible without bottom nav.',
     );
     expect(tester.takeException(), isNull);
   });

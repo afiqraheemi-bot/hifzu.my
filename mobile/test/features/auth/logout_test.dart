@@ -230,8 +230,8 @@ void main() {
       );
       await tester.pumpAndSettle(); // splash → ChildPage → Dashboard
 
-      // Navigate to the Profile tab.
-      await tester.tap(find.text('Profile'));
+      // Navigate to Profile from the dashboard header.
+      await tester.tap(find.byTooltip('Profil'));
       await tester.pumpAndSettle();
       expect(find.text('Log Keluar'), findsOneWidget);
 
