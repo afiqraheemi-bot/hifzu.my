@@ -151,6 +151,112 @@ void main() {
       expect(harness.socketConnector.connectCount, 0);
       expect(harness.recorder.started, isFalse);
     });
+
+    group('final bug bash ayah cases', () {
+      test('Al-Kafirun ayah 1 correct reading completes cleanly', () async {
+        final harness = _Harness();
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ يَـٰٓأَيُّهَا ٱلْكَـٰفِرُونَ');
+        harness.emitFinalWords(['قل', 'يايها', 'الكفرون']);
+        await _flush();
+
+        final session = harness.container.read(
+          liveRecitationControllerProvider,
+        );
+        expect(session.status, LiveRecitationStatus.completed);
+        expect(session.wordPointer, 3);
+        expect(
+          session.matchResults.map((result) => result.type),
+          everyElement(WordMatchType.match),
+        );
+        expect(harness.haptics.mismatchCount, 0);
+      });
+
+      test('Al-Falaq ayah 1 correct reading completes cleanly', () async {
+        final harness = _Harness();
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ');
+        harness.emitFinalWords(['قل', 'اعوذ', 'برب', 'الفلق']);
+        await _flush();
+
+        final session = harness.container.read(
+          liveRecitationControllerProvider,
+        );
+        expect(session.status, LiveRecitationStatus.completed);
+        expect(session.wordPointer, 4);
+        expect(
+          session.matchResults.map((result) => result.type),
+          everyElement(WordMatchType.match),
+        );
+        expect(harness.haptics.mismatchCount, 0);
+      });
+
+      test('skipping a middle word marks only that word as skipped', () async {
+        final harness = _Harness();
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ');
+        harness.emitFinalWords(['قل', 'برب', 'الفلق']);
+        await _flush();
+
+        final session = harness.container.read(
+          liveRecitationControllerProvider,
+        );
+        expect(session.wordPointer, 4);
+        expect(session.matchResults[0].type, WordMatchType.match);
+        expect(session.matchResults[1].type, WordMatchType.skip);
+        expect(session.matchResults[2].type, WordMatchType.match);
+        expect(session.matchResults[3].type, WordMatchType.match);
+        expect(harness.haptics.mismatchCount, 0);
+      });
+
+      test(
+        'extra word triggers haptic but recovers on the next correct word',
+        () async {
+          final harness = _Harness();
+          addTearDown(harness.dispose);
+
+          await harness.start('قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ');
+          harness.emitFinalWords(['قل', 'رب', 'اعوذ']);
+          await _flush();
+
+          final session = harness.container.read(
+            liveRecitationControllerProvider,
+          );
+          expect(session.status, LiveRecitationStatus.listening);
+          expect(session.wordPointer, 2);
+          expect(session.matchResults[0].type, WordMatchType.match);
+          expect(session.matchResults[1].type, WordMatchType.match);
+          expect(session.matchResults[2].type, WordMatchType.pending);
+          expect(harness.haptics.mismatchCount, 1);
+        },
+      );
+
+      test(
+        'wrong last word stays rejected and does not complete ayah',
+        () async {
+          final harness = _Harness();
+          addTearDown(harness.dispose);
+
+          await harness.start('قُلْ يَـٰٓأَيُّهَا ٱلْكَـٰفِرُونَ');
+          harness.emitFinalWords(['قل', 'يايها', 'المؤمنون']);
+          await _flush();
+
+          final session = harness.container.read(
+            liveRecitationControllerProvider,
+          );
+          expect(session.status, LiveRecitationStatus.listening);
+          expect(session.wordPointer, 2);
+          expect(session.matchResults[0].type, WordMatchType.match);
+          expect(session.matchResults[1].type, WordMatchType.match);
+          expect(session.matchResults[2].type, WordMatchType.mismatch);
+          expect(session.matchResults[2].receivedWord, 'المؤمنون');
+          expect(harness.haptics.mismatchCount, 1);
+        },
+      );
+    });
   });
 }
 
