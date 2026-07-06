@@ -17,10 +17,10 @@ use Illuminate\Support\Facades\Log;
  */
 class DeepgramStreamingProvider implements StreamingSttProvider
 {
-    /** PCM 16-bit little-endian, mono, 16kHz — matches SpeechAudioStreamer. */
+    /** PCM 16-bit little-endian, mono. The client supplies the actual sample rate. */
     private const ENCODING = 'linear16';
 
-    private const SAMPLE_RATE = 16000;
+    private const DEFAULT_SAMPLE_RATE = 16000;
 
     private const CHANNELS = 1;
 
@@ -32,10 +32,12 @@ class DeepgramStreamingProvider implements StreamingSttProvider
         private readonly HttpFactory $http,
     ) {}
 
-    public function createSessionCredential(): LiveSttCredential
+    public function createSessionCredential(array $options = []): LiveSttCredential
     {
         $apiKey = $this->resolvedApiKey();
         $ttl = $this->resolvedTtlSeconds();
+        $sampleRate = $this->resolvedSampleRate($options['sample_rate'] ?? null);
+        $channels = $this->resolvedChannels($options['channels'] ?? null);
 
         $response = $this->http
             ->withHeader('Authorization', 'Token '.$apiKey)
@@ -67,13 +69,15 @@ class DeepgramStreamingProvider implements StreamingSttProvider
         $expiresIn = isset($payload['expires_in'])
             ? max(1, (int) floor((float) $payload['expires_in']))
             : $ttl;
-        $wsUrl     = $this->buildWsUrl();
+        $wsUrl     = $this->buildWsUrl($sampleRate, $channels);
         $expiresAt = new \DateTimeImmutable("+{$expiresIn} seconds");
 
         Log::info('Deepgram streaming token issued', [
             'provider'   => $this->providerName(),
             'expires_at' => $expiresAt->format(\DateTimeInterface::ATOM),
             'ttl_seconds' => $expiresIn,
+            'sample_rate' => $sampleRate,
+            'channels' => $channels,
         ]);
 
         return new LiveSttCredential(
@@ -84,8 +88,8 @@ class DeepgramStreamingProvider implements StreamingSttProvider
             provider:  $this->providerName(),
             config: [
                 'encoding'    => self::ENCODING,
-                'sample_rate' => self::SAMPLE_RATE,
-                'channels'    => self::CHANNELS,
+                'sample_rate' => $sampleRate,
+                'channels'    => $channels,
                 'authorization_header' => 'Authorization: Bearer <token>',
             ],
         );
@@ -96,14 +100,14 @@ class DeepgramStreamingProvider implements StreamingSttProvider
         return 'deepgram';
     }
 
-    private function buildWsUrl(): string
+    private function buildWsUrl(int $sampleRate, int $channels): string
     {
         $params = http_build_query([
             'model'            => config('stt.deepgram.model', 'nova-3'),
             'language'         => config('stt.deepgram.language', 'ar'),
             'encoding'         => self::ENCODING,
-            'sample_rate'      => self::SAMPLE_RATE,
-            'channels'         => self::CHANNELS,
+            'sample_rate'      => $sampleRate,
+            'channels'         => $channels,
             'punctuate'        => 'false',
             'smart_format'     => 'false',
             'diarize'          => 'false',
@@ -129,6 +133,20 @@ class DeepgramStreamingProvider implements StreamingSttProvider
         $ttl = (int) config('stt.deepgram.live_ttl_seconds', 60);
 
         return max(self::MIN_TTL_SECONDS, min(self::MAX_TTL_SECONDS, $ttl));
+    }
+
+    private function resolvedSampleRate(mixed $value): int
+    {
+        $sampleRate = is_numeric($value) ? (int) $value : self::DEFAULT_SAMPLE_RATE;
+
+        return max(8000, min(192000, $sampleRate));
+    }
+
+    private function resolvedChannels(mixed $value): int
+    {
+        $channels = is_numeric($value) ? (int) $value : self::CHANNELS;
+
+        return max(1, min(2, $channels));
     }
 
     private function authGrantEndpoint(): string

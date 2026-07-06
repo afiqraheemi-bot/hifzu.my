@@ -27,7 +27,7 @@ interface StreamingSttProvider
      *
      * @throws \App\Modules\AI\Application\Exceptions\SttProviderUnavailableException
      */
-    public function createSessionCredential(): LiveSttCredential;
+    public function createSessionCredential(array $options = []): LiveSttCredential;
 
     /**
      * Human-readable provider identifier for observability.

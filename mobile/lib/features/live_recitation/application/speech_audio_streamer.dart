@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hifzu_mobile/features/ai_recitation/application/native_sample_rate_stub.dart'
+    if (dart.library.js_interop) 'package:hifzu_mobile/features/ai_recitation/application/native_sample_rate_web.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
 import 'package:record/record.dart';
 
@@ -52,17 +54,11 @@ class SpeechAudioStreamer {
   StreamSubscription<Uint8List>? _subscription;
   StreamController<Uint8List>? _controller;
 
-  static const sampleRate = 16000;
   static const channels = 1;
   static const bitRate = 256000;
   static const encoder = AudioEncoder.pcm16bits;
 
-  static const _config = RecordConfig(
-    encoder: AudioEncoder.pcm16bits,
-    sampleRate: sampleRate,
-    numChannels: channels,
-    bitRate: bitRate,
-  );
+  static int preferredSampleRate() => getNativeSampleRate();
 
   bool get isRecording => _controller != null && !(_controller!.isClosed);
 
@@ -85,7 +81,17 @@ class SpeechAudioStreamer {
 
     _controller = StreamController<Uint8List>.broadcast();
 
-    final rawStream = await _recorder.startStream(_config);
+    final rawStream = await _recorder.startStream(
+      RecordConfig(
+        encoder: encoder,
+        sampleRate: preferredSampleRate(),
+        numChannels: channels,
+        bitRate: bitRate,
+        autoGain: true,
+        echoCancel: false,
+        noiseSuppress: false,
+      ),
+    );
 
     _subscription = rawStream.listen(
       (chunk) {
@@ -109,11 +115,14 @@ class SpeechAudioStreamer {
       return;
     }
 
-    await _recorder.stop();
-    await _subscription?.cancel();
+    final subscription = _subscription;
+    final controller = _controller;
     _subscription = null;
-    await _controller?.close();
     _controller = null;
+
+    await _recorder.stop();
+    await subscription?.cancel();
+    unawaited(controller?.close() ?? Future<void>.value());
   }
 
   Future<void> dispose() async {
@@ -122,9 +131,7 @@ class SpeechAudioStreamer {
   }
 }
 
-final speechAudioStreamerProvider = Provider<SpeechAudioStreamer>((
-  ref,
-) {
+final speechAudioStreamerProvider = Provider<SpeechAudioStreamer>((ref) {
   final streamer = SpeechAudioStreamer(RecordPackageLiveAudioRecorder());
   ref.onDispose(streamer.dispose);
   return streamer;

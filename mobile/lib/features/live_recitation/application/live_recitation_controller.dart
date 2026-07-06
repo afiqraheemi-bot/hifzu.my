@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,6 +44,8 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   int _wsMessageCount = 0;
   int _interimMessageCount = 0;
   int _finalMessageCount = 0;
+  int _connectionGeneration = 0;
+  int _activeConnectionGeneration = 0;
 
   // ── Reconnect state ───────────────────────────────────────────────────────
 
@@ -51,6 +54,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   static const _keepAliveInterval = Duration(seconds: 5);
   Timer? _reconnectTimer;
   Timer? _keepAliveTimer;
+  Future<void>? _cleanupInFlight;
 
   @override
   LiveRecitationSession build() {
@@ -61,7 +65,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
 
     ref.onDispose(() {
       _reconnectTimer?.cancel();
-      _cleanup();
+      unawaited(_runCleanup());
     });
 
     return const LiveRecitationSession();
@@ -94,8 +98,9 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
       (i) => WordMatchResult.pending(_expectedDisplay[i], i),
     );
 
-    state = state.copyWith(
+    state = LiveRecitationSession(
       status: LiveRecitationStatus.connecting,
+      wordPointer: 0,
       matchResults: List.unmodifiable(_matchResults),
       connectedAt: DateTime.now(),
     );
@@ -103,11 +108,22 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     await _openConnection();
   }
 
+  /// Restart the current live session with the same target.
+  ///
+  /// Used by the result screen retry action. It waits for any previous
+  /// microphone/WebSocket cleanup to finish before opening a fresh stream.
+  Future<void> restart(String targetText) async {
+    _reconnectTimer?.cancel();
+    await _runCleanup();
+    state = state.copyWith(status: LiveRecitationStatus.idle);
+    await start(targetText);
+  }
+
   /// Stop the session manually (called on page dispose / navigation back).
   Future<void> stop() async {
     if (!state.isActive) return;
     _reconnectTimer?.cancel();
-    await _cleanup();
+    await _runCleanup();
     state = state.copyWith(
       status: LiveRecitationStatus.completed,
       completedAt: DateTime.now(),
@@ -120,19 +136,26 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     _metrics.recordConnectStart();
 
     try {
-      final credential = await _dataSource.createSession();
+      final preferredSampleRate = SpeechAudioStreamer.preferredSampleRate();
+      final credential = await _dataSource.createSession(
+        sampleRate: preferredSampleRate,
+        channels: SpeechAudioStreamer.channels,
+        encoding: 'linear16',
+      );
       if (credential.isExpired) {
         throw const LiveRecitationStartException(
           'Live STT credential has expired.',
         );
       }
 
+      final connectionGeneration = ++_connectionGeneration;
+      _activeConnectionGeneration = connectionGeneration;
       _ws = _socketConnector.connect(credential);
       _metrics.recordConnected();
       _debugLog(
         'LiveRecitation websocket connected provider=${credential.provider} '
         'encoding=${credential.encoding} sampleRate=${credential.sampleRate} '
-        'channels=${credential.channels}',
+        'channels=${credential.channels} preferredSampleRate=$preferredSampleRate',
       );
 
       state = state.copyWith(
@@ -141,9 +164,10 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
       );
 
       _wsSub = _ws!.stream.listen(
-        _onWsMessage,
-        onError: _onWsError,
-        onDone: _onWsDone,
+        (raw) => _onWsMessage(raw, connectionGeneration),
+        onError: (Object error, StackTrace stack) =>
+            _onWsError(error, stack, connectionGeneration),
+        onDone: () => _onWsDone(connectionGeneration),
         cancelOnError: false,
       );
       _startKeepAlive();
@@ -169,7 +193,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     if (!isInitial) _metrics.recordDisconnect();
 
     if (_reconnectAttempts >= _maxReconnects) {
-      unawaited(_cleanup());
+      unawaited(_runCleanup());
       state = state.copyWith(
         status: LiveRecitationStatus.error,
         errorMessage: 'Sambungan terputus. Sila cuba semula.',
@@ -213,7 +237,8 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
 
   // ── WebSocket events ─────────────────────────────────────────────────────
 
-  void _onWsMessage(dynamic raw) {
+  void _onWsMessage(dynamic raw, int connectionGeneration) {
+    if (connectionGeneration != _activeConnectionGeneration) return;
     if (raw is! String) return;
     _wsMessageCount++;
 
@@ -367,7 +392,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
         status: LiveRecitationStatus.completed,
         completedAt: DateTime.now(),
       );
-      unawaited(_cleanup());
+      _cleanupCompletedConnection();
     }
   }
 
@@ -380,17 +405,20 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
 
   void _onAudioChunk(Uint8List chunk) {
     _audioChunkCount++;
-    if (_firstAudioChunkSizes.length < 5) {
+    if (_firstAudioChunkSizes.length < 10) {
       _firstAudioChunkSizes.add(chunk.lengthInBytes);
+      final audioStats = _pcm16Stats(chunk);
       _debugLog(
         'LiveRecitation audio chunk #$_audioChunkCount '
-        'bytes=${chunk.lengthInBytes} firstSizes=$_firstAudioChunkSizes',
+        'bytes=${chunk.lengthInBytes} firstSizes=$_firstAudioChunkSizes '
+        'rms=${audioStats.rms.toStringAsFixed(1)} '
+        'peak=${audioStats.peak}',
       );
     }
 
     try {
       _ws?.sendAudio(chunk);
-      if (_audioChunkCount <= 5) {
+      if (_audioChunkCount <= 10) {
         _debugLog('LiveRecitation sent audio chunk #$_audioChunkCount');
       }
     } catch (_) {
@@ -402,11 +430,13 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     _scheduleReconnect(error: error);
   }
 
-  void _onWsError(Object error, StackTrace stack) {
+  void _onWsError(Object error, StackTrace stack, int connectionGeneration) {
+    if (connectionGeneration != _activeConnectionGeneration) return;
     _scheduleReconnect(error: error);
   }
 
-  void _onWsDone() {
+  void _onWsDone(int connectionGeneration) {
+    if (connectionGeneration != _activeConnectionGeneration) return;
     // Only reconnect if the session is still supposed to be active.
     // If status is already completed, this is the expected post-isDone close.
     if (state.isListening || state.isReconnecting) {
@@ -415,6 +445,17 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   }
 
   // ── Cleanup ───────────────────────────────────────────────────────────────
+
+  Future<void> _runCleanup() {
+    final inFlight = _cleanupInFlight;
+    if (inFlight != null) return inFlight;
+
+    final future = _cleanup().whenComplete(() {
+      _cleanupInFlight = null;
+    });
+    _cleanupInFlight = future;
+    return future;
+  }
 
   Future<void> _cleanup() async {
     _keepAliveTimer?.cancel();
@@ -432,6 +473,24 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     _wsSub = null;
     await _ws?.close();
     _ws = null;
+  }
+
+  void _cleanupCompletedConnection() {
+    _keepAliveTimer?.cancel();
+    _keepAliveTimer = null;
+
+    unawaited(_audioSub?.cancel() ?? Future<void>.value());
+    _audioSub = null;
+    unawaited(_streamer.stop());
+
+    try {
+      _ws?.sendCloseStream();
+    } catch (_) {}
+
+    final ws = _ws;
+    _ws = null;
+    _wsSub = null;
+    unawaited(ws?.close() ?? Future<void>.value());
   }
 
   void _startKeepAlive() {
@@ -484,11 +543,36 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     };
   }
 
+  _Pcm16Stats _pcm16Stats(Uint8List chunk) {
+    if (chunk.lengthInBytes < 2) return const _Pcm16Stats(rms: 0, peak: 0);
+
+    final data = ByteData.sublistView(chunk);
+    final sampleCount = chunk.lengthInBytes ~/ 2;
+    var sumSquares = 0.0;
+    var peak = 0;
+
+    for (var i = 0; i < sampleCount; i++) {
+      final sample = data.getInt16(i * 2, Endian.little);
+      final abs = sample.abs();
+      if (abs > peak) peak = abs;
+      sumSquares += sample * sample;
+    }
+
+    return _Pcm16Stats(rms: math.sqrt(sumSquares / sampleCount), peak: peak);
+  }
+
   void _debugLog(String message) {
     if (kDebugMode) {
       debugPrint(message);
     }
   }
+}
+
+class _Pcm16Stats {
+  const _Pcm16Stats({required this.rms, required this.peak});
+
+  final double rms;
+  final int peak;
 }
 
 final liveRecitationControllerProvider =

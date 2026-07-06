@@ -82,7 +82,136 @@ void main() {
 
     expect(find.text('Hasil Bacaan'), findsOneWidget);
     expect(find.text('Ketepatan'), findsOneWidget);
+    expect(find.text('Ulang Bacaan'), findsOneWidget);
     expect(find.text('Selesai'), findsOneWidget);
+  });
+
+  testWidgets(
+    'tapping Ulang Bacaan resets hafazan session and hides words again',
+    (tester) async {
+      final harness = _WidgetHarness();
+      addTearDown(harness.dispose);
+
+      await tester.pumpWidget(
+        harness.wrap(
+          const LiveRecitationPage(
+            surahName: 'Al-Kafirun',
+            ayahNumber: 1,
+            targetText: 'قُلْ يَـٰٓأَيُّهَا ٱلْكَـٰفِرُونَ',
+            mode: LiveRecitationMode.hafazan,
+          ),
+        ),
+      );
+      await tester.pump();
+      await harness.socket.listenerReady;
+
+      harness.socket.emitFinalWords([
+        'قُلْ',
+        'يَـٰٓأَيُّهَا',
+        'ٱلْكَـٰفِرُونَ',
+      ]);
+      await _flushMicrotasks();
+      await tester.pump();
+
+      expect(find.text('Hasil Bacaan'), findsOneWidget);
+      expect(find.text('قُلْ'), findsOneWidget);
+      expect(find.text('•••'), findsNothing);
+
+      await _tapButtonByLabel(tester, 'Ulang Bacaan');
+      await _flushMicrotasks();
+      await _waitFor(
+        () =>
+            harness.container.read(liveRecitationControllerProvider).status ==
+            LiveRecitationStatus.listening,
+      );
+      await tester.pump();
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.status, LiveRecitationStatus.listening);
+      expect(session.wordPointer, 0);
+      expect(harness.recorder.startStreamCalls, 2);
+      expect(find.text('Hasil Bacaan'), findsNothing);
+      expect(find.text('قُلْ'), findsNothing);
+      expect(find.text('يَـٰٓأَيُّهَا'), findsNothing);
+      expect(find.text('ٱلْكَـٰفِرُونَ'), findsNothing);
+      expect(find.text('•••'), findsNWidgets(3));
+    },
+  );
+
+  testWidgets('tapping Ulang Bacaan keeps Mutalaah Quran text visible', (
+    tester,
+  ) async {
+    final harness = _WidgetHarness();
+    addTearDown(harness.dispose);
+
+    await tester.pumpWidget(
+      harness.wrap(
+        const LiveRecitationPage(
+          surahName: 'Al-Ikhlas',
+          ayahNumber: 1,
+          targetText: 'قُلْ هُوَ',
+          mode: LiveRecitationMode.mutalaah,
+        ),
+      ),
+    );
+    await tester.pump();
+    await harness.socket.listenerReady;
+
+    harness.socket.emitFinalWords(['قُلْ', 'هُوَ']);
+    await _flushMicrotasks();
+    await tester.pump();
+    expect(find.text('Hasil Bacaan'), findsOneWidget);
+
+    await _tapButtonByLabel(tester, 'Ulang Bacaan');
+    await _flushMicrotasks();
+    await _waitFor(
+      () =>
+          harness.container.read(liveRecitationControllerProvider).status ==
+          LiveRecitationStatus.listening,
+    );
+    await tester.pump();
+
+    final session = harness.container.read(liveRecitationControllerProvider);
+    expect(session.status, LiveRecitationStatus.listening);
+    expect(session.wordPointer, 0);
+    expect(find.text('قُلْ هُوَ'), findsOneWidget);
+    expect(find.text('قُلْ'), findsOneWidget);
+    expect(find.text('هُوَ'), findsOneWidget);
+  });
+
+  testWidgets('Selesai still exits normally', (tester) async {
+    final harness = _WidgetHarness();
+    addTearDown(harness.dispose);
+
+    await tester.pumpWidget(
+      harness.wrap(
+        Builder(
+          builder: (context) {
+            return TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const _TestLivePage()),
+              ),
+              child: const Text('Open live recitation'),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open live recitation'));
+    await tester.pump();
+    await harness.socket.listenerReady;
+
+    harness.socket.emitFinalWords(['قل', 'هو']);
+    await _flushMicrotasks();
+    await tester.pump();
+
+    expect(find.text('Selesai'), findsOneWidget);
+
+    await _tapButtonByLabel(tester, 'Selesai');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open live recitation'), findsOneWidget);
+    expect(find.byType(LiveRecitationPage), findsNothing);
   });
 
   testWidgets('page receives target data and hides pending ayah words', (
@@ -294,7 +423,7 @@ class _TestLivePage extends StatelessWidget {
 class _WidgetHarness {
   _WidgetHarness({bool credentialExpired = false})
     : recorder = _FakeLiveAudioRecorder(),
-      socket = _FakeLiveSttSocketConnection(),
+      socketConnector = _FakeLiveSttSocketConnector(),
       haptics = _FakeLiveRecitationHaptics() {
     container = ProviderContainer(
       overrides: [
@@ -304,9 +433,7 @@ class _WidgetHarness {
         speechAudioStreamerProvider.overrideWithValue(
           SpeechAudioStreamer(recorder),
         ),
-        liveSttSocketConnectorProvider.overrideWithValue(
-          _FakeLiveSttSocketConnector(socket),
-        ),
+        liveSttSocketConnectorProvider.overrideWithValue(socketConnector),
         liveRecitationHapticsProvider.overrideWithValue(haptics),
       ],
     );
@@ -314,8 +441,10 @@ class _WidgetHarness {
 
   late final ProviderContainer container;
   final _FakeLiveAudioRecorder recorder;
-  final _FakeLiveSttSocketConnection socket;
+  final _FakeLiveSttSocketConnector socketConnector;
   final _FakeLiveRecitationHaptics haptics;
+
+  _FakeLiveSttSocketConnection get socket => socketConnector.current;
 
   Widget wrap(Widget child) {
     return UncontrolledProviderScope(
@@ -341,6 +470,25 @@ Future<void> _flushMicrotasks([int count = 10]) async {
   }
 }
 
+Future<void> _tapButtonByLabel(WidgetTester tester, String label) async {
+  final text = find.text(label);
+  await tester.ensureVisible(text);
+  final inkWells = find.ancestor(of: text, matching: find.byType(InkWell));
+  VoidCallback? onTap;
+  for (final element in inkWells.evaluate()) {
+    final widget = element.widget;
+    if (widget is InkWell && widget.onTap != null) {
+      onTap = widget.onTap;
+      break;
+    }
+  }
+  if (onTap == null) {
+    throw StateError('No enabled button found for "$label".');
+  }
+  onTap();
+  await tester.pump();
+}
+
 bool _containsPath(List<RouteBase> routes, String path) {
   for (final route in routes) {
     if (route is GoRoute && route.path == path) return true;
@@ -360,7 +508,11 @@ class _FakeLiveSttRemoteDataSource implements LiveSttRemoteDataSource {
   final bool credentialExpired;
 
   @override
-  Future<LiveSttCredential> createSession() async {
+  Future<LiveSttCredential> createSession({
+    required int sampleRate,
+    int channels = 1,
+    String encoding = 'linear16',
+  }) async {
     return LiveSttCredential(
       wsUrl: 'wss://example.test/live',
       token: 'temporary-token',
@@ -369,22 +521,28 @@ class _FakeLiveSttRemoteDataSource implements LiveSttRemoteDataSource {
           ? DateTime.now().subtract(const Duration(seconds: 1))
           : DateTime.now().add(const Duration(minutes: 1)),
       provider: 'deepgram',
-      config: const {
-        'encoding': 'linear16',
-        'sample_rate': 16000,
-        'channels': 1,
+      config: {
+        'encoding': encoding,
+        'sample_rate': sampleRate,
+        'channels': channels,
       },
     );
   }
 }
 
 class _FakeLiveSttSocketConnector implements LiveSttSocketConnector {
-  const _FakeLiveSttSocketConnector(this.connection);
+  _FakeLiveSttSocketConnector();
 
-  final _FakeLiveSttSocketConnection connection;
+  final connections = <_FakeLiveSttSocketConnection>[];
+
+  _FakeLiveSttSocketConnection get current => connections.last;
 
   @override
-  LiveSttSocketConnection connect(LiveSttCredential credential) => connection;
+  LiveSttSocketConnection connect(LiveSttCredential credential) {
+    final connection = _FakeLiveSttSocketConnection();
+    connections.add(connection);
+    return connection;
+  }
 }
 
 class _FakeLiveSttSocketConnection implements LiveSttSocketConnection {
@@ -401,6 +559,7 @@ class _FakeLiveSttSocketConnection implements LiveSttSocketConnection {
   late final StreamController<dynamic> _controller;
   final _listenerReady = Completer<void>();
   int _nextWordIndex = 0;
+  int closeCalls = 0;
 
   Future<void> get listenerReady => _listenerReady.future;
 
@@ -443,7 +602,10 @@ class _FakeLiveSttSocketConnection implements LiveSttSocketConnection {
   void sendCloseStream() {}
 
   @override
-  Future<void> close() async => _controller.close();
+  Future<void> close() async {
+    closeCalls++;
+    await _controller.close();
+  }
 }
 
 class _FakeLiveRecitationHaptics implements LiveRecitationHaptics {
@@ -453,12 +615,14 @@ class _FakeLiveRecitationHaptics implements LiveRecitationHaptics {
 
 class _FakeLiveAudioRecorder implements LiveAudioRecorder {
   final _controller = StreamController<Uint8List>.broadcast();
+  int startStreamCalls = 0;
 
   @override
   Future<bool> hasPermission() async => true;
 
   @override
   Future<Stream<Uint8List>> startStream(RecordConfig config) async {
+    startStreamCalls++;
     return _controller.stream;
   }
 

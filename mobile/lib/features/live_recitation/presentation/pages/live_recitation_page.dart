@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
@@ -46,7 +48,7 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
 
   @override
   void dispose() {
-    _controller.stop();
+    unawaited(_controller.stop().catchError((_) {}));
     super.dispose();
   }
 
@@ -162,6 +164,7 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
                   _ResultCard(
                     session: session,
                     totalWords: _displayWords.length,
+                    onRetry: () => _controller.restart(widget.targetText),
                   ),
                 ],
 
@@ -304,10 +307,15 @@ class _StatusCard extends StatelessWidget {
 // ── Result card ───────────────────────────────────────────────────────────────
 
 class _ResultCard extends StatelessWidget {
-  const _ResultCard({required this.session, required this.totalWords});
+  const _ResultCard({
+    required this.session,
+    required this.totalWords,
+    required this.onRetry,
+  });
 
   final LiveRecitationSession session;
   final int totalWords;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -362,7 +370,9 @@ class _ResultCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: HifzuSpacing.lg),
-          HifzuButton.primary(
+          HifzuButton.primary(label: 'Ulang Bacaan', onPressed: onRetry),
+          const SizedBox(height: HifzuSpacing.sm),
+          HifzuButton.outline(
             label: 'Selesai',
             onPressed: () => Navigator.of(context).maybePop(),
           ),

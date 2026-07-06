@@ -43,9 +43,18 @@ class LiveSttRemoteDataSource {
 
   final Dio _dio;
 
-  Future<LiveSttCredential> createSession() async {
+  Future<LiveSttCredential> createSession({
+    required int sampleRate,
+    int channels = 1,
+    String encoding = 'linear16',
+  }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/ai/stt/live-session',
+      data: {
+        'sample_rate': sampleRate,
+        'channels': channels,
+        'encoding': encoding,
+      },
     );
     return LiveSttCredential.fromJson(response.data!);
   }

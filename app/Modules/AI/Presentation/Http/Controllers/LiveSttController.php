@@ -32,13 +32,22 @@ class LiveSttController extends Controller
      */
     public function createSession(Request $request): JsonResponse
     {
+        $validated = $request->validate([
+            'sample_rate' => ['sometimes', 'integer', 'min:8000', 'max:192000'],
+            'channels'    => ['sometimes', 'integer', 'min:1', 'max:2'],
+            'encoding'    => ['sometimes', 'string', 'in:linear16'],
+        ]);
+
         try {
-            $credential = $this->provider->createSessionCredential();
+            $credential = $this->provider->createSessionCredential($validated);
 
             Log::info('Live STT session created', [
                 'user_id'   => $request->user()?->id,
                 'provider'  => $credential->provider,
                 'expires_at' => $credential->expiresAt->format(\DateTimeInterface::ATOM),
+                'sample_rate' => $credential->config['sample_rate'] ?? null,
+                'channels' => $credential->config['channels'] ?? null,
+                'encoding' => $credential->config['encoding'] ?? null,
             ]);
 
             return response()->json($credential->toArray(), 201);

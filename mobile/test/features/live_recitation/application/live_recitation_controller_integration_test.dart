@@ -204,7 +204,11 @@ class _FakeLiveSttRemoteDataSource implements LiveSttRemoteDataSource {
   final bool credentialExpired;
 
   @override
-  Future<LiveSttCredential> createSession() async {
+  Future<LiveSttCredential> createSession({
+    required int sampleRate,
+    int channels = 1,
+    String encoding = 'linear16',
+  }) async {
     return LiveSttCredential(
       wsUrl: 'wss://example.test/live',
       token: 'temporary-token',
@@ -213,10 +217,10 @@ class _FakeLiveSttRemoteDataSource implements LiveSttRemoteDataSource {
           ? DateTime.now().subtract(const Duration(seconds: 1))
           : DateTime.now().add(const Duration(minutes: 1)),
       provider: 'deepgram',
-      config: const {
-        'encoding': 'linear16',
-        'sample_rate': 16000,
-        'channels': 1,
+      config: {
+        'encoding': encoding,
+        'sample_rate': sampleRate,
+        'channels': channels,
       },
     );
   }

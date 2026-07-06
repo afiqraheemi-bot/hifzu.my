@@ -95,7 +95,7 @@ class LiveSttSessionApiTest extends TestCase
 
         $this->app->bind(StreamingSttProvider::class, function () {
             return new class implements StreamingSttProvider {
-                public function createSessionCredential(): LiveSttCredential
+                public function createSessionCredential(array $options = []): LiveSttCredential
                 {
                     throw new SttProviderUnavailableException('Deepgram is down.');
                 }
@@ -148,6 +148,38 @@ class LiveSttSessionApiTest extends TestCase
         });
     }
 
+    public function test_deepgram_provider_uses_requested_live_sample_rate(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+
+        config([
+            'stt.deepgram.api_key'             => 'master-key-xyz',
+            'stt.deepgram.auth_grant_endpoint' => 'https://api.deepgram.com/v1/auth/grant',
+            'stt.streaming_provider'           => 'deepgram',
+        ]);
+
+        Http::fake([
+            'https://api.deepgram.com/v1/auth/grant' => Http::response([
+                'access_token' => 'temp-jwt-generated',
+                'expires_in'   => 45,
+            ], 200),
+        ]);
+
+        $response = $this->postJson('/api/v1/ai/stt/live-session', [
+            'sample_rate' => 48000,
+            'channels' => 1,
+            'encoding' => 'linear16',
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('config.encoding', 'linear16')
+            ->assertJsonPath('config.sample_rate', 48000)
+            ->assertJsonPath('config.channels', 1);
+
+        $this->assertStringContainsString('sample_rate=48000', $response->json('ws_url'));
+        $this->assertStringContainsString('encoding=linear16', $response->json('ws_url'));
+    }
+
     public function test_deepgram_provider_returns_503_when_auth_grant_fails(): void
     {
         Sanctum::actingAs(User::factory()->create());
@@ -188,7 +220,7 @@ class LiveSttSessionApiTest extends TestCase
     {
         $this->app->bind(StreamingSttProvider::class, function () {
             return new class implements StreamingSttProvider {
-                public function createSessionCredential(): LiveSttCredential
+                public function createSessionCredential(array $options = []): LiveSttCredential
                 {
                     return new LiveSttCredential(
                         wsUrl:     'wss://api.deepgram.com/v1/listen?model=nova-2',
