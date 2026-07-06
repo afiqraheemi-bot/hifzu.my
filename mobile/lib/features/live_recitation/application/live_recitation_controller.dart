@@ -37,6 +37,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   List<WordMatchResult> _matchResults = [];
   List<String> _expectedDisplay = [];
   final _metrics = LiveRecitationMetrics();
+  final _processedProviderWordKeys = <String>{};
   int _lastProcessedWordEndMs = -1;
   int _connectionGeneration = 0;
   int _activeConnectionGeneration = 0;
@@ -165,6 +166,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
       _audioSub = audioStream.listen(_onAudioChunk, onError: _onAudioError);
     } on LiveRecitationStartException catch (e) {
       // Permanent failure (e.g. expired credential) — do not retry.
+      await _runCleanup();
       state = state.copyWith(
         status: LiveRecitationStatus.error,
         errorMessage: e.message,
@@ -218,6 +220,8 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     await _audioSub?.cancel();
     _audioSub = null;
     await _streamer.stop();
+    _lastProcessedWordEndMs = -1;
+    _processedProviderWordKeys.clear();
 
     // Reconnect preserving sequencer and match state
     await _openConnection();
@@ -288,15 +292,23 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   bool _hasProcessedProviderWord(LiveTranscriptWord word) {
     final endMs = word.endMs;
     if (endMs == null) return false;
-    return endMs <= _lastProcessedWordEndMs;
+    if (_processedProviderWordKeys.contains(_providerWordKey(word))) {
+      return true;
+    }
+    return endMs < _lastProcessedWordEndMs;
   }
 
   void _markProviderWordProcessed(LiveTranscriptWord word) {
+    _processedProviderWordKeys.add(_providerWordKey(word));
     final endMs = word.endMs;
     if (endMs == null) return;
     if (endMs > _lastProcessedWordEndMs) {
       _lastProcessedWordEndMs = endMs;
     }
+  }
+
+  String _providerWordKey(LiveTranscriptWord word) {
+    return '${word.startMs ?? -1}:${word.endMs ?? -1}:${word.normalizedText}';
   }
 
   void _processWord(LiveTranscriptWord word) {
@@ -358,6 +370,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
 
   void _onWsError(Object error, StackTrace stack, int connectionGeneration) {
     if (connectionGeneration != _activeConnectionGeneration) return;
+    if (state.isReconnecting) return;
     _scheduleReconnect(error: error);
   }
 
@@ -414,8 +427,10 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     } catch (_) {}
 
     final ws = _ws;
+    final wsSub = _wsSub;
     _ws = null;
     _wsSub = null;
+    unawaited(wsSub?.cancel() ?? Future<void>.value());
     unawaited(ws?.close() ?? Future<void>.value());
   }
 
@@ -434,6 +449,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     _matchResults = [];
     _expectedDisplay = [];
     _lastProcessedWordEndMs = -1;
+    _processedProviderWordKeys.clear();
     _metrics.reset();
   }
 

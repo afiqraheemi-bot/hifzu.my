@@ -57,6 +57,7 @@ class QuranWordSequencer {
 
   int _pointer = 0;
   int _consecutiveMismatches = 0;
+  final List<LiveTranscriptWord> _splitPhraseBuffer = [];
 
   // ── Read-only state ───────────────────────────────────────────────────────
 
@@ -87,6 +88,16 @@ class QuranWordSequencer {
     final receivedNorm = word.normalizedText;
     final now = DateTime.now().difference(_sessionStart);
 
+    final splitPhraseEvent = _advanceSplitPhrase(
+      word,
+      expectedNorm,
+      receivedNorm,
+      now,
+    );
+    if (!splitPhraseEvent.isNoMatch) {
+      return splitPhraseEvent.event;
+    }
+
     if (receivedNorm == expectedNorm) {
       return _handleMatch(word, now);
     } else if (_lookaheadIndexFor(receivedNorm) case final index?) {
@@ -107,6 +118,7 @@ class QuranWordSequencer {
     );
     _pointer++;
     _consecutiveMismatches = 0;
+    _clearSplitPhraseBuffer();
 
     return WordMatchEvent(
       result: result,
@@ -119,6 +131,7 @@ class QuranWordSequencer {
   void reset() {
     _pointer = 0;
     _consecutiveMismatches = 0;
+    _clearSplitPhraseBuffer();
   }
 
   // ── Private ───────────────────────────────────────────────────────────────
@@ -134,6 +147,7 @@ class QuranWordSequencer {
     );
     _pointer++;
     _consecutiveMismatches = 0;
+    _clearSplitPhraseBuffer();
 
     return WordMatchEvent(
       result: result,
@@ -165,6 +179,7 @@ class QuranWordSequencer {
     );
     _pointer = matchedIndex + 1;
     _consecutiveMismatches = 0;
+    _clearSplitPhraseBuffer();
 
     return WordMatchEvent(
       result: result,
@@ -193,6 +208,7 @@ class QuranWordSequencer {
     if (_consecutiveMismatches >= maxConsecutiveMismatches) {
       _pointer++;
       _consecutiveMismatches = 0;
+      _clearSplitPhraseBuffer();
     }
 
     return WordMatchEvent(
@@ -211,4 +227,98 @@ class QuranWordSequencer {
     }
     return null;
   }
+
+  _SplitPhraseDecision _advanceSplitPhrase(
+    LiveTranscriptWord word,
+    String expectedNorm,
+    String receivedNorm,
+    Duration sessionTime,
+  ) {
+    if (receivedNorm.isEmpty) {
+      _clearSplitPhraseBuffer();
+      return _SplitPhraseDecision.noMatch;
+    }
+
+    if (_splitPhraseBuffer.isNotEmpty) {
+      final candidate = _candidateWith(receivedNorm);
+      if (_isStrictPrefix(candidate, expectedNorm) &&
+          _splitPhraseBuffer.length < 3) {
+        _splitPhraseBuffer.add(word);
+        return _SplitPhraseDecision.waiting;
+      }
+
+      if (candidate == expectedNorm && _splitPhraseBuffer.length < 3) {
+        _splitPhraseBuffer.add(word);
+        final combinedWord = _combinedSplitPhraseWord();
+        _clearSplitPhraseBuffer();
+        return _SplitPhraseDecision.event(
+          _handleMatch(combinedWord, sessionTime),
+        );
+      }
+
+      _clearSplitPhraseBuffer();
+      return _SplitPhraseDecision.noMatch;
+    }
+
+    if (_isStrictPrefix(receivedNorm, expectedNorm)) {
+      _splitPhraseBuffer.add(word);
+      return _SplitPhraseDecision.waiting;
+    }
+
+    return _SplitPhraseDecision.noMatch;
+  }
+
+  bool _isStrictPrefix(String candidate, String expected) {
+    return candidate.isNotEmpty &&
+        candidate.length < expected.length &&
+        expected.startsWith(candidate);
+  }
+
+  String _candidateWith(String receivedNorm) {
+    return [
+      for (final word in _splitPhraseBuffer) word.normalizedText,
+      receivedNorm,
+    ].join();
+  }
+
+  LiveTranscriptWord _combinedSplitPhraseWord() {
+    final confidences = _splitPhraseBuffer
+        .map((word) => word.confidence)
+        .whereType<double>()
+        .toList();
+    final confidence = confidences.isEmpty
+        ? null
+        : confidences.reduce((a, b) => a + b) / confidences.length;
+
+    return LiveTranscriptWord(
+      text: _splitPhraseBuffer.map((word) => word.text).join(' '),
+      normalizedText: _splitPhraseBuffer
+          .map((word) => word.normalizedText)
+          .join(),
+      confidence: confidence,
+      startMs: _splitPhraseBuffer.first.startMs,
+      endMs: _splitPhraseBuffer.last.endMs,
+      isFinal: _splitPhraseBuffer.last.isFinal,
+    );
+  }
+
+  void _clearSplitPhraseBuffer() {
+    _splitPhraseBuffer.clear();
+  }
+}
+
+class _SplitPhraseDecision {
+  const _SplitPhraseDecision._(this._kind, {this.event});
+
+  static const noMatch = _SplitPhraseDecision._(0);
+  static const waiting = _SplitPhraseDecision._(1);
+
+  factory _SplitPhraseDecision.event(WordMatchEvent event) {
+    return _SplitPhraseDecision._(2, event: event);
+  }
+
+  final int _kind;
+  final WordMatchEvent? event;
+
+  bool get isNoMatch => _kind == 0;
 }

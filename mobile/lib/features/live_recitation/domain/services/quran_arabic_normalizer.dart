@@ -7,12 +7,13 @@
 ///  1. Remove Quran-specific annotations (U+06D6–U+06ED), digits.
 ///  2. Remove standalone annotation tokens (قلى، صلى، ج، م، س).
 ///  3. Remove tatweel / kashida (U+0640).
-///  4. Strip harakat (U+064B–U+065F) + superscript alif (U+0670).
-///  5. Unify alif variants (أ إ آ ٱ → ا).
-///  6. Unify ya-maqsurah (ى → ي).
-///  7. Normalize ta-marbuta (ة → ه).
-///  8. Remove non-Arabic characters.
-///  9. Collapse whitespace.
+///  4. Convert superscript alif (U+0670) to plain alif.
+///  5. Strip harakat (U+064B–U+065F).
+///  6. Unify alif variants (أ إ آ ٱ → ا).
+///  7. Unify ya-maqsurah (ى → ي).
+///  8. Normalize ta-marbuta (ة → ه).
+///  9. Remove non-Arabic characters.
+/// 10. Collapse whitespace.
 abstract final class QuranArabicNormalizer {
   // ── Unicode ranges as RegExp character classes ───────────────────────────
 
@@ -22,8 +23,12 @@ abstract final class QuranArabicNormalizer {
   // Arabic-Indic digits U+0660–U+0669 and Extended U+06F0–U+06F9
   static final _arabicDigits = RegExp(r'[٠-٩۰-۹]');
 
-  // Standard harakat U+064B–U+065F + superscript alif U+0670
-  static final _harakat = RegExp(r'[ً-ٰٟ]');
+  // Standard harakat U+064B–U+065F. Superscript alif U+0670 is recited
+  // as a dagger alif and must be preserved as an alif before stripping marks.
+  static final _harakat = RegExp(r'[ً-ٟ]');
+
+  // Superscript / dagger alif U+0670.
+  static final _daggerAlif = RegExp(r'ٰ');
 
   // Tatweel U+0640
   static final _tatweel = RegExp(r'ـ');
@@ -49,6 +54,7 @@ abstract final class QuranArabicNormalizer {
     w = w.replaceAll(_arabicDigits, ' ');
     w = w.replaceAll(RegExp(r'[0-9]'), ' ');
     w = w.replaceAll(_tatweel, '');
+    w = w.replaceAll(_daggerAlif, 'ا');
     w = w.replaceAll(_harakat, '');
     w = _unifyLetterVariants(w);
     w = w.replaceAll(_presentationForms, ' ');
@@ -116,6 +122,7 @@ abstract final class QuranArabicNormalizer {
     arabicOnly = arabicOnly.replaceAll(_arabicDigits, '');
     arabicOnly = arabicOnly.replaceAll(RegExp(r'[0-9]'), '');
     arabicOnly = arabicOnly.replaceAll(_tatweel, '');
+    arabicOnly = arabicOnly.replaceAll(_daggerAlif, 'ا');
     arabicOnly = arabicOnly.replaceAll(_harakat, '');
     arabicOnly = _unifyLetterVariants(arabicOnly);
     arabicOnly = arabicOnly.replaceAll(_presentationForms, '');

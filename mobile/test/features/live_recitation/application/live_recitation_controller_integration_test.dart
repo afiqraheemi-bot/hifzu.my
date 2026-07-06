@@ -124,6 +124,7 @@ void main() {
       expect(session.status, LiveRecitationStatus.completed);
       expect(session.wordPointer, 2);
       expect(harness.socket.closeStreamSent, isTrue);
+      expect(harness.socket.cancelCount, greaterThanOrEqualTo(1));
     });
 
     test('audio chunks are forwarded to the streaming socket', () async {
@@ -152,13 +153,80 @@ void main() {
       expect(harness.recorder.started, isFalse);
     });
 
+    test('same timestamp words are not dropped', () async {
+      final harness = _Harness();
+      addTearDown(harness.dispose);
+
+      await harness.start('قُلْ هُوَ');
+      harness.socket.emitWordData([
+        {'word': 'قل', 'start': 0.0, 'end': 0.25, 'confidence': 0.93},
+        {'word': 'هو', 'start': 0.0, 'end': 0.25, 'confidence': 0.93},
+      ], isFinal: true);
+      await _flush();
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.status, LiveRecitationStatus.completed);
+      expect(session.wordPointer, 2);
+      expect(
+        session.matchResults.map((result) => result.type),
+        everyElement(WordMatchType.match),
+      );
+    });
+
+    test(
+      'reconnect resets timestamp deduplication and preserves pointer',
+      () async {
+        final harness = _Harness();
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ هُوَ');
+        harness.socket.emitWordData([
+          {'word': 'قل', 'start': 0.0, 'end': 0.25, 'confidence': 0.93},
+        ], isFinal: true);
+        await _flush();
+
+        final nextSocket = harness.useFreshSocket();
+        harness.socket.emitError(Exception('network lost'));
+        await Future<void>.delayed(const Duration(milliseconds: 1100));
+        await _flush();
+
+        nextSocket.emitWordData([
+          {'word': 'هو', 'start': 0.0, 'end': 0.25, 'confidence': 0.93},
+        ], isFinal: true);
+        await _flush();
+
+        final session = harness.container.read(
+          liveRecitationControllerProvider,
+        );
+        expect(session.status, LiveRecitationStatus.completed);
+        expect(session.wordPointer, 2);
+        expect(session.matchResults[0].type, WordMatchType.match);
+        expect(session.matchResults[1].type, WordMatchType.match);
+      },
+    );
+
+    test('microphone permission error cleans up websocket', () async {
+      final harness = _Harness(microphoneAllowed: false);
+      addTearDown(harness.dispose);
+
+      await harness.start('قُلْ');
+      await _flush();
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.status, LiveRecitationStatus.error);
+      expect(session.errorMessage, contains('Izin mikrofon diperlukan'));
+      expect(harness.socket.closeStreamSent, isTrue);
+      expect(harness.socket.closed, isTrue);
+      expect(harness.recorder.started, isFalse);
+    });
+
     group('final bug bash ayah cases', () {
       test('Al-Kafirun ayah 1 correct reading completes cleanly', () async {
         final harness = _Harness();
         addTearDown(harness.dispose);
 
         await harness.start('قُلْ يَـٰٓأَيُّهَا ٱلْكَـٰفِرُونَ');
-        harness.emitFinalWords(['قل', 'يايها', 'الكفرون']);
+        harness.emitFinalWords(['قل', 'يا', 'ايها', 'الكافرون']);
         await _flush();
 
         final session = harness.container.read(
@@ -241,7 +309,7 @@ void main() {
           addTearDown(harness.dispose);
 
           await harness.start('قُلْ يَـٰٓأَيُّهَا ٱلْكَـٰفِرُونَ');
-          harness.emitFinalWords(['قل', 'يايها', 'المؤمنون']);
+          harness.emitFinalWords(['قل', 'يا', 'ايها', 'المؤمنون']);
           await _flush();
 
           final session = harness.container.read(
@@ -261,8 +329,8 @@ void main() {
 }
 
 class _Harness {
-  _Harness({bool credentialExpired = false})
-    : recorder = _FakeLiveAudioRecorder(),
+  _Harness({bool credentialExpired = false, bool microphoneAllowed = true})
+    : recorder = _FakeLiveAudioRecorder(permissionGranted: microphoneAllowed),
       socket = _FakeLiveSttSocketConnection(),
       socketConnector = _FakeLiveSttSocketConnector(
         _FakeLiveSttSocketConnection(),
@@ -300,6 +368,12 @@ class _Harness {
 
   void emitInterimWords(List<String> words) =>
       socket.emitWords(words, isFinal: false);
+
+  _FakeLiveSttSocketConnection useFreshSocket() {
+    final next = _FakeLiveSttSocketConnection();
+    socketConnector.connection = next;
+    return next;
+  }
 
   void dispose() => container.dispose();
 }
@@ -346,12 +420,21 @@ class _FakeLiveSttSocketConnector implements LiveSttSocketConnector {
 }
 
 class _FakeLiveSttSocketConnection implements LiveSttSocketConnection {
-  final _controller = StreamController<dynamic>.broadcast();
+  _FakeLiveSttSocketConnection() {
+    _controller = StreamController<dynamic>.broadcast(
+      onCancel: () => cancelCount++,
+    );
+  }
+
+  late final StreamController<dynamic> _controller;
   final audioChunks = <Uint8List>[];
   bool closeStreamSent = false;
   bool closed = false;
+  int cancelCount = 0;
 
   void emit(String message) => _controller.add(message);
+
+  void emitError(Object error) => _controller.addError(error);
 
   void emitWords(List<String> words, {required bool isFinal}) => emit(
     jsonEncode({
@@ -369,6 +452,23 @@ class _FakeLiveSttSocketConnection implements LiveSttSocketConnection {
                   'confidence': 0.93,
                 },
             ],
+          },
+        ],
+      },
+    }),
+  );
+
+  void emitWordData(
+    List<Map<String, Object?>> words, {
+    required bool isFinal,
+  }) => emit(
+    jsonEncode({
+      'is_final': isFinal,
+      'channel': {
+        'alternatives': [
+          {
+            'transcript': words.map((word) => word['word']).join(' '),
+            'words': words,
           },
         ],
       },
@@ -402,13 +502,16 @@ class _FakeLiveRecitationHaptics implements LiveRecitationHaptics {
 }
 
 class _FakeLiveAudioRecorder implements LiveAudioRecorder {
+  _FakeLiveAudioRecorder({required this.permissionGranted});
+
   final _controller = StreamController<Uint8List>.broadcast();
+  final bool permissionGranted;
   bool started = false;
 
   void emit(Uint8List chunk) => _controller.add(chunk);
 
   @override
-  Future<bool> hasPermission() async => true;
+  Future<bool> hasPermission() async => permissionGranted;
 
   @override
   Future<Stream<Uint8List>> startStream(RecordConfig config) async {

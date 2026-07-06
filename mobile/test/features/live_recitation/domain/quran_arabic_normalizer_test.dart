@@ -14,17 +14,24 @@ void main() {
 
     test('strips tatweel (kashida U+0640)', () {
       expect(
-        QuranArabicNormalizer.normalizeForComparison('الرَّحۡمَـٰنِ'),
-        QuranArabicNormalizer.normalizeForComparison('الرحمن'),
+        QuranArabicNormalizer.normalizeForComparison('ٱلْكَـٰفِرُونَ'),
+        QuranArabicNormalizer.normalizeForComparison('الكافرون'),
       );
     });
 
-    test('strips superscript alif (U+0670)', () {
-      expect(
-        QuranArabicNormalizer.normalizeForComparison('ٱلرَّحۡمَٰنِ'),
-        QuranArabicNormalizer.normalizeForComparison('الرحمن'),
-      );
-    });
+    test(
+      'converts dagger alif (U+0670) to plain alef before stripping marks',
+      () {
+        expect(
+          QuranArabicNormalizer.normalizeForComparison('مَـٰلِكِ'),
+          QuranArabicNormalizer.normalizeForComparison('مالك'),
+        );
+        expect(
+          QuranArabicNormalizer.normalizeForComparison('يَـٰٓأَيُّهَا'),
+          'ياايها',
+        );
+      },
+    );
 
     test('unifies Alef Wasla (ٱ) to ا', () {
       final withWasla = QuranArabicNormalizer.normalizeForComparison('ٱللَّهِ');
@@ -61,7 +68,7 @@ void main() {
 
     test('Uthmani basmala normalizes to same form as plain form', () {
       const uthmani = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
-      const plain = 'بسم الله الرحمن الرحيم';
+      const plain = 'بسم الله الرحمان الرحيم';
       expect(
         QuranArabicNormalizer.normalizeForComparison(uthmani),
         QuranArabicNormalizer.normalizeForComparison(plain),
@@ -200,13 +207,10 @@ void main() {
     // the same word COUNT as QuranArabicNormalizer.tokenize for real ayah texts.
 
     List<String> displayTokens(String text) {
-      return text
-          .split(RegExp(r'\s+'))
-          .where((w) {
-            final t = w.trim();
-            return t.isNotEmpty && !QuranArabicNormalizer.isDisplayOnlyToken(t);
-          })
-          .toList();
+      return text.split(RegExp(r'\s+')).where((w) {
+        final t = w.trim();
+        return t.isNotEmpty && !QuranArabicNormalizer.isDisplayOnlyToken(t);
+      }).toList();
     }
 
     void expectAligned(String label, String text) {
@@ -215,15 +219,13 @@ void main() {
       expect(
         display.length,
         normalized.length,
-        reason: '$label: display=${display.length} vs normalized=${normalized.length}',
+        reason:
+            '$label: display=${display.length} vs normalized=${normalized.length}',
       );
     }
 
     test('Basmala (1:1) — no annotation marks, count matches', () {
-      expectAligned(
-        '1:1',
-        'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
-      );
+      expectAligned('1:1', 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ');
     });
 
     test('Al-Ikhlas (112:1) — no annotation marks, count matches', () {
@@ -262,7 +264,7 @@ void main() {
       // Words in display tokens must NOT be stripped of harakat.
       const text = 'بِسْمِ ٱللَّهِ ۚ ٱلرَّحْمَٰنِ';
       final tokens = displayTokens(text);
-      expect(tokens, contains('بِسْمِ'));   // harakat preserved
+      expect(tokens, contains('بِسْمِ')); // harakat preserved
       expect(tokens, contains('ٱللَّهِ')); // Alef wasla preserved
       expect(tokens, isNot(contains('ۚ'))); // mark filtered
     });

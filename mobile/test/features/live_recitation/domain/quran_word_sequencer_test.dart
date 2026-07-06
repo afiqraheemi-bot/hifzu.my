@@ -57,6 +57,41 @@ void main() {
       seq.advance(_word('قل'));
       expect(seq.advance(_word('هو')), isNull);
     });
+
+    test('accumulates split STT words into one expected Quran token', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: ['قل', 'ياايها', 'الكافرون'],
+      );
+
+      expect(seq.advance(_word('قل'))?.result.type, WordMatchType.match);
+      expect(seq.advance(_word('يا')), isNull);
+      final splitMatch = seq.advance(_word('ايها'));
+      expect(splitMatch, isNotNull);
+      expect(splitMatch!.result.type, WordMatchType.match);
+      expect(splitMatch.result.expectedIndex, 1);
+      expect(splitMatch.result.receivedWord, 'يا ايها');
+      expect(splitMatch.pointer, 2);
+      expect(seq.advance(_word('الكافرون'))?.isDone, isTrue);
+    });
+
+    test('Al-Kafirun ayah 1 completes with split يا ايها phrase', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: ['قل', 'ياايها', 'الكافرون'],
+      );
+
+      final events = [
+        seq.advance(_word('قل')),
+        seq.advance(_word('يا')),
+        seq.advance(_word('ايها')),
+        seq.advance(_word('الكافرون')),
+      ];
+
+      expect(events[0]!.result.type, WordMatchType.match);
+      expect(events[1], isNull);
+      expect(events[2]!.result.type, WordMatchType.match);
+      expect(events[3]!.result.type, WordMatchType.match);
+      expect(seq.isDone, isTrue);
+    });
   });
 
   group('QuranWordSequencer — mismatch handling', () {
@@ -78,6 +113,40 @@ void main() {
       expect(event!.result.type, WordMatchType.mismatch);
       expect(event.result.receivedWord, 'هو');
       expect(event.result.expectedWord, 'قل');
+    });
+
+    test('wrong letter is rejected and does not advance pointer', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['الكافرون']);
+
+      final event = seq.advance(_word('الكابرون'));
+
+      expect(event!.result.type, WordMatchType.mismatch);
+      expect(event.result.receivedWord, 'الكابرون');
+      expect(seq.pointer, 0);
+    });
+
+    test('extra unrelated word is rejected before next correct word', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['قل', 'هو']);
+
+      expect(seq.advance(_word('قل'))!.result.type, WordMatchType.match);
+      final extra = seq.advance(_word('رب'));
+      expect(extra!.result.type, WordMatchType.mismatch);
+      expect(seq.pointer, 1);
+
+      final recovered = seq.advance(_word('هو'));
+      expect(recovered!.result.type, WordMatchType.match);
+      expect(seq.isDone, isTrue);
+    });
+
+    test('split prefix followed by unrelated word is rejected', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['ياايها']);
+
+      expect(seq.advance(_word('يا')), isNull);
+      final event = seq.advance(_word('رب'));
+
+      expect(event!.result.type, WordMatchType.mismatch);
+      expect(event.result.receivedWord, 'رب');
+      expect(seq.pointer, 0);
     });
 
     test('auto-advances after maxConsecutiveMismatches', () {
