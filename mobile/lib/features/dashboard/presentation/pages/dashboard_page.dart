@@ -8,6 +8,7 @@ import 'package:hifzu_mobile/core/pwa/pwa_install_provider.dart';
 import 'package:hifzu_mobile/core/pwa/pwa_install_service.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
+import 'package:hifzu_mobile/core/theme/hifzu_typography.dart';
 import 'package:hifzu_mobile/core/widgets/child_picker_sheet.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_logo.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_page.dart';
@@ -58,16 +59,19 @@ class _DashboardContent extends ConsumerWidget {
     final bankEntries =
         ref.watch(bankEntriesProvider(childId)).asData?.value ?? const [];
     final installState = currentPwaInstallState(ref);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    const navClearance = 112.0;
 
     return SafeArea(
       child: HifzuPage(
         maxWidth: 480,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
+          physics: const BouncingScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
             HifzuSpacing.lg,
-            HifzuSpacing.sm,
+            HifzuSpacing.md,
             HifzuSpacing.lg,
-            82,
+            bottomInset + navClearance,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -79,15 +83,15 @@ class _DashboardContent extends ConsumerWidget {
               const SizedBox(height: HifzuSpacing.lg),
               if (installState.shouldShow) ...[
                 _PwaInstallBanner(state: installState),
-                const SizedBox(height: HifzuSpacing.md),
+                const SizedBox(height: HifzuSpacing.xl),
               ],
               const HifzuSectionHeader(
                 title: 'Teruskan perjalanan tahfiz',
                 subtitle: 'Pilih satu enjin untuk sesi hari ini.',
               ),
-              const SizedBox(height: HifzuSpacing.md),
-              const _EngineGrid(),
               const SizedBox(height: HifzuSpacing.lg),
+              const _EngineGrid(),
+              const SizedBox(height: HifzuSpacing.xxl),
               _SecondaryInfoSection(
                 summary: summary,
                 mission: mission,
@@ -144,7 +148,7 @@ class _EngineGrid extends StatelessWidget {
           icon: Icons.menu_book_rounded,
           onTap: () => context.push(AppRoutes.mutalaah),
         ),
-        const SizedBox(height: HifzuSpacing.sm),
+        const SizedBox(height: HifzuSpacing.md),
         _EngineCard(
           title: 'Hafazan',
           subtitle: 'Hafaz sabak baharu',
@@ -152,7 +156,7 @@ class _EngineGrid extends StatelessWidget {
           emphasized: true,
           onTap: () => context.go(AppRoutes.missions),
         ),
-        const SizedBox(height: HifzuSpacing.sm),
+        const SizedBox(height: HifzuSpacing.md),
         _EngineCard(
           title: 'Murajaah',
           subtitle: 'Ulang hafalan terdahulu',
@@ -195,41 +199,49 @@ class _EngineCard extends StatelessWidget {
     return HifzuCard(
       variant: emphasized ? HifzuCardVariant.hero : HifzuCardVariant.standard,
       onTap: onTap,
-      padding: const EdgeInsets.all(HifzuSpacing.lg),
+      padding: EdgeInsets.all(emphasized ? HifzuSpacing.xl : HifzuSpacing.lg),
       child: Row(
         children: [
           Container(
-            width: 48,
-            height: 48,
+            width: emphasized ? 56 : 50,
+            height: emphasized ? 56 : 50,
             decoration: BoxDecoration(
               color: iconBackground,
-              borderRadius: BorderRadius.circular(HifzuRadii.md),
+              borderRadius: BorderRadius.circular(HifzuRadii.lg),
             ),
-            child: Icon(icon, color: iconColor, size: 25),
+            child: Icon(icon, color: iconColor, size: emphasized ? 28 : 24),
           ),
-          const SizedBox(width: HifzuSpacing.md),
+          const SizedBox(width: HifzuSpacing.lg),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: TextStyle(
+                  style: HifzuTypography.titleLarge.copyWith(
                     color: titleColor,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
                     letterSpacing: -0.3,
                   ),
                 ),
                 const SizedBox(height: HifzuSpacing.xs),
                 Text(
                   subtitle,
-                  style: TextStyle(color: subtitleColor, fontSize: 13),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: HifzuTypography.bodySmall.copyWith(
+                    color: subtitleColor,
+                    height: 1.35,
+                  ),
                 ),
               ],
             ),
           ),
-          Icon(Icons.chevron_right_rounded, color: subtitleColor, size: 22),
+          const SizedBox(width: HifzuSpacing.sm),
+          Icon(
+            Icons.chevron_right_rounded,
+            color: subtitleColor,
+            size: emphasized ? 26 : 24,
+          ),
         ],
       ),
     );
@@ -267,19 +279,19 @@ class _SecondaryInfoSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const HifzuSectionHeader(title: 'Ringkasan'),
-        const SizedBox(height: HifzuSpacing.sm),
+        const SizedBox(height: HifzuSpacing.md),
         _InfoRow(
           label: 'Sasaran hari ini',
           value: targetText,
           icon: Icons.flag_rounded,
         ),
-        const SizedBox(height: HifzuSpacing.sm),
+        const SizedBox(height: HifzuSpacing.md),
         _InfoRow(
           label: 'Streak semasa',
           value: '${summary?.currentStreak ?? 0} hari',
           icon: Icons.calendar_today_rounded,
         ),
-        const SizedBox(height: HifzuSpacing.sm),
+        const SizedBox(height: HifzuSpacing.md),
         _InfoRow(
           label: 'Kemajuan terkini',
           value: '${summary?.memorizedAyahs ?? 0} ayat · $surahCount surah',
@@ -305,33 +317,38 @@ class _InfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return HifzuCard(
       padding: const EdgeInsets.symmetric(
-        horizontal: HifzuSpacing.md,
-        vertical: HifzuSpacing.sm,
+        horizontal: HifzuSpacing.lg,
+        vertical: HifzuSpacing.md,
       ),
       child: Row(
         children: [
-          Icon(icon, color: HifzuPalette.deepPurple, size: 18),
-          const SizedBox(width: HifzuSpacing.sm),
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: HifzuPalette.softPurple,
+              borderRadius: BorderRadius.circular(HifzuRadii.md),
+            ),
+            child: Icon(icon, color: HifzuPalette.deepPurple, size: 18),
+          ),
+          const SizedBox(width: HifzuSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: HifzuTypography.labelMedium.copyWith(
                     color: HifzuPalette.muted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
                   ),
                 ),
+                const SizedBox(height: HifzuSpacing.xs),
                 Text(
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: HifzuTypography.titleSmall.copyWith(
                     color: HifzuPalette.ink,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],

@@ -131,6 +131,58 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('summary remains scrollable above mobile bottom navigation', (
+    tester,
+  ) async {
+    await binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => binding.setSurfaceSize(null));
+
+    final container = ProviderContainer(
+      overrides: [
+        childrenProvider.overrideWith((ref) async => const [_longNameChild]),
+        dashboardProvider('child-1').overrideWith(
+          (ref) async => const DashboardSummary(
+            totalXp: 25,
+            currentStreak: 3,
+            masteredAyahs: 2,
+            memorizedAyahs: 4,
+            dueMurajaah: 0,
+          ),
+        ),
+        activeMissionProvider('child-1').overrideWith((ref) async => _mission),
+        bankEntriesProvider(
+          'child-1',
+        ).overrideWith((ref) async => _bankEntries),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(selectedChildProvider.notifier).select('child-1');
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: DashboardPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -700),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ringkasan'), findsOneWidget);
+    expect(find.text('Kemajuan terkini'), findsOneWidget);
+    expect(find.text('4 ayat · 1 surah'), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.text('4 ayat · 1 surah')).dy,
+      lessThanOrEqualTo(640 - 96),
+      reason: 'Last summary row should clear the floating bottom navigation.',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('dashboard shows no-murajaah and create-mission states', (
     tester,
   ) async {
