@@ -287,7 +287,7 @@ void main() {
       expect(find.text('Hafazan'), findsWidgets);
       expect(find.text('Murajaah'), findsWidgets);
       expect(find.text('Belum ada sasaran aktif'), findsOneWidget);
-      expect(find.text('Kemajuan terkini'), findsOneWidget);
+      expect(find.text('Kemajuan'), findsOneWidget);
       expect(find.text('Misi aktif'), findsNothing);
       expect(find.text('Murajaah hari ini'), findsNothing);
       expect(find.text('Al-Quran'), findsNothing);
