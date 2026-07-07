@@ -69,7 +69,7 @@ class _DashboardContent extends ConsumerWidget {
           physics: const BouncingScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
             HifzuSpacing.lg,
-            HifzuSpacing.md,
+            HifzuSpacing.sm,
             HifzuSpacing.lg,
             bottomInset + HifzuSpacing.xl,
           ),
@@ -80,18 +80,22 @@ class _DashboardContent extends ConsumerWidget {
                 studentName: studentName,
                 onOpenProfile: onOpenProfile,
               ),
-              const SizedBox(height: HifzuSpacing.lg),
+              const SizedBox(height: HifzuSpacing.md),
               if (installState.shouldShow) ...[
                 _PwaInstallBanner(state: installState),
-                const SizedBox(height: HifzuSpacing.xl),
+                const SizedBox(height: HifzuSpacing.md),
               ],
+              _DashboardGreeting(studentName: studentName),
+              const SizedBox(height: HifzuSpacing.md),
+              _ContinueSessionCard(mission: mission),
+              const SizedBox(height: HifzuSpacing.md),
               const HifzuSectionHeader(
-                title: 'Teruskan perjalanan tahfiz',
-                subtitle: 'Pilih satu enjin untuk sesi hari ini.',
+                title: 'Mod pembelajaran',
+                subtitle: 'Pilih cara belajar yang sesuai untuk hari ini.',
               ),
-              const SizedBox(height: HifzuSpacing.lg),
+              const SizedBox(height: HifzuSpacing.sm),
               const _EngineGrid(),
-              const SizedBox(height: HifzuSpacing.xxl),
+              const SizedBox(height: HifzuSpacing.md),
               _SecondaryInfoSection(
                 summary: summary,
                 mission: mission,
@@ -132,34 +136,191 @@ class _DashboardHeader extends StatelessWidget {
   }
 }
 
+class _DashboardGreeting extends StatelessWidget {
+  const _DashboardGreeting({required this.studentName});
+
+  final String? studentName;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = _firstName(studentName ?? 'Pelajar');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Assalamualaikum,',
+          style: HifzuTypography.labelLarge.copyWith(
+            color: HifzuPalette.muted,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: HifzuSpacing.xs),
+        Text(
+          '$name.',
+          style: HifzuTypography.headlineMedium.copyWith(
+            color: HifzuPalette.ink,
+            letterSpacing: -0.4,
+          ),
+        ),
+        const SizedBox(height: HifzuSpacing.xs),
+        Text(
+          'Bersedia sambung hafazan hari ini?',
+          style: HifzuTypography.bodySmall.copyWith(
+            color: HifzuPalette.muted,
+            height: 1.35,
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _firstName(String value) {
+    final parts = value
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    return parts.isEmpty ? 'Pelajar' : parts.first;
+  }
+}
+
+class _ContinueSessionCard extends ConsumerWidget {
+  const _ContinueSessionCard({required this.mission});
+
+  final Mission? mission;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final target = mission?.surahs.isNotEmpty == true
+        ? mission!.surahs.first
+        : null;
+    final hasMission = mission != null && target != null;
+    final title = hasMission ? target.name : 'Mulakan misi hafazan';
+    final subtitle = hasMission
+        ? 'Ayat ${target.startAyah}-${target.endAyah}'
+        : 'Pilih surah dan ayat untuk sasaran hari ini.';
+    final cta = hasMission ? 'Sambung Hafazan' : 'Cipta Misi Hafazan';
+
+    return HifzuCard(
+      padding: const EdgeInsets.all(HifzuSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Sambung sesi terakhir',
+                      style: HifzuTypography.labelMedium.copyWith(
+                        color: HifzuPalette.muted,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: HifzuSpacing.xs),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: HifzuTypography.titleLarge.copyWith(
+                        color: HifzuPalette.ink,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: HifzuSpacing.xs),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: HifzuTypography.bodySmall.copyWith(
+                        color: HifzuPalette.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: HifzuSpacing.md),
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: HifzuPalette.softPurple,
+                  borderRadius: BorderRadius.circular(HifzuRadii.md),
+                ),
+                child: const Icon(
+                  Icons.play_arrow_rounded,
+                  color: HifzuPalette.deepPurple,
+                  size: 22,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: HifzuSpacing.sm),
+          HifzuButton.primary(
+            label: cta,
+            icon: const Icon(Icons.arrow_forward_rounded),
+            onPressed: () {
+              if (hasMission) {
+                ref.read(selectedMissionProvider.notifier).select(mission!);
+                context.push(AppRoutes.hafazan);
+              } else {
+                context.push(AppRoutes.createMission);
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _EngineGrid extends StatelessWidget {
   const _EngineGrid();
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        _EngineCard(
-          title: 'Mutalaah',
-          subtitle: 'Baca sambil melihat Mushaf',
-          icon: Icons.menu_book_rounded,
-          onTap: () => context.push(AppRoutes.mutalaah),
-        ),
-        const SizedBox(height: HifzuSpacing.md),
-        _EngineCard(
-          title: 'Hafazan',
-          subtitle: 'Hafaz sabak baharu',
-          icon: Icons.auto_stories_rounded,
-          onTap: () => context.go(AppRoutes.missions),
-        ),
-        const SizedBox(height: HifzuSpacing.md),
-        _EngineCard(
-          title: 'Murajaah',
-          subtitle: 'Ulang hafalan terdahulu',
-          icon: Icons.replay_rounded,
-          onTap: () => context.go(AppRoutes.murajaah),
-        ),
-      ],
+    return HifzuCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          _EngineCard(
+            title: 'Mutalaah',
+            subtitle: 'Baca sambil melihat Mushaf',
+            icon: Icons.menu_book_rounded,
+            onTap: () => context.push(AppRoutes.mutalaah),
+          ),
+          const _EngineDivider(),
+          _EngineCard(
+            title: 'Hafazan',
+            subtitle: 'Hafal sabak baharu',
+            icon: Icons.auto_stories_rounded,
+            onTap: () => context.go(AppRoutes.missions),
+          ),
+          const _EngineDivider(),
+          _EngineCard(
+            title: 'Murajaah',
+            subtitle: 'Ulang hafalan terdahulu',
+            icon: Icons.replay_rounded,
+            onTap: () => context.go(AppRoutes.murajaah),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EngineDivider extends StatelessWidget {
+  const _EngineDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsetsDirectional.only(start: 64),
+      child: Divider(height: 1, thickness: 1, color: HifzuPalette.border),
     );
   }
 }
@@ -201,17 +362,17 @@ class _EngineCardState extends State<_EngineCard> {
   @override
   Widget build(BuildContext context) {
     final highlighted = _highlighted;
-    final titleColor = highlighted ? HifzuPalette.surface : HifzuPalette.ink;
+    final titleColor = highlighted ? HifzuPalette.deepPurple : HifzuPalette.ink;
     final subtitleColor = highlighted
-        ? HifzuPalette.surfaceAlt
+        ? HifzuPalette.deepPurple
         : HifzuPalette.muted;
     final iconColor = highlighted
-        ? HifzuPalette.deepPurple
-        : HifzuPalette.surface;
-    final iconBackground = highlighted
         ? HifzuPalette.surface
-        : HifzuPalette.purple;
-    final radius = BorderRadius.circular(HifzuRadii.xl);
+        : HifzuPalette.deepPurple;
+    final iconBackground = highlighted
+        ? HifzuPalette.purple
+        : HifzuPalette.softPurple;
+    final radius = BorderRadius.circular(HifzuRadii.lg);
 
     return FocusableActionDetector(
       shortcuts: const {
@@ -244,46 +405,41 @@ class _EngineCardState extends State<_EngineCard> {
               key: ValueKey('dashboard-engine-card-${widget.title}'),
               duration: HifzuMotion.micro,
               curve: HifzuMotion.enter,
-              padding: const EdgeInsets.all(HifzuSpacing.lg),
+              padding: const EdgeInsets.symmetric(
+                horizontal: HifzuSpacing.md,
+                vertical: HifzuSpacing.sm,
+              ),
               decoration: BoxDecoration(
-                color: highlighted ? HifzuPalette.purple : HifzuPalette.surface,
-                gradient: highlighted
-                    ? const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [HifzuPalette.purple, HifzuPalette.deepPurple],
-                      )
-                    : null,
+                color: highlighted
+                    ? HifzuPalette.softPurple
+                    : HifzuPalette.surface,
                 borderRadius: radius,
                 border: Border.all(
                   color: highlighted
-                      ? HifzuPalette.purple
-                      : HifzuPalette.border,
+                      ? HifzuPalette.lavender
+                      : Colors.transparent,
                   width: _focused ? 1.6 : 1,
                 ),
-                boxShadow: highlighted
-                    ? HifzuPalette.shadowHero
-                    : HifzuPalette.shadowCard,
               ),
               child: Row(
                 children: [
                   Container(
-                    width: 50,
-                    height: 50,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: iconBackground,
-                      borderRadius: BorderRadius.circular(HifzuRadii.lg),
+                      borderRadius: BorderRadius.circular(HifzuRadii.md),
                     ),
-                    child: Icon(widget.icon, color: iconColor, size: 24),
+                    child: Icon(widget.icon, color: iconColor, size: 21),
                   ),
-                  const SizedBox(width: HifzuSpacing.lg),
+                  const SizedBox(width: HifzuSpacing.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           widget.title,
-                          style: HifzuTypography.titleLarge.copyWith(
+                          style: HifzuTypography.titleMedium.copyWith(
                             color: titleColor,
                             letterSpacing: -0.3,
                           ),
@@ -291,7 +447,7 @@ class _EngineCardState extends State<_EngineCard> {
                         const SizedBox(height: HifzuSpacing.xs),
                         Text(
                           widget.subtitle,
-                          maxLines: 2,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: HifzuTypography.bodySmall.copyWith(
                             color: subtitleColor,
@@ -305,7 +461,7 @@ class _EngineCardState extends State<_EngineCard> {
                   Icon(
                     Icons.chevron_right_rounded,
                     color: subtitleColor,
-                    size: 24,
+                    size: 22,
                   ),
                 ],
               ),
@@ -348,31 +504,58 @@ class _SecondaryInfoSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const HifzuSectionHeader(title: 'Ringkasan'),
-        const SizedBox(height: HifzuSpacing.md),
-        _InfoRow(
-          label: 'Sasaran hari ini',
-          value: targetText,
-          icon: Icons.flag_rounded,
-        ),
-        const SizedBox(height: HifzuSpacing.md),
-        _InfoRow(
-          label: 'Streak semasa',
-          value: '${summary?.currentStreak ?? 0} hari',
-          icon: Icons.calendar_today_rounded,
-        ),
-        const SizedBox(height: HifzuSpacing.md),
-        _InfoRow(
-          label: 'Kemajuan terkini',
-          value: '${summary?.memorizedAyahs ?? 0} ayat · $surahCount surah',
-          icon: Icons.trending_up_rounded,
+        const SizedBox(height: HifzuSpacing.sm),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final items = [
+              _InfoMetric(
+                label: 'Sasaran hari ini',
+                value: targetText,
+                icon: Icons.flag_rounded,
+              ),
+              _InfoMetric(
+                label: 'Streak semasa',
+                value: '${summary?.currentStreak ?? 0} hari',
+                icon: Icons.calendar_today_rounded,
+              ),
+              _InfoMetric(
+                label: 'Kemajuan terkini',
+                value:
+                    '${summary?.memorizedAyahs ?? 0} ayat · $surahCount surah',
+                icon: Icons.trending_up_rounded,
+              ),
+            ];
+
+            if (constraints.maxWidth >= 430) {
+              return Row(
+                children: [
+                  for (var index = 0; index < items.length; index++) ...[
+                    Expanded(child: _InfoMetricCard(metric: items[index])),
+                    if (index != items.length - 1)
+                      const SizedBox(width: HifzuSpacing.sm),
+                  ],
+                ],
+              );
+            }
+
+            return Column(
+              children: [
+                for (var index = 0; index < items.length; index++) ...[
+                  _InfoMetricCard(metric: items[index], compact: true),
+                  if (index != items.length - 1)
+                    const SizedBox(height: HifzuSpacing.xs),
+                ],
+              ],
+            );
+          },
         ),
       ],
     );
   }
 }
 
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({
+class _InfoMetric {
+  const _InfoMetric({
     required this.label,
     required this.value,
     required this.icon,
@@ -381,50 +564,93 @@ class _InfoRow extends StatelessWidget {
   final String label;
   final String value;
   final IconData icon;
+}
+
+class _InfoMetricCard extends StatelessWidget {
+  const _InfoMetricCard({required this.metric, this.compact = false});
+
+  final _InfoMetric metric;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return HifzuCard(
       padding: const EdgeInsets.symmetric(
-        horizontal: HifzuSpacing.lg,
-        vertical: HifzuSpacing.md,
+        horizontal: HifzuSpacing.md,
+        vertical: HifzuSpacing.sm,
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: HifzuPalette.softPurple,
-              borderRadius: BorderRadius.circular(HifzuRadii.md),
-            ),
-            child: Icon(icon, color: HifzuPalette.deepPurple, size: 18),
-          ),
-          const SizedBox(width: HifzuSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: compact
+          ? Row(
               children: [
-                Text(
-                  label,
-                  style: HifzuTypography.labelMedium.copyWith(
-                    color: HifzuPalette.muted,
+                _InfoIcon(icon: metric.icon),
+                const SizedBox(width: HifzuSpacing.sm),
+                Expanded(
+                  child: Text(
+                    metric.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: HifzuTypography.labelMedium.copyWith(
+                      color: HifzuPalette.muted,
+                    ),
                   ),
                 ),
-                const SizedBox(height: HifzuSpacing.xs),
+                const SizedBox(width: HifzuSpacing.sm),
+                Flexible(
+                  child: Text(
+                    metric.value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: HifzuTypography.titleSmall.copyWith(
+                      color: HifzuPalette.ink,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _InfoIcon(icon: metric.icon),
+                const SizedBox(height: HifzuSpacing.sm),
                 Text(
-                  value,
+                  metric.value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: HifzuTypography.titleSmall.copyWith(
                     color: HifzuPalette.ink,
                   ),
                 ),
+                const SizedBox(height: HifzuSpacing.xs),
+                Text(
+                  metric.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: HifzuTypography.labelMedium.copyWith(
+                    color: HifzuPalette.muted,
+                  ),
+                ),
               ],
             ),
-          ),
-        ],
+    );
+  }
+}
+
+class _InfoIcon extends StatelessWidget {
+  const _InfoIcon({required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        color: HifzuPalette.softPurple,
+        borderRadius: BorderRadius.circular(HifzuRadii.sm),
       ),
+      child: Icon(icon, color: HifzuPalette.deepPurple, size: 15),
     );
   }
 }

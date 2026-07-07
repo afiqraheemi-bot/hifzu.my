@@ -67,11 +67,16 @@ void main() {
       expect(find.text(_profileChipLabel(_longNameChild.name)), findsOneWidget);
       final chipSize = tester.getSize(find.byTooltip('Profil'));
       expect(chipSize.height, 44);
-      expect(find.text('Teruskan perjalanan tahfiz'), findsOneWidget);
+      expect(find.text('Assalamualaikum,'), findsOneWidget);
+      expect(find.text('Aisyah.'), findsOneWidget);
+      expect(find.text('Bersedia sambung hafazan hari ini?'), findsOneWidget);
+      expect(find.text('Sambung sesi terakhir'), findsOneWidget);
+      expect(find.text('Sambung Hafazan'), findsOneWidget);
+      expect(find.text('Mod pembelajaran'), findsOneWidget);
       expect(find.text('Mutalaah'), findsOneWidget);
       expect(find.text('Baca sambil melihat Mushaf'), findsOneWidget);
       expect(find.text('Hafazan'), findsOneWidget);
-      expect(find.text('Hafaz sabak baharu'), findsOneWidget);
+      expect(find.text('Hafal sabak baharu'), findsOneWidget);
       expect(find.text('Murajaah'), findsOneWidget);
       expect(find.text('Ulang hafalan terdahulu'), findsOneWidget);
       expect(find.text('Ringkasan'), findsOneWidget);
@@ -82,6 +87,7 @@ void main() {
       expect(find.text('Kemajuan terkini'), findsOneWidget);
       expect(find.text('4 ayat · 1 surah'), findsOneWidget);
 
+      expect(find.text('Teruskan perjalanan tahfiz'), findsNothing);
       expect(find.text('Seterusnya'), findsNothing);
       expect(find.text('Teruskan hari ini'), findsNothing);
       expect(find.text('Semak Bacaan'), findsNothing);
@@ -89,6 +95,8 @@ void main() {
       expect(find.text('Murajaah hari ini'), findsNothing);
       expect(find.text('Hari berturut-turut'), findsNothing);
       expect(find.text('Al-Quran'), findsNothing);
+      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(BottomNavigationBar), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
@@ -131,6 +139,8 @@ void main() {
     expect(find.text('Mutalaah'), findsOneWidget);
     expect(find.text('Hafazan'), findsOneWidget);
     expect(find.text('Murajaah'), findsOneWidget);
+    expect(find.text('Sambung sesi terakhir'), findsOneWidget);
+    expect(find.text('Sambung Hafazan'), findsOneWidget);
     expect(find.text('Ringkasan'), findsOneWidget);
     expect(find.text('4 ayat · 2 surah'), findsOneWidget);
     expect(find.text('Hari berturut-turut'), findsNothing);
@@ -167,16 +177,16 @@ void main() {
 
       final highlighted = _engineCardDecoration(tester, label);
       expect(
-        highlighted.gradient,
-        isNotNull,
-        reason: '$label should use purple highlight while pressed.',
+        highlighted.color,
+        HifzuPalette.softPurple,
+        reason: '$label should use soft purple highlight while pressed.',
       );
-      expect(highlighted.color, HifzuPalette.purple);
+      expect(highlighted.gradient, isNull);
 
       for (final other in engineLabels.where((engine) => engine != label)) {
         expect(
-          _engineCardDecoration(tester, other).gradient,
-          isNull,
+          _engineCardDecoration(tester, other).color,
+          HifzuPalette.surface,
           reason: '$other should remain neutral while $label is pressed.',
         );
       }
@@ -274,6 +284,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Belum ada sasaran aktif'), findsOneWidget);
+    expect(find.text('Mulakan misi hafazan'), findsOneWidget);
+    expect(find.text('Cipta Misi Hafazan'), findsOneWidget);
     expect(find.text('0 hari'), findsOneWidget);
     expect(find.text('0 ayat · 0 surah'), findsOneWidget);
     expect(find.text('Buat Misi Pertama'), findsNothing);

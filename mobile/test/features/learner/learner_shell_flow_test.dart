@@ -346,7 +346,7 @@ void main() {
       await tester.tap(find.text('Selesai'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Teruskan perjalanan tahfiz'), findsOneWidget);
+      expect(find.text('Sambung sesi terakhir'), findsOneWidget);
       await tester.tap(find.text('Murajaah').last);
       await tester.pumpAndSettle();
 
