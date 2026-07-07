@@ -18,9 +18,10 @@ void main() {
     test('removes Quran annotation tokens from live matching text', () {
       const text = 'إِذَا جَاءَ نَصْرُ اللَّهِ ج';
 
+      // ء→'' rule removes trailing hamza: جَاءَ → جا
       expect(QuranArabicNormalizer.tokenize(text), [
         'اذا',
-        'جاء',
+        'جا',
         'نصر',
         'الله',
       ]);

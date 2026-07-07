@@ -247,6 +247,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
       return;
     }
 
+    if (results.first is! Map<String, dynamic>) return;
     final alternative = results.first as Map<String, dynamic>;
     final isFinal = payload['is_final'] as bool? ?? false;
     final words = alternative['words'] as List? ?? [];
@@ -292,11 +293,11 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   }
 
   bool _hasProcessedProviderWord(LiveTranscriptWord word) {
+    // Key check must come first: words with null timestamps share the key
+    // '-1:-1:<text>' and must be deduped by the set, not by the timestamp fence.
+    if (_processedProviderWordKeys.contains(_providerWordKey(word))) return true;
     final endMs = word.endMs;
     if (endMs == null) return false;
-    if (_processedProviderWordKeys.contains(_providerWordKey(word))) {
-      return true;
-    }
     return endMs < _lastProcessedWordEndMs;
   }
 
@@ -338,7 +339,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     state = state.copyWith(
       wordPointer: event.pointer,
       matchResults: List.unmodifiable(_matchResults),
-      transcript: state.transcript.addFinalWord(word),
+      transcript: state.transcript.clearInterim(),
     );
 
     if (event.isDone) {

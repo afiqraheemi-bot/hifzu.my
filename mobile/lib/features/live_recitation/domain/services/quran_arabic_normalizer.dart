@@ -10,10 +10,14 @@
 ///  4. Convert superscript alif (U+0670) to plain alif.
 ///  5. Strip harakat (U+064B–U+065F).
 ///  6. Unify alif variants (أ إ آ ٱ → ا).
-///  7. Unify ya-maqsurah (ى → ي).
-///  8. Normalize ta-marbuta (ة → ه).
-///  9. Remove non-Arabic characters.
-/// 10. Collapse whitespace.
+///  7. Unify waw/ya hamza forms (ؤ → و, ئ → ي).
+///  8. Unify ya-maqsurah (ى → ي).
+///  9. Normalize ta-marbuta (ة → ه).
+/// 10. Remove standalone hamza (ء → ''): Deepgram Nova-3 omits ء; Uthmani
+///     script uses it extensively (interrogative constructs, ءَامَنُوا, etc.).
+///     Applied after step 6 so that ءأ patterns first become ءا, then ءا→ا.
+/// 11. Remove non-Arabic characters.
+/// 12. Collapse whitespace.
 abstract final class QuranArabicNormalizer {
   // ── Unicode ranges as RegExp character classes ───────────────────────────
 
@@ -115,7 +119,12 @@ abstract final class QuranArabicNormalizer {
         .replaceAll('ؤ', 'و') // Waw with hamza above U+0624 → Waw
         .replaceAll('ئ', 'ي') // Ya with hamza above U+0626 → Ya
         .replaceAll('ى', 'ي') // Ya maqsurah → Ya
-        .replaceAll('ة', 'ه'); // Ta marbuta → Ha
+        .replaceAll('ة', 'ه') // Ta marbuta → Ha
+        // Standalone hamza (U+0621) cleanup — must run AFTER all alef-form
+        // substitutions above so that ءأ (hamza+alef-with-hamza) becomes ءا
+        // before this rule fires. Deepgram Nova-3 does not output ء.
+        .replaceAll('ءا', 'ا') // Interrogative/Uthmani hamza+alef → alef
+        .replaceAll('ء', ''); // Remove remaining standalone hamza
   }
 
   static bool _isAnnotationToken(String token) {

@@ -63,6 +63,58 @@ void main() {
       expect(QuranArabicNormalizer.normalizeForComparison('ئذ'), 'يذ');
     });
 
+    test(
+      'removes standalone hamza (ء) — interrogative Uthmani form matches '
+      'Deepgram output that omits ء',
+      () {
+        // ءَامَنُوا (Uthmani) should match آمَنُوا (Deepgram output)
+        expect(
+          QuranArabicNormalizer.normalizeForComparison('ءَامَنُوا'),
+          QuranArabicNormalizer.normalizeForComparison('آمَنُوا'),
+        );
+        expect(
+          QuranArabicNormalizer.normalizeForComparison('ءَامَنُوا'),
+          'امنوا',
+        );
+        // Interrogative hamza ء before أَ: ءَأَنتُمْ → Deepgram "أنتم"
+        expect(
+          QuranArabicNormalizer.normalizeForComparison('ءَأَنتُمْ'),
+          QuranArabicNormalizer.normalizeForComparison('أَنتُمْ'),
+        );
+        // Mid-word ء: أَءِذَا → Deepgram "إذا"
+        expect(
+          QuranArabicNormalizer.normalizeForComparison('أَءِذَا'),
+          QuranArabicNormalizer.normalizeForComparison('إِذَا'),
+        );
+        // Interrogative + fathers word: ءَابَآءَكُمْ → Deepgram "آباءكم"
+        expect(
+          QuranArabicNormalizer.normalizeForComparison('ءَابَآءَكُمْ'),
+          QuranArabicNormalizer.normalizeForComparison('آبَاءَكُمْ'),
+        );
+      },
+    );
+
+    test(
+      'triple-alef pattern (ءَأَٰ) — known gap: double-alef not collapsed',
+      () {
+        // ءَأَٰلِهَتُنَا contains ء + أ + dagger-alif, producing اا after alef
+        // unification. The اا→ا rule was removed because it collapsed the
+        // legitimate double-alef in ياايها (يَـٰٓأَيُّهَا), which is far more
+        // common. These 21 rare triple-alef words remain a known gap — they
+        // produce اال... rather than ال..., so Deepgram output "آلهتنا"
+        // (→الهتنا) will not match the Uthmani form (→اال هتنا).
+        expect(
+          QuranArabicNormalizer.normalizeForComparison('ءَأَٰلِهَتُنَا'),
+          'االهتنا', // االهتنا — double-alef preserved
+        );
+        // Verify the gap: Deepgram form does NOT match Uthmani form
+        expect(
+          QuranArabicNormalizer.normalizeForComparison('ءَأَٰلِهَتُنَا'),
+          isNot(QuranArabicNormalizer.normalizeForComparison('آلِهَتُنَا')),
+        );
+      },
+    );
+
     test('unifies ya-maqsurah (ى) to ي', () {
       expect(QuranArabicNormalizer.normalizeForComparison('هدى'), 'هدي');
     });

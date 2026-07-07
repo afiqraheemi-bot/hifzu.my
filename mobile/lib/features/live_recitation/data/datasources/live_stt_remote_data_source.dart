@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hifzu_mobile/core/network/dio_provider.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
 
 /// Credential returned by the backend live-session endpoint.
 class LiveSttCredential {
@@ -48,15 +49,33 @@ class LiveSttRemoteDataSource {
     int channels = 1,
     String encoding = 'linear16',
   }) async {
-    final response = await _dio.post<Map<String, dynamic>>(
-      '/ai/stt/live-session',
-      data: {
-        'sample_rate': sampleRate,
-        'channels': channels,
-        'encoding': encoding,
-      },
-    );
-    return LiveSttCredential.fromJson(response.data!);
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/ai/stt/live-session',
+        data: {
+          'sample_rate': sampleRate,
+          'channels': channels,
+          'encoding': encoding,
+        },
+      );
+      final data = response.data;
+      if (data == null) {
+        throw const LiveRecitationStartException(
+          'Server returned an empty credential response.',
+        );
+      }
+      return LiveSttCredential.fromJson(data);
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (status != null && status >= 400 && status < 500) {
+        // 4xx responses are permanent failures — do not retry.
+        final msg = status == 401 || status == 403
+            ? 'Tidak dibenarkan memulakan sesi langsung.'
+            : 'Tidak dapat memulakan sesi langsung. Sila cuba semula.';
+        throw LiveRecitationStartException(msg);
+      }
+      rethrow; // Network / 5xx → controller will retry
+    }
   }
 }
 

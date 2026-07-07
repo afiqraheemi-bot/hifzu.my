@@ -243,6 +243,80 @@ void main() {
       },
     );
 
+    test(
+      'words with null timestamps are deduped by key — not processed twice',
+      () async {
+        final harness = _Harness();
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ هُوَ');
+
+        // Emit the same word twice with no start/end timestamps.
+        // Both produce key '-1:-1:قل'; the second must be deduped.
+        harness.socket.emitWordData(
+          [{'word': 'قل', 'confidence': 0.95}],
+          isFinal: true,
+        );
+        await _flush();
+        harness.socket.emitWordData(
+          [{'word': 'قل', 'confidence': 0.95}],
+          isFinal: true,
+        );
+        await _flush();
+
+        final session = harness.container.read(liveRecitationControllerProvider);
+        expect(session.wordPointer, 1); // processed exactly once
+        expect(session.matchResults[0].type, WordMatchType.match);
+        expect(session.matchResults[1].type, WordMatchType.pending);
+      },
+    );
+
+    test(
+      'malformed Deepgram response with non-map alternative is silently ignored',
+      () async {
+        final harness = _Harness();
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ هُوَ');
+
+        // alternatives[0] is a String, not a Map — must not crash.
+        harness.socket.emit(
+          jsonEncode({
+            'is_final': true,
+            'channel': {
+              'alternatives': ['not-a-map'],
+            },
+          }),
+        );
+        await _flush();
+
+        final session = harness.container.read(liveRecitationControllerProvider);
+        expect(session.status, LiveRecitationStatus.listening);
+        expect(session.wordPointer, 0); // nothing was processed
+      },
+    );
+
+    test(
+      'backend 4xx permanent error surfaces immediately without reconnect attempts',
+      () async {
+        final harness = _Harness(permanentError: true);
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ');
+        await _flush();
+
+        final session = harness.container.read(liveRecitationControllerProvider);
+        expect(session.status, LiveRecitationStatus.error);
+        expect(
+          session.errorMessage,
+          contains('Tidak dapat memulakan sesi'),
+        );
+        // No WebSocket connection was attempted
+        expect(harness.socketConnector.connectCount, 0);
+        expect(harness.recorder.started, isFalse);
+      },
+    );
+
     test('microphone permission error cleans up websocket', () async {
       final harness = _Harness(microphoneAllowed: false);
       addTearDown(harness.dispose);
@@ -367,18 +441,24 @@ void main() {
 }
 
 class _Harness {
-  _Harness({bool credentialExpired = false, bool microphoneAllowed = true})
-    : recorder = _FakeLiveAudioRecorder(permissionGranted: microphoneAllowed),
-      socket = _FakeLiveSttSocketConnection(),
-      socketConnector = _FakeLiveSttSocketConnector(
-        _FakeLiveSttSocketConnection(),
-      ),
-      haptics = _FakeLiveRecitationHaptics() {
+  _Harness({
+    bool credentialExpired = false,
+    bool microphoneAllowed = true,
+    bool permanentError = false,
+  }) : recorder = _FakeLiveAudioRecorder(permissionGranted: microphoneAllowed),
+       socket = _FakeLiveSttSocketConnection(),
+       socketConnector = _FakeLiveSttSocketConnector(
+         _FakeLiveSttSocketConnection(),
+       ),
+       haptics = _FakeLiveRecitationHaptics() {
     socketConnector.connection = socket;
     container = ProviderContainer(
       overrides: [
         liveSttRemoteDataSourceProvider.overrideWithValue(
-          _FakeLiveSttRemoteDataSource(credentialExpired: credentialExpired),
+          _FakeLiveSttRemoteDataSource(
+            credentialExpired: credentialExpired,
+            throwPermanentError: permanentError,
+          ),
         ),
         speechAudioStreamerProvider.overrideWithValue(
           SpeechAudioStreamer(recorder),
@@ -417,9 +497,13 @@ class _Harness {
 }
 
 class _FakeLiveSttRemoteDataSource implements LiveSttRemoteDataSource {
-  const _FakeLiveSttRemoteDataSource({this.credentialExpired = false});
+  const _FakeLiveSttRemoteDataSource({
+    this.credentialExpired = false,
+    this.throwPermanentError = false,
+  });
 
   final bool credentialExpired;
+  final bool throwPermanentError;
 
   @override
   Future<LiveSttCredential> createSession({
@@ -427,6 +511,11 @@ class _FakeLiveSttRemoteDataSource implements LiveSttRemoteDataSource {
     int channels = 1,
     String encoding = 'linear16',
   }) async {
+    if (throwPermanentError) {
+      throw const LiveRecitationStartException(
+        'Tidak dapat memulakan sesi langsung. Sila cuba semula.',
+      );
+    }
     return LiveSttCredential(
       wsUrl: 'wss://example.test/live',
       token: 'temporary-token',
