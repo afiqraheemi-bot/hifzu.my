@@ -86,14 +86,14 @@ class _DashboardContent extends ConsumerWidget {
                 const SizedBox(height: HifzuSpacing.md),
               ],
               _DashboardGreeting(studentName: studentName),
-              const SizedBox(height: HifzuSpacing.md),
+              const SizedBox(height: HifzuSpacing.sm),
               _ContinueSessionCard(mission: mission),
-              const SizedBox(height: HifzuSpacing.lg),
-              const HifzuSectionHeader(
+              const SizedBox(height: HifzuSpacing.md),
+              const _DashboardSectionLabel(
                 title: 'Mod pembelajaran',
                 subtitle: 'Pilih cara belajar yang sesuai untuk hari ini.',
               ),
-              const SizedBox(height: HifzuSpacing.sm),
+              const SizedBox(height: HifzuSpacing.xs),
               const _EngineGrid(),
               const SizedBox(height: HifzuSpacing.md),
               _SecondaryInfoSection(
@@ -152,19 +152,18 @@ class _DashboardGreeting extends StatelessWidget {
           'Assalamualaikum,',
           style: HifzuTypography.labelMedium.copyWith(
             color: HifzuPalette.muted,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: HifzuSpacing.xs),
         Text(
           '$name.',
-          style: HifzuTypography.titleLarge.copyWith(
+          style: HifzuTypography.titleMedium.copyWith(
             color: HifzuPalette.ink,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.4,
           ),
         ),
-        const SizedBox(height: HifzuSpacing.xs),
+        const SizedBox(height: 2),
         Text(
           'Bersedia sambung hafazan hari ini?',
           style: HifzuTypography.bodySmall.copyWith(
@@ -204,75 +203,58 @@ class _ContinueSessionCard extends ConsumerWidget {
     final cta = hasMission ? 'Sambung Hafazan' : 'Cipta Misi Hafazan';
 
     return HifzuCard(
-      padding: const EdgeInsets.all(HifzuSpacing.sm),
+      padding: const EdgeInsets.symmetric(
+        horizontal: HifzuSpacing.md,
+        vertical: HifzuSpacing.sm,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Sambung sesi terakhir',
-                      style: HifzuTypography.labelMedium.copyWith(
-                        color: HifzuPalette.muted,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: HifzuTypography.titleMedium.copyWith(
-                        color: HifzuPalette.ink,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: HifzuTypography.bodySmall.copyWith(
-                        color: HifzuPalette.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: HifzuSpacing.md),
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: HifzuPalette.softPurple,
-                  borderRadius: BorderRadius.circular(HifzuRadii.sm),
-                ),
-                child: const Icon(
-                  Icons.play_arrow_rounded,
-                  color: HifzuPalette.deepPurple,
-                  size: 20,
-                ),
-              ),
-            ],
+          Text(
+            'Sambung sesi terakhir',
+            style: HifzuTypography.labelMedium.copyWith(
+              color: HifzuPalette.muted,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: HifzuTypography.titleMedium.copyWith(
+              color: HifzuPalette.ink,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: HifzuTypography.bodySmall.copyWith(
+              color: HifzuPalette.muted,
+            ),
           ),
           const SizedBox(height: HifzuSpacing.sm),
-          HifzuButton.primary(
-            label: cta,
-            icon: const Icon(Icons.arrow_forward_rounded),
-            onPressed: () {
-              if (hasMission) {
-                ref.read(selectedMissionProvider.notifier).select(mission!);
-                context.push(AppRoutes.hafazan);
-              } else {
-                context.push(AppRoutes.createMission);
-              }
-            },
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 220),
+              child: HifzuButton.primary(
+                label: cta,
+                icon: const Icon(Icons.arrow_forward_rounded),
+                onPressed: () {
+                  if (hasMission) {
+                    ref.read(selectedMissionProvider.notifier).select(mission!);
+                    context.push(AppRoutes.hafazan);
+                  } else {
+                    context.push(AppRoutes.createMission);
+                  }
+                },
+              ),
+            ),
           ),
         ],
       ),
@@ -285,8 +267,7 @@ class _EngineGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return HifzuCard.soft(
-      padding: EdgeInsets.zero,
+    return _SubtleGroup(
       child: Column(
         children: [
           _EngineCard(
@@ -322,7 +303,7 @@ class _EngineDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Padding(
       padding: EdgeInsetsDirectional.only(start: 64),
-      child: Divider(height: 1, thickness: 1, color: HifzuPalette.border),
+      child: Divider(height: 1, thickness: 0.6, color: HifzuPalette.lavender),
     );
   }
 }
@@ -506,8 +487,8 @@ class _SecondaryInfoSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const HifzuSectionHeader(title: 'Ringkasan'),
-        const SizedBox(height: HifzuSpacing.sm),
+        const _DashboardSectionLabel(title: 'Ringkasan'),
+        const SizedBox(height: HifzuSpacing.xs),
         _SummaryGroup(
           metrics: [
             _InfoMetric(
@@ -551,8 +532,7 @@ class _SummaryGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return HifzuCard.soft(
-      padding: EdgeInsets.zero,
+    return _SubtleGroup(
       child: Column(
         children: [
           for (var index = 0; index < metrics.length; index++) ...[
@@ -562,8 +542,8 @@ class _SummaryGroup extends StatelessWidget {
                 padding: EdgeInsetsDirectional.only(start: 52),
                 child: Divider(
                   height: 1,
-                  thickness: 1,
-                  color: HifzuPalette.border,
+                  thickness: 0.6,
+                  color: HifzuPalette.lavender,
                 ),
               ),
           ],
@@ -633,6 +613,64 @@ class _InfoIcon extends StatelessWidget {
         borderRadius: BorderRadius.circular(HifzuRadii.sm),
       ),
       child: Icon(icon, color: HifzuPalette.deepPurple, size: 13),
+    );
+  }
+}
+
+class _DashboardSectionLabel extends StatelessWidget {
+  const _DashboardSectionLabel({required this.title, this.subtitle});
+
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final subtitle = this.subtitle;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: HifzuTypography.titleSmall.copyWith(
+            color: HifzuPalette.ink,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.1,
+          ),
+        ),
+        if (subtitle != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: HifzuTypography.labelMedium.copyWith(
+              color: HifzuPalette.muted,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SubtleGroup extends StatelessWidget {
+  const _SubtleGroup({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: HifzuPalette.surface,
+        borderRadius: BorderRadius.circular(HifzuRadii.xl),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(HifzuRadii.xl),
+        child: child,
+      ),
     );
   }
 }
