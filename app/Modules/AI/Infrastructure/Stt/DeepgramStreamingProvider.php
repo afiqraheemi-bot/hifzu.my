@@ -74,7 +74,7 @@ class DeepgramStreamingProvider implements StreamingSttProvider
         }
 
         $expiresIn = isset($payload['expires_in'])
-            ? max(1, (int) floor((float) $payload['expires_in']))
+            ? max(self::MIN_TTL_SECONDS, min(self::MAX_TTL_SECONDS, (int) floor((float) $payload['expires_in'])))
             : $ttl;
         $wsUrl     = $this->buildWsUrl($sampleRate, $channels);
         $expiresAt = new \DateTimeImmutable("+{$expiresIn} seconds");

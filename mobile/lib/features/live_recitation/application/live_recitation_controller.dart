@@ -222,8 +222,10 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     await _streamer.stop();
     _lastProcessedWordEndMs = -1;
     _processedProviderWordKeys.clear();
+    _sequencer?.resetTransientState();
 
-    // Reconnect preserving sequencer and match state
+    // Reconnect preserving pointer and match results; transient state is reset
+    // above so accumulated mismatches do not carry over to the new connection.
     await _openConnection();
   }
 

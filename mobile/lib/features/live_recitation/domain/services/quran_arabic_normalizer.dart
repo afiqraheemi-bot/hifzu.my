@@ -112,6 +112,8 @@ abstract final class QuranArabicNormalizer {
         .replaceAll('أ', 'ا') // Alef with hamza above
         .replaceAll('إ', 'ا') // Alef with hamza below
         .replaceAll('آ', 'ا') // Alef with madda above
+        .replaceAll('ؤ', 'و') // Waw with hamza above U+0624 → Waw
+        .replaceAll('ئ', 'ي') // Ya with hamza above U+0626 → Ya
         .replaceAll('ى', 'ي') // Ya maqsurah → Ya
         .replaceAll('ة', 'ه'); // Ta marbuta → Ha
   }

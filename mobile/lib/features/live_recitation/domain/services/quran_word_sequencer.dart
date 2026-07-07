@@ -128,6 +128,17 @@ class QuranWordSequencer {
     );
   }
 
+  /// Resets per-connection transient state without clearing the word pointer.
+  ///
+  /// Call this on WebSocket reconnect: the user's progress is preserved but the
+  /// mismatch streak and any partial split-phrase are cleared. Without this,
+  /// mismatches accumulated before a disconnect could trigger an incorrect
+  /// auto-advance on the first word received after reconnect.
+  void resetTransientState() {
+    _consecutiveMismatches = 0;
+    _clearSplitPhraseBuffer();
+  }
+
   void reset() {
     _pointer = 0;
     _consecutiveMismatches = 0;

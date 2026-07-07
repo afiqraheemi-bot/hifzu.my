@@ -205,6 +205,44 @@ void main() {
       },
     );
 
+    test(
+      'reconnect clears mismatch streak so pre-drop mismatches do not '
+      'trigger auto-advance on first word after reconnect',
+      () async {
+        // maxConsecutiveMismatches default = 3; emit 2 mismatches before drop.
+        // Without resetTransientState(), the first wrong word after reconnect
+        // would make streak = 3 and incorrectly auto-advance the pointer.
+        final harness = _Harness();
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ هُوَ ٱللَّهُ');
+
+        harness.emitFinalWords(['قل']); // pointer → 1
+        await _flush();
+        harness.emitFinalWords(['رب']); // mismatch 1 (streak = 1)
+        await _flush();
+        harness.emitFinalWords(['رب']); // mismatch 2 (streak = 2)
+        await _flush();
+
+        final nextSocket = harness.useFreshSocket();
+        harness.socket.emitError(Exception('network lost'));
+        await Future<void>.delayed(const Duration(milliseconds: 1100));
+        await _flush();
+
+        // After reconnect, streak must have been reset.
+        // Emit one wrong word — streak should become 1 (not 3), so no auto-advance.
+        nextSocket.emitWords(['رب'], isFinal: true);
+        await _flush();
+
+        final session =
+            harness.container.read(liveRecitationControllerProvider);
+        // Pointer must still be at 1 (هو); if streak wasn't reset it'd be 2
+        expect(session.wordPointer, 1);
+        expect(session.matchResults[1].type, WordMatchType.mismatch);
+        expect(session.matchResults[1].receivedWord, 'رب');
+      },
+    );
+
     test('microphone permission error cleans up websocket', () async {
       final harness = _Harness(microphoneAllowed: false);
       addTearDown(harness.dispose);

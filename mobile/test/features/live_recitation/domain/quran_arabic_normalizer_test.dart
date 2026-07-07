@@ -45,6 +45,24 @@ void main() {
       expect(QuranArabicNormalizer.normalizeForComparison('آمنوا'), 'امنوا');
     });
 
+    test('unifies ؤ (waw+hamza U+0624) to و — Deepgram drops hamza', () {
+      // Uthmani: يُؤْمِنُونَ → يومنون (Deepgram output matches after norm)
+      expect(
+        QuranArabicNormalizer.normalizeForComparison('يُؤْمِنُونَ'),
+        QuranArabicNormalizer.normalizeForComparison('يومنون'),
+      );
+      expect(QuranArabicNormalizer.normalizeForComparison('ؤمن'), 'ومن');
+    });
+
+    test('unifies ئ (ya+hamza U+0626) to ي — Deepgram drops hamza', () {
+      // Uthmani: يَئِسَ → ييس (Deepgram output matches after norm)
+      expect(
+        QuranArabicNormalizer.normalizeForComparison('يَئِسَ'),
+        QuranArabicNormalizer.normalizeForComparison('ييس'),
+      );
+      expect(QuranArabicNormalizer.normalizeForComparison('ئذ'), 'يذ');
+    });
+
     test('unifies ya-maqsurah (ى) to ي', () {
       expect(QuranArabicNormalizer.normalizeForComparison('هدى'), 'هدي');
     });

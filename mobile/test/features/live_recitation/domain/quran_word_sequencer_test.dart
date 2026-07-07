@@ -194,6 +194,63 @@ void main() {
     });
   });
 
+  group('QuranWordSequencer — resetTransientState', () {
+    test('preserves pointer while clearing mismatch counter', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: ['قل', 'هو', 'الله'],
+        maxConsecutiveMismatches: 3,
+      );
+
+      seq.advance(_word('قل')); // match → pointer = 1
+      seq.advance(_word('رب')); // mismatch 1
+      seq.advance(_word('رب')); // mismatch 2
+      seq.resetTransientState();
+
+      expect(seq.pointer, 1); // progress preserved
+      // Next correct word matches; the 2 pre-reconnect mismatches don't carry over
+      final event = seq.advance(_word('هو'));
+      expect(event!.result.type, WordMatchType.match);
+      expect(event.pointer, 2);
+    });
+
+    test('prevents pre-reconnect mismatch streak from triggering auto-advance', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: ['قل', 'هو', 'الله'],
+        maxConsecutiveMismatches: 3,
+      );
+
+      seq.advance(_word('قل')); // match → pointer = 1
+      seq.advance(_word('رب')); // mismatch 1 (streak = 1)
+      seq.advance(_word('رب')); // mismatch 2 (streak = 2)
+      // Network drops here — resetTransientState called on reconnect
+      seq.resetTransientState();
+      // First word after reconnect is the correct word
+      seq.advance(_word('رب')); // mismatch 1 (fresh streak — would be mismatch 3 without reset)
+      expect(seq.pointer, 1); // must NOT have auto-advanced
+    });
+
+    test('clears split-phrase buffer on reset so split can restart cleanly', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: ['قل', 'ياايها', 'الكافرون'],
+        maxConsecutiveMismatches: 3,
+      );
+
+      seq.advance(_word('قل'));
+      seq.advance(_word('يا')); // starts split buffer (partial 'يا…'), returns null
+      seq.resetTransientState(); // buffer cleared; pointer preserved at 1
+
+      expect(seq.pointer, 1);
+
+      // The split phrase can now complete correctly from scratch.
+      expect(seq.advance(_word('يا')), isNull); // restarts buffer
+      final event = seq.advance(_word('ايها')); // completes 'ياايها'
+      expect(event, isNotNull);
+      expect(event!.result.type, WordMatchType.match);
+      expect(event.result.expectedIndex, 1);
+      expect(seq.pointer, 2);
+    });
+  });
+
   group('QuranWordSequencer — reset', () {
     test('reset returns pointer to 0 and clears mismatch count', () {
       final seq = QuranWordSequencer(
