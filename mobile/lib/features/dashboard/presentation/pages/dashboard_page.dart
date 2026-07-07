@@ -69,7 +69,7 @@ class _DashboardContent extends ConsumerWidget {
           physics: const BouncingScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
             HifzuSpacing.lg,
-            HifzuSpacing.sm,
+            HifzuSpacing.xs,
             HifzuSpacing.lg,
             bottomInset + HifzuSpacing.xl,
           ),
@@ -80,7 +80,7 @@ class _DashboardContent extends ConsumerWidget {
                 studentName: studentName,
                 onOpenProfile: onOpenProfile,
               ),
-              const SizedBox(height: HifzuSpacing.md),
+              const SizedBox(height: HifzuSpacing.sm),
               if (installState.shouldShow) ...[
                 _PwaInstallBanner(state: installState),
                 const SizedBox(height: HifzuSpacing.md),
@@ -88,7 +88,7 @@ class _DashboardContent extends ConsumerWidget {
               _DashboardGreeting(studentName: studentName),
               const SizedBox(height: HifzuSpacing.md),
               _ContinueSessionCard(mission: mission),
-              const SizedBox(height: HifzuSpacing.md),
+              const SizedBox(height: HifzuSpacing.lg),
               const HifzuSectionHeader(
                 title: 'Mod pembelajaran',
                 subtitle: 'Pilih cara belajar yang sesuai untuk hari ini.',
@@ -123,7 +123,7 @@ class _DashboardHeader extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        const HifzuLogo.compact(height: 28),
+        const HifzuLogo.compact(height: 26),
         const SizedBox(width: HifzuSpacing.md),
         Flexible(
           child: Align(
@@ -150,7 +150,7 @@ class _DashboardGreeting extends StatelessWidget {
       children: [
         Text(
           'Assalamualaikum,',
-          style: HifzuTypography.labelLarge.copyWith(
+          style: HifzuTypography.labelMedium.copyWith(
             color: HifzuPalette.muted,
             fontWeight: FontWeight.w700,
           ),
@@ -158,8 +158,9 @@ class _DashboardGreeting extends StatelessWidget {
         const SizedBox(height: HifzuSpacing.xs),
         Text(
           '$name.',
-          style: HifzuTypography.headlineMedium.copyWith(
+          style: HifzuTypography.titleLarge.copyWith(
             color: HifzuPalette.ink,
+            fontWeight: FontWeight.w700,
             letterSpacing: -0.4,
           ),
         ),
@@ -203,7 +204,7 @@ class _ContinueSessionCard extends ConsumerWidget {
     final cta = hasMission ? 'Sambung Hafazan' : 'Cipta Misi Hafazan';
 
     return HifzuCard(
-      padding: const EdgeInsets.all(HifzuSpacing.md),
+      padding: const EdgeInsets.all(HifzuSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -218,20 +219,21 @@ class _ContinueSessionCard extends ConsumerWidget {
                       'Sambung sesi terakhir',
                       style: HifzuTypography.labelMedium.copyWith(
                         color: HifzuPalette.muted,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: HifzuSpacing.xs),
+                    const SizedBox(height: 2),
                     Text(
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: HifzuTypography.titleLarge.copyWith(
+                      style: HifzuTypography.titleMedium.copyWith(
                         color: HifzuPalette.ink,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: -0.3,
                       ),
                     ),
-                    const SizedBox(height: HifzuSpacing.xs),
+                    const SizedBox(height: 2),
                     Text(
                       subtitle,
                       maxLines: 1,
@@ -245,16 +247,16 @@ class _ContinueSessionCard extends ConsumerWidget {
               ),
               const SizedBox(width: HifzuSpacing.md),
               Container(
-                width: 38,
-                height: 38,
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
                   color: HifzuPalette.softPurple,
-                  borderRadius: BorderRadius.circular(HifzuRadii.md),
+                  borderRadius: BorderRadius.circular(HifzuRadii.sm),
                 ),
                 child: const Icon(
                   Icons.play_arrow_rounded,
                   color: HifzuPalette.deepPurple,
-                  size: 22,
+                  size: 20,
                 ),
               ),
             ],
@@ -283,7 +285,7 @@ class _EngineGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return HifzuCard(
+    return HifzuCard.soft(
       padding: EdgeInsets.zero,
       child: Column(
         children: [
@@ -407,7 +409,7 @@ class _EngineCardState extends State<_EngineCard> {
               curve: HifzuMotion.enter,
               padding: const EdgeInsets.symmetric(
                 horizontal: HifzuSpacing.md,
-                vertical: HifzuSpacing.sm,
+                vertical: HifzuSpacing.xs,
               ),
               decoration: BoxDecoration(
                 color: highlighted
@@ -424,13 +426,13 @@ class _EngineCardState extends State<_EngineCard> {
               child: Row(
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
                       color: iconBackground,
-                      borderRadius: BorderRadius.circular(HifzuRadii.md),
+                      borderRadius: BorderRadius.circular(HifzuRadii.sm),
                     ),
-                    child: Icon(widget.icon, color: iconColor, size: 21),
+                    child: Icon(widget.icon, color: iconColor, size: 19),
                   ),
                   const SizedBox(width: HifzuSpacing.md),
                   Expanded(
@@ -439,12 +441,13 @@ class _EngineCardState extends State<_EngineCard> {
                       children: [
                         Text(
                           widget.title,
-                          style: HifzuTypography.titleMedium.copyWith(
+                          style: HifzuTypography.titleSmall.copyWith(
                             color: titleColor,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: -0.3,
                           ),
                         ),
-                        const SizedBox(height: HifzuSpacing.xs),
+                        const SizedBox(height: 2),
                         Text(
                           widget.subtitle,
                           maxLines: 1,
@@ -461,7 +464,7 @@ class _EngineCardState extends State<_EngineCard> {
                   Icon(
                     Icons.chevron_right_rounded,
                     color: subtitleColor,
-                    size: 22,
+                    size: 20,
                   ),
                 ],
               ),
@@ -505,49 +508,24 @@ class _SecondaryInfoSection extends StatelessWidget {
       children: [
         const HifzuSectionHeader(title: 'Ringkasan'),
         const SizedBox(height: HifzuSpacing.sm),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final items = [
-              _InfoMetric(
-                label: 'Sasaran hari ini',
-                value: targetText,
-                icon: Icons.flag_rounded,
-              ),
-              _InfoMetric(
-                label: 'Streak semasa',
-                value: '${summary?.currentStreak ?? 0} hari',
-                icon: Icons.calendar_today_rounded,
-              ),
-              _InfoMetric(
-                label: 'Kemajuan terkini',
-                value:
-                    '${summary?.memorizedAyahs ?? 0} ayat · $surahCount surah',
-                icon: Icons.trending_up_rounded,
-              ),
-            ];
-
-            if (constraints.maxWidth >= 430) {
-              return Row(
-                children: [
-                  for (var index = 0; index < items.length; index++) ...[
-                    Expanded(child: _InfoMetricCard(metric: items[index])),
-                    if (index != items.length - 1)
-                      const SizedBox(width: HifzuSpacing.sm),
-                  ],
-                ],
-              );
-            }
-
-            return Column(
-              children: [
-                for (var index = 0; index < items.length; index++) ...[
-                  _InfoMetricCard(metric: items[index], compact: true),
-                  if (index != items.length - 1)
-                    const SizedBox(height: HifzuSpacing.xs),
-                ],
-              ],
-            );
-          },
+        _SummaryGroup(
+          metrics: [
+            _InfoMetric(
+              label: 'Sasaran hari ini',
+              value: targetText,
+              icon: Icons.flag_rounded,
+            ),
+            _InfoMetric(
+              label: 'Streak semasa',
+              value: '${summary?.currentStreak ?? 0} hari',
+              icon: Icons.calendar_today_rounded,
+            ),
+            _InfoMetric(
+              label: 'Kemajuan terkini',
+              value: '${summary?.memorizedAyahs ?? 0} ayat · $surahCount surah',
+              icon: Icons.trending_up_rounded,
+            ),
+          ],
         ),
       ],
     );
@@ -566,72 +544,76 @@ class _InfoMetric {
   final IconData icon;
 }
 
-class _InfoMetricCard extends StatelessWidget {
-  const _InfoMetricCard({required this.metric, this.compact = false});
+class _SummaryGroup extends StatelessWidget {
+  const _SummaryGroup({required this.metrics});
 
-  final _InfoMetric metric;
-  final bool compact;
+  final List<_InfoMetric> metrics;
 
   @override
   Widget build(BuildContext context) {
-    return HifzuCard(
+    return HifzuCard.soft(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (var index = 0; index < metrics.length; index++) ...[
+            _InfoMetricRow(metric: metrics[index]),
+            if (index != metrics.length - 1)
+              const Padding(
+                padding: EdgeInsetsDirectional.only(start: 52),
+                child: Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: HifzuPalette.border,
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoMetricRow extends StatelessWidget {
+  const _InfoMetricRow({required this.metric});
+
+  final _InfoMetric metric;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: HifzuSpacing.md,
-        vertical: HifzuSpacing.sm,
+        vertical: HifzuSpacing.xs,
       ),
-      child: compact
-          ? Row(
-              children: [
-                _InfoIcon(icon: metric.icon),
-                const SizedBox(width: HifzuSpacing.sm),
-                Expanded(
-                  child: Text(
-                    metric.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: HifzuTypography.labelMedium.copyWith(
-                      color: HifzuPalette.muted,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: HifzuSpacing.sm),
-                Flexible(
-                  child: Text(
-                    metric.value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: HifzuTypography.titleSmall.copyWith(
-                      color: HifzuPalette.ink,
-                    ),
-                  ),
-                ),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _InfoIcon(icon: metric.icon),
-                const SizedBox(height: HifzuSpacing.sm),
-                Text(
-                  metric.value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: HifzuTypography.titleSmall.copyWith(
-                    color: HifzuPalette.ink,
-                  ),
-                ),
-                const SizedBox(height: HifzuSpacing.xs),
-                Text(
-                  metric.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: HifzuTypography.labelMedium.copyWith(
-                    color: HifzuPalette.muted,
-                  ),
-                ),
-              ],
+      child: Row(
+        children: [
+          _InfoIcon(icon: metric.icon),
+          const SizedBox(width: HifzuSpacing.sm),
+          Expanded(
+            child: Text(
+              metric.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: HifzuTypography.labelMedium.copyWith(
+                color: HifzuPalette.muted,
+              ),
             ),
+          ),
+          const SizedBox(width: HifzuSpacing.sm),
+          Flexible(
+            child: Text(
+              metric.value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: HifzuTypography.labelLarge.copyWith(
+                color: HifzuPalette.ink,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -644,13 +626,13 @@ class _InfoIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 28,
-      height: 28,
+      width: 24,
+      height: 24,
       decoration: BoxDecoration(
         color: HifzuPalette.softPurple,
         borderRadius: BorderRadius.circular(HifzuRadii.sm),
       ),
-      child: Icon(icon, color: HifzuPalette.deepPurple, size: 15),
+      child: Icon(icon, color: HifzuPalette.deepPurple, size: 13),
     );
   }
 }
