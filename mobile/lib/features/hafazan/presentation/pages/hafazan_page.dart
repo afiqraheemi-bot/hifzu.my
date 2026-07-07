@@ -185,7 +185,7 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
                   repetitions: completed.repetitions,
                   onDone: () {
                     ref.read(selectedMissionProvider.notifier).clear();
-                    context.go(AppRoutes.murajaah);
+                    context.go(AppRoutes.dashboard);
                   },
                 );
               }
@@ -403,7 +403,7 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
     );
     if (leave == true && context.mounted) {
       ref.read(selectedMissionProvider.notifier).clear();
-      context.go(AppRoutes.missions);
+      context.go(AppRoutes.dashboard);
       ref.invalidate(hafazanFlowControllerProvider);
     }
   }
@@ -501,7 +501,7 @@ class _ResultView extends StatelessWidget {
             ),
             const SizedBox(height: HifzuSpacing.lg),
             HifzuButton.primary(
-              label: 'Lihat Senarai Hafalan',
+              label: 'Selesai',
               onPressed: onDone,
               icon: const Icon(Icons.menu_book_rounded),
             ),

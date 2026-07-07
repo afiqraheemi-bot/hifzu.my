@@ -125,6 +125,28 @@ void main() {
     expect(find.text('Ayah 1'), findsOneWidget);
     expect(find.text('mutalaah'), findsOneWidget);
   });
+
+  testWidgets('Mutalaah reader close exits directly to Home', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          surahAyahsProvider.overrideWith(
+            (ref, surah) async => const [
+              Ayah(id: 'ayah-1', number: 1, text: 'قُلْ هُوَ ٱللَّهُ أَحَدٌ'),
+            ],
+          ),
+        ],
+        child: MaterialApp.router(routerConfig: _mutalaahLiveRouter()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Kembali ke Home'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dashboard Home'), findsOneWidget);
+    expect(find.byType(MutalaahReadPage), findsNothing);
+  });
 }
 
 GoRouter _mutalaahLiveRouter() {
@@ -155,6 +177,10 @@ GoRouter _mutalaahLiveRouter() {
             ),
           );
         },
+      ),
+      GoRoute(
+        path: AppRoutes.dashboard,
+        builder: (_, _) => const Scaffold(body: Text('Dashboard Home')),
       ),
     ],
   );

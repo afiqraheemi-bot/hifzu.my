@@ -189,6 +189,10 @@ Widget _buildPage({
             );
           },
         ),
+        GoRoute(
+          path: AppRoutes.dashboard,
+          builder: (_, _) => const Scaffold(body: Text('Dashboard Home')),
+        ),
       ],
     );
     return UncontrolledProviderScope(
@@ -281,6 +285,20 @@ void main() {
       find.widgetWithText(HifzuButton, 'Selesai semakan'),
     );
     expect(after.onPressed, isNotNull);
+  });
+
+  testWidgets('close exits Murajaah session directly to Home', (tester) async {
+    await tester.pumpWidget(_buildPage(liveRecitationEnabled: true));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Keluar'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Keluar').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dashboard Home'), findsOneWidget);
+    expect(find.byType(MurajaahSessionPage), findsNothing);
   });
 
   testWidgets(

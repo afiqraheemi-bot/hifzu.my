@@ -343,7 +343,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Sesi selesai'), findsOneWidget);
-      await tester.tap(find.text('Lihat Senarai Hafalan'));
+      await tester.tap(find.text('Selesai'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Teruskan perjalanan tahfiz'), findsOneWidget);
+      await tester.tap(find.text('Murajaah').last);
       await tester.pumpAndSettle();
 
       expect(find.text('An-Nas'), findsOneWidget);

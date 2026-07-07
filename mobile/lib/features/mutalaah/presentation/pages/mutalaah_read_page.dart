@@ -32,6 +32,11 @@ class MutalaahReadPage extends ConsumerWidget {
       appBar: AppBar(
         backgroundColor: HifzuPalette.cream,
         elevation: 0,
+        leading: IconButton(
+          tooltip: 'Kembali ke Home',
+          icon: const Icon(Icons.close_rounded),
+          onPressed: () => context.go(AppRoutes.dashboard),
+        ),
         title: resolvedSurah == null
             ? const Text('Al-Quran')
             : QuranText(

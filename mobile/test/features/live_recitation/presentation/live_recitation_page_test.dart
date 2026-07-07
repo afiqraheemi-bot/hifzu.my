@@ -179,25 +179,31 @@ void main() {
     expect(find.text('هُوَ'), findsOneWidget);
   });
 
-  testWidgets('Selesai still exits normally', (tester) async {
+  testWidgets('top-left close exits live session directly to Home', (
+    tester,
+  ) async {
     final harness = _WidgetHarness();
     addTearDown(harness.dispose);
 
-    await tester.pumpWidget(
-      harness.wrap(
-        Builder(
-          builder: (context) {
-            return TextButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const _TestLivePage()),
-              ),
-              child: const Text('Open live recitation'),
-            );
-          },
-        ),
-      ),
+    await tester.pumpWidget(harness.wrapWithHomeRoute(const _TestLivePage()));
+    await tester.pump();
+    await harness.socket.listenerReady;
+
+    await tester.tap(
+      find.widgetWithIcon(IconButton, Icons.close_rounded).first,
     );
-    await tester.tap(find.text('Open live recitation'));
+    await _flushMicrotasks();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dashboard Home'), findsOneWidget);
+    expect(find.byType(LiveRecitationPage), findsNothing);
+  });
+
+  testWidgets('Selesai exits live result directly to Home', (tester) async {
+    final harness = _WidgetHarness();
+    addTearDown(harness.dispose);
+
+    await tester.pumpWidget(harness.wrapWithHomeRoute(const _TestLivePage()));
     await tester.pump();
     await harness.socket.listenerReady;
 
@@ -210,7 +216,7 @@ void main() {
     await _tapButtonByLabel(tester, 'Selesai');
     await tester.pumpAndSettle();
 
-    expect(find.text('Open live recitation'), findsOneWidget);
+    expect(find.text('Dashboard Home'), findsOneWidget);
     expect(find.byType(LiveRecitationPage), findsNothing);
   });
 
@@ -450,6 +456,23 @@ class _WidgetHarness {
     return UncontrolledProviderScope(
       container: container,
       child: MaterialApp(home: child),
+    );
+  }
+
+  Widget wrapWithHomeRoute(Widget child) {
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => child),
+        GoRoute(
+          path: AppRoutes.dashboard,
+          builder: (_, _) => const Scaffold(body: Text('Dashboard Home')),
+        ),
+      ],
+    );
+    return UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp.router(routerConfig: router),
     );
   }
 

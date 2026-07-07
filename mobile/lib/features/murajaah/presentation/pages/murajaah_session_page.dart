@@ -34,7 +34,7 @@ class _MurajaahSessionPageState extends ConsumerState<MurajaahSessionPage> {
     final flow = ref.read(murajaahFlowControllerProvider);
     if (flow.asData?.value.completedSessions != null) {
       ref.invalidate(murajaahFlowControllerProvider);
-      context.go(AppRoutes.murajaah);
+      context.go(AppRoutes.dashboard);
       return;
     }
     final leave = await showHifzuDialog<bool>(
@@ -51,7 +51,7 @@ class _MurajaahSessionPageState extends ConsumerState<MurajaahSessionPage> {
     );
     if (leave == true && mounted) {
       ref.invalidate(murajaahFlowControllerProvider);
-      context.go(AppRoutes.murajaah);
+      context.go(AppRoutes.dashboard);
     }
   }
 
@@ -155,7 +155,7 @@ class _MurajaahSessionPageState extends ConsumerState<MurajaahSessionPage> {
                   repetitions: value.totalRepetitions,
                   onDone: () {
                     ref.invalidate(murajaahFlowControllerProvider);
-                    context.go(AppRoutes.murajaah);
+                    context.go(AppRoutes.dashboard);
                   },
                 );
               }

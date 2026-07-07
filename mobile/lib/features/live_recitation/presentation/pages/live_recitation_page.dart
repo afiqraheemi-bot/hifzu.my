@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
@@ -78,6 +80,11 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
       appBar: AppBar(
         backgroundColor: HifzuPalette.cream,
         elevation: 0,
+        leading: IconButton(
+          tooltip: 'Kembali ke Home',
+          icon: const Icon(Icons.close_rounded),
+          onPressed: _exitToHome,
+        ),
         title: Text(title),
         centerTitle: true,
         actions: [
@@ -165,6 +172,7 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
                     session: session,
                     totalWords: _displayWords.length,
                     onRetry: () => _controller.restart(widget.targetText),
+                    onDone: _exitToHome,
                   ),
                 ],
 
@@ -188,6 +196,14 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _exitToHome() async {
+    await _controller
+        .stop()
+        .timeout(const Duration(milliseconds: 500), onTimeout: () {})
+        .catchError((_) {});
+    if (mounted) context.go(AppRoutes.dashboard);
   }
 }
 
@@ -311,11 +327,13 @@ class _ResultCard extends StatelessWidget {
     required this.session,
     required this.totalWords,
     required this.onRetry,
+    required this.onDone,
   });
 
   final LiveRecitationSession session;
   final int totalWords;
   final VoidCallback onRetry;
+  final VoidCallback onDone;
 
   @override
   Widget build(BuildContext context) {
@@ -372,10 +390,7 @@ class _ResultCard extends StatelessWidget {
           const SizedBox(height: HifzuSpacing.lg),
           HifzuButton.primary(label: 'Ulang Bacaan', onPressed: onRetry),
           const SizedBox(height: HifzuSpacing.sm),
-          HifzuButton.outline(
-            label: 'Selesai',
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
+          HifzuButton.outline(label: 'Selesai', onPressed: onDone),
         ],
       ),
     );

@@ -276,6 +276,10 @@ Widget _buildPage(
             );
           },
         ),
+        GoRoute(
+          path: AppRoutes.dashboard,
+          builder: (_, _) => const Scaffold(body: Text('Dashboard Home')),
+        ),
       ],
     );
     return ProviderScope(
@@ -753,5 +757,22 @@ void main() {
 
     expect(find.text('Selesai Hafazan'), findsOneWidget);
     expect(find.text('Ayat seterusnya'), findsNothing);
+  });
+
+  testWidgets('close exits Hafazan session directly to Home', (tester) async {
+    final fakePlayer = _FakeAudioPlayer();
+    await tester.pumpWidget(
+      _buildPage(fakePlayer, _twoAyahState, liveRecitationEnabled: true),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Keluar'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Keluar').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dashboard Home'), findsOneWidget);
+    expect(find.byType(HafazanPage), findsNothing);
   });
 }
