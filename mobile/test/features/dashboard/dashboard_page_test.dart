@@ -166,7 +166,7 @@ void main() {
         isNull,
         reason: '$label should not start with selected purple styling.',
       );
-      expect(decoration.color, HifzuPalette.surfaceAlt);
+      expect(decoration.color, HifzuPalette.surface);
     }
 
     for (final label in engineLabels) {
@@ -186,7 +186,7 @@ void main() {
       for (final other in engineLabels.where((engine) => engine != label)) {
         expect(
           _engineCardDecoration(tester, other).color,
-          HifzuPalette.surfaceAlt,
+          HifzuPalette.surface,
           reason: '$other should remain neutral while $label is pressed.',
         );
       }

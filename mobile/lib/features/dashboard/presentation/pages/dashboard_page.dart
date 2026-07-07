@@ -86,12 +86,12 @@ class _DashboardContent extends ConsumerWidget {
                 const SizedBox(height: HifzuSpacing.xxl),
               ],
               _DashboardGreeting(studentName: studentName),
-              const SizedBox(height: HifzuSpacing.xxl),
+              const SizedBox(height: HifzuSpacing.xl),
               const _DashboardSectionLabel(
                 title: 'Mod pembelajaran',
                 subtitle: 'Pilih cara belajar yang sesuai untuk hari ini.',
               ),
-              const SizedBox(height: HifzuSpacing.md),
+              const SizedBox(height: HifzuSpacing.sm),
               const _EngineGrid(),
               const SizedBox(height: HifzuSpacing.xxxl),
               _SecondaryInfoSection(
@@ -149,6 +149,7 @@ class _DashboardGreeting extends StatelessWidget {
         Text(
           'Assalamualaikum, $name',
           style: HifzuTypography.titleLarge.copyWith(
+            fontSize: 18,
             color: HifzuPalette.ink,
             fontWeight: FontWeight.w600,
             letterSpacing: -0.2,
@@ -195,90 +196,100 @@ class _ResumeSummaryRow extends ConsumerWidget {
         : 'Pilih sasaran untuk hari ini';
     final cta = hasMission ? 'Sambung →' : 'Cipta misi →';
 
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(HifzuRadii.lg),
-      child: InkWell(
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: HifzuPalette.surface,
         borderRadius: BorderRadius.circular(HifzuRadii.lg),
-        onTap: () {
-          if (hasMission) {
-            ref.read(selectedMissionProvider.notifier).select(mission!);
-            context.push(AppRoutes.hafazan);
-          } else {
-            context.push(AppRoutes.createMission);
-          }
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: HifzuSpacing.lg,
-            vertical: HifzuSpacing.md,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: HifzuPalette.softPurple,
-                  borderRadius: BorderRadius.circular(HifzuRadii.sm),
+        border: Border.all(
+          color: HifzuPalette.border.withValues(alpha: 0.45),
+        ),
+        boxShadow: HifzuPalette.shadowCard,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(HifzuRadii.lg),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(HifzuRadii.lg),
+          onTap: () {
+            if (hasMission) {
+              ref.read(selectedMissionProvider.notifier).select(mission!);
+              context.push(AppRoutes.hafazan);
+            } else {
+              context.push(AppRoutes.createMission);
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: HifzuSpacing.lg,
+              vertical: HifzuSpacing.md,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: HifzuPalette.softPurple,
+                    borderRadius: BorderRadius.circular(HifzuRadii.sm),
+                  ),
+                  child: const Icon(
+                    Icons.play_arrow_rounded,
+                    color: HifzuPalette.deepPurple,
+                    size: 17,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.play_arrow_rounded,
-                  color: HifzuPalette.deepPurple,
-                  size: 17,
-                ),
-              ),
-              const SizedBox(width: HifzuSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Sambung sesi terakhir',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: HifzuTypography.labelMedium.copyWith(
-                        color: HifzuPalette.muted,
-                        fontWeight: FontWeight.w500,
+                const SizedBox(width: HifzuSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Sambung sesi terakhir',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: HifzuTypography.labelMedium.copyWith(
+                          color: HifzuPalette.muted,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: HifzuSpacing.xs),
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: HifzuTypography.bodyMedium.copyWith(
-                        color: HifzuPalette.ink,
-                        fontWeight: FontWeight.w500,
-                        height: 1.35,
+                      const SizedBox(height: HifzuSpacing.xs),
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: HifzuTypography.bodyMedium.copyWith(
+                          color: HifzuPalette.ink,
+                          fontWeight: FontWeight.w500,
+                          height: 1.35,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: HifzuTypography.labelMedium.copyWith(
-                        color: HifzuPalette.muted,
-                        fontWeight: FontWeight.w400,
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: HifzuTypography.labelMedium.copyWith(
+                          color: HifzuPalette.muted,
+                          fontWeight: FontWeight.w400,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: HifzuSpacing.sm),
-              Text(
-                cta,
-                maxLines: 1,
-                overflow: TextOverflow.fade,
-                softWrap: false,
-                textAlign: TextAlign.end,
-                style: HifzuTypography.labelLarge.copyWith(
-                  color: HifzuPalette.deepPurple,
-                  fontWeight: FontWeight.w600,
+                const SizedBox(width: HifzuSpacing.sm),
+                Text(
+                  cta,
+                  maxLines: 1,
+                  overflow: TextOverflow.fade,
+                  softWrap: false,
+                  textAlign: TextAlign.end,
+                  style: HifzuTypography.labelLarge.copyWith(
+                    color: HifzuPalette.deepPurple,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -299,14 +310,14 @@ class _EngineGrid extends StatelessWidget {
           icon: Icons.menu_book_rounded,
           onTap: () => context.push(AppRoutes.mutalaah),
         ),
-        const SizedBox(height: HifzuSpacing.md),
+        const SizedBox(height: HifzuSpacing.sm),
         _EngineCard(
           title: 'Hafazan',
           subtitle: 'Hafal sabak baharu',
           icon: Icons.auto_stories_rounded,
           onTap: () => context.go(AppRoutes.missions),
         ),
-        const SizedBox(height: HifzuSpacing.md),
+        const SizedBox(height: HifzuSpacing.sm),
         _EngineCard(
           title: 'Murajaah',
           subtitle: 'Ulang hafalan terdahulu',
@@ -314,44 +325,6 @@ class _EngineGrid extends StatelessWidget {
           onTap: () => context.go(AppRoutes.murajaah),
         ),
       ],
-    );
-  }
-}
-
-class _SoftTileDecoration extends StatelessWidget {
-  const _SoftTileDecoration({
-    this.containerKey,
-    required this.highlighted,
-    required this.focused,
-    required this.child,
-  });
-
-  final Key? containerKey;
-  final bool highlighted;
-  final bool focused;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      key: containerKey,
-      duration: HifzuMotion.micro,
-      curve: HifzuMotion.enter,
-      padding: const EdgeInsets.symmetric(
-        horizontal: HifzuSpacing.lg,
-        vertical: HifzuSpacing.md,
-      ),
-      decoration: BoxDecoration(
-        color: highlighted ? HifzuPalette.softPurple : HifzuPalette.surfaceAlt,
-        borderRadius: BorderRadius.circular(HifzuRadii.xl),
-        border: Border.all(
-          color: highlighted
-              ? HifzuPalette.lavender
-              : HifzuPalette.border.withValues(alpha: 0.45),
-          width: focused ? 1.5 : 1,
-        ),
-      ),
-      child: child,
     );
   }
 }
@@ -394,87 +367,104 @@ class _EngineCardState extends State<_EngineCard> {
   Widget build(BuildContext context) {
     final highlighted = _highlighted;
     final titleColor = highlighted ? HifzuPalette.deepPurple : HifzuPalette.ink;
-    final subtitleColor = highlighted
-        ? HifzuPalette.deepPurple
-        : HifzuPalette.muted;
-    final iconColor = highlighted
-        ? HifzuPalette.deepPurple
-        : HifzuPalette.muted;
-    final iconBackground = highlighted
-        ? HifzuPalette.lavender
-        : HifzuPalette.surface;
-    final radius = BorderRadius.circular(HifzuRadii.xl);
+    final subtitleColor =
+        highlighted ? HifzuPalette.deepPurple : HifzuPalette.muted;
+    final iconColor =
+        highlighted ? HifzuPalette.deepPurple : HifzuPalette.muted;
+    // softPurple (brand-tinted) at rest; lavender (deeper tint) when active
+    final iconBackground =
+        highlighted ? HifzuPalette.lavender : HifzuPalette.softPurple;
+    final radius = BorderRadius.circular(HifzuRadii.lg);
 
-    return FocusableActionDetector(
-      shortcuts: const {
-        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
-      },
-      actions: {
-        ActivateIntent: CallbackAction<ActivateIntent>(
-          onInvoke: (_) {
-            _handleTap();
-            return null;
-          },
+    // Decoration lives outside Material so boxShadow is not clipped by the
+    // Material clip that contains the InkWell ripple.
+    return AnimatedContainer(
+      key: ValueKey('dashboard-engine-card-${widget.title}'),
+      duration: HifzuMotion.micro,
+      curve: HifzuMotion.enter,
+      decoration: BoxDecoration(
+        color: highlighted ? HifzuPalette.softPurple : HifzuPalette.surface,
+        borderRadius: radius,
+        border: Border.all(
+          color: highlighted
+              ? HifzuPalette.lavender
+              : HifzuPalette.border.withValues(alpha: 0.45),
+          width: _focused ? 1.5 : 1,
         ),
-      },
-      mouseCursor: SystemMouseCursors.click,
-      onShowHoverHighlight: (value) => setState(() => _hovered = value),
-      onShowFocusHighlight: (value) => setState(() => _focused = value),
-      child: Semantics(
-        button: true,
-        label: widget.title,
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: radius,
-          child: InkWell(
-            onTap: _handleTap,
-            onTapDown: (_) => setState(() => _pressed = true),
-            onTapCancel: () => setState(() => _pressed = false),
+        boxShadow: highlighted ? null : HifzuPalette.shadowCard,
+      ),
+      child: FocusableActionDetector(
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+        },
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              _handleTap();
+              return null;
+            },
+          ),
+        },
+        mouseCursor: SystemMouseCursors.click,
+        onShowHoverHighlight: (value) => setState(() => _hovered = value),
+        onShowFocusHighlight: (value) => setState(() => _focused = value),
+        child: Semantics(
+          button: true,
+          label: widget.title,
+          child: Material(
+            color: Colors.transparent,
             borderRadius: radius,
-            child: _SoftTileDecoration(
-              containerKey: ValueKey('dashboard-engine-card-${widget.title}'),
-              highlighted: highlighted,
-              focused: _focused,
-              child: Row(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: iconBackground,
-                      borderRadius: BorderRadius.circular(HifzuRadii.sm),
+            child: InkWell(
+              onTap: _handleTap,
+              onTapDown: (_) => setState(() => _pressed = true),
+              onTapCancel: () => setState(() => _pressed = false),
+              borderRadius: radius,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: HifzuSpacing.lg,
+                  vertical: HifzuSpacing.md,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: iconBackground,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(widget.icon, color: iconColor, size: 14),
                     ),
-                    child: Icon(widget.icon, color: iconColor, size: 16),
-                  ),
-                  const SizedBox(width: HifzuSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.title,
-                          style: HifzuTypography.titleMedium.copyWith(
-                            color: titleColor,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.1,
+                    const SizedBox(width: HifzuSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.title,
+                            style: HifzuTypography.titleMedium.copyWith(
+                              color: titleColor,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.1,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: HifzuSpacing.xs),
-                        Text(
-                          widget.subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: HifzuTypography.bodyMedium.copyWith(
-                            color: subtitleColor,
-                            fontWeight: FontWeight.w400,
-                            height: 1.35,
+                          const SizedBox(height: HifzuSpacing.xs),
+                          Text(
+                            widget.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: HifzuTypography.bodyMedium.copyWith(
+                              color: subtitleColor,
+                              fontWeight: FontWeight.w400,
+                              height: 1.35,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -514,13 +504,13 @@ class _SecondaryInfoSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _DashboardSectionLabel(title: 'Ringkasan'),
-        const SizedBox(height: HifzuSpacing.md),
+        const _DashboardSectionLabel(title: 'Ringkasan', secondary: true),
+        const SizedBox(height: HifzuSpacing.sm),
         _ResumeSummaryRow(mission: mission),
-        const SizedBox(height: HifzuSpacing.md),
+        const SizedBox(height: HifzuSpacing.sm),
         _SummaryMetrics(
           metrics: [
-            _InfoMetric(label: 'Sasaran', value: targetText),
+            _InfoMetric(label: 'Sasaran', value: targetText, primary: true),
             _InfoMetric(
               label: 'Streak',
               value: '${summary?.currentStreak ?? 0} hari',
@@ -537,10 +527,16 @@ class _SecondaryInfoSection extends StatelessWidget {
 }
 
 class _InfoMetric {
-  const _InfoMetric({required this.label, required this.value});
+  const _InfoMetric({
+    required this.label,
+    required this.value,
+    this.primary = false,
+  });
 
   final String label;
   final String value;
+  // Primary metrics receive more visual weight (larger padding, bolder value).
+  final bool primary;
 }
 
 class _SummaryMetrics extends StatelessWidget {
@@ -559,7 +555,11 @@ class _SummaryMetrics extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (var index = 0; index < metrics.length; index++) ...[
-                Expanded(child: _InfoMetricTile(metric: metrics[index])),
+                // Primary metric gets double the flex so it visually leads.
+                Expanded(
+                  flex: metrics[index].primary ? 2 : 1,
+                  child: _InfoMetricTile(metric: metrics[index]),
+                ),
                 if (index != metrics.length - 1)
                   const SizedBox(width: HifzuSpacing.sm),
               ],
@@ -588,15 +588,20 @@ class _InfoMetricTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final primary = metric.primary;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: HifzuPalette.surfaceAlt,
-        borderRadius: BorderRadius.circular(HifzuRadii.lg),
+        color: HifzuPalette.surface,
+        borderRadius: BorderRadius.circular(HifzuRadii.md),
+        border: Border.all(
+          color: HifzuPalette.border.withValues(alpha: 0.45),
+        ),
+        boxShadow: HifzuPalette.shadowCard,
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: HifzuSpacing.lg,
-          vertical: HifzuSpacing.md,
+        padding: EdgeInsets.symmetric(
+          horizontal: primary ? HifzuSpacing.lg : HifzuSpacing.md,
+          vertical: primary ? HifzuSpacing.md : HifzuSpacing.sm,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -618,7 +623,7 @@ class _InfoMetricTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: HifzuTypography.bodyMedium.copyWith(
                 color: HifzuPalette.ink,
-                fontWeight: FontWeight.w500,
+                fontWeight: primary ? FontWeight.w600 : FontWeight.w400,
                 height: 1.35,
               ),
             ),
@@ -630,10 +635,16 @@ class _InfoMetricTile extends StatelessWidget {
 }
 
 class _DashboardSectionLabel extends StatelessWidget {
-  const _DashboardSectionLabel({required this.title, this.subtitle});
+  const _DashboardSectionLabel({
+    required this.title,
+    this.subtitle,
+    this.secondary = false,
+  });
 
   final String title;
   final String? subtitle;
+  // Secondary labels (e.g. "Ringkasan") recede behind primary section titles.
+  final bool secondary;
 
   @override
   Widget build(BuildContext context) {
@@ -645,8 +656,8 @@ class _DashboardSectionLabel extends StatelessWidget {
         Text(
           title,
           style: HifzuTypography.titleMedium.copyWith(
-            color: HifzuPalette.ink,
-            fontWeight: FontWeight.w600,
+            color: secondary ? HifzuPalette.muted : HifzuPalette.ink,
+            fontWeight: secondary ? FontWeight.w500 : FontWeight.w600,
             letterSpacing: -0.1,
           ),
         ),
