@@ -11,7 +11,6 @@ import 'package:hifzu_mobile/core/theme/hifzu_motion.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_typography.dart';
-import 'package:hifzu_mobile/core/widgets/child_picker_sheet.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_logo.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_page.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/application/bank_hafazan_providers.dart';
@@ -37,7 +36,6 @@ class DashboardPage extends ConsumerWidget {
           : _DashboardContent(
               childId: childId,
               studentName: child?.name,
-              onSwitchStudent: () => showChildPickerSheet(context, ref),
               onOpenProfile: () => context.push(AppRoutes.profile),
             ),
     );
@@ -48,13 +46,11 @@ class _DashboardContent extends ConsumerWidget {
   const _DashboardContent({
     required this.childId,
     required this.studentName,
-    required this.onSwitchStudent,
     required this.onOpenProfile,
   });
 
   final String childId;
   final String? studentName;
-  final VoidCallback onSwitchStudent;
   final VoidCallback onOpenProfile;
 
   @override
@@ -82,7 +78,6 @@ class _DashboardContent extends ConsumerWidget {
             children: [
               _DashboardHeader(
                 studentName: studentName,
-                onSwitchStudent: onSwitchStudent,
                 onOpenProfile: onOpenProfile,
               ),
               const SizedBox(height: HifzuSpacing.lg),
@@ -113,12 +108,10 @@ class _DashboardContent extends ConsumerWidget {
 class _DashboardHeader extends StatelessWidget {
   const _DashboardHeader({
     required this.studentName,
-    required this.onSwitchStudent,
     required this.onOpenProfile,
   });
 
   final String? studentName;
-  final VoidCallback onSwitchStudent;
   final VoidCallback onOpenProfile;
 
   @override
@@ -131,14 +124,9 @@ class _DashboardHeader extends StatelessWidget {
         Flexible(
           child: Align(
             alignment: Alignment.centerRight,
-            child: _ChildSwitcherButton(
-              name: studentName,
-              onTap: onSwitchStudent,
-            ),
+            child: _ProfileHeaderChip(name: studentName, onTap: onOpenProfile),
           ),
         ),
-        const SizedBox(width: HifzuSpacing.sm),
-        _ProfileHeaderButton(name: studentName, onTap: onOpenProfile),
       ],
     );
   }
@@ -600,94 +588,78 @@ class _InstructionRow extends StatelessWidget {
   }
 }
 
-class _ChildSwitcherButton extends StatelessWidget {
-  const _ChildSwitcherButton({required this.name, required this.onTap});
+class _ProfileHeaderChip extends StatelessWidget {
+  const _ProfileHeaderChip({required this.name, required this.onTap});
 
   final String? name;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final label = _shortName(name ?? 'Profil');
+
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 176),
-      child: Material(
-        color: HifzuPalette.softPurple,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: HifzuPalette.border),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(22),
-          child: Container(
-            height: 40,
-            padding: const EdgeInsets.symmetric(
-              horizontal: HifzuSpacing.xs + 2,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                HifzuStudentAvatar(name: name ?? 'Pelajar', size: 24),
-                const SizedBox(width: HifzuSpacing.xs + 2),
-                Flexible(
-                  child: Text(
-                    name ?? 'Pelajar',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                      color: HifzuPalette.ink,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 2),
-                const Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: HifzuPalette.muted,
-                  size: 18,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ProfileHeaderButton extends StatelessWidget {
-  const _ProfileHeaderButton({required this.name, required this.onTap});
-
-  final String? name;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Profil',
-      child: Semantics(
-        button: true,
-        label: 'Buka profil',
-        child: Material(
-          color: HifzuPalette.softPurple,
-          shape: RoundedRectangleBorder(
+      constraints: const BoxConstraints(maxWidth: 184),
+      child: Tooltip(
+        message: 'Profil',
+        child: Semantics(
+          button: true,
+          label: 'Buka profil $label',
+          child: Material(
+            color: Colors.transparent,
             borderRadius: BorderRadius.circular(22),
-            side: const BorderSide(color: HifzuPalette.border),
-          ),
-          child: InkWell(
-            onTap: onTap,
-            customBorder: const CircleBorder(),
-            child: SizedBox(
-              width: 40,
-              height: 40,
-              child: Center(
-                child: HifzuStudentAvatar(name: name ?? 'Profil', size: 28),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(22),
+              child: Ink(
+                height: 44,
+                padding: const EdgeInsetsDirectional.only(
+                  start: HifzuSpacing.xs,
+                  end: HifzuSpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: HifzuPalette.softPurple,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: HifzuPalette.border),
+                  boxShadow: HifzuPalette.shadowCard,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    HifzuStudentAvatar(name: name ?? 'Profil', size: 36),
+                    const SizedBox(width: HifzuSpacing.sm),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: HifzuTypography.labelLarge.copyWith(
+                          color: HifzuPalette.ink,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: HifzuSpacing.xs),
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: HifzuPalette.muted,
+                      size: 18,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  String _shortName(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return 'Profil';
+    if (trimmed.characters.length <= 12) return trimmed;
+
+    return '${trimmed.characters.take(12).toString().trimRight()}…';
   }
 }

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/pwa/pwa_install_provider.dart';
 import 'package:hifzu_mobile/core/pwa/pwa_install_service.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
@@ -60,9 +62,11 @@ void main() {
 
       expect(find.byType(HifzuLogo), findsOneWidget);
       expect(find.byTooltip('Profil'), findsOneWidget);
-      expect(find.text(_longNameChild.name), findsOneWidget);
-      final switcherSize = tester.getSize(find.text(_longNameChild.name));
-      expect(switcherSize.height, lessThanOrEqualTo(20));
+      expect(find.byType(HifzuStudentAvatar), findsOneWidget);
+      expect(find.text(_longNameChild.name), findsNothing);
+      expect(find.text(_profileChipLabel(_longNameChild.name)), findsOneWidget);
+      final chipSize = tester.getSize(find.byTooltip('Profil'));
+      expect(chipSize.height, 44);
       expect(find.text('Teruskan perjalanan tahfiz'), findsOneWidget);
       expect(find.text('Mutalaah'), findsOneWidget);
       expect(find.text('Baca sambil melihat Mushaf'), findsOneWidget);
@@ -277,7 +281,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('student switcher opens sheet and updates selected student', (
+  testWidgets('profile chip is right aligned and opens profile route', (
     tester,
   ) async {
     await binding.setSurfaceSize(const Size(360, 820));
@@ -317,28 +321,38 @@ void main() {
     addTearDown(container.dispose);
     container.read(selectedChildProvider.notifier).select('child-1');
 
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (context, state) => const DashboardPage()),
+        GoRoute(
+          path: '/profile',
+          builder: (context, state) =>
+              const Scaffold(body: Text('Profil test')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: DashboardPage()),
+        child: MaterialApp.router(routerConfig: router),
       ),
     );
     await tester.pumpAndSettle();
 
     final logoLeft = tester.getTopLeft(find.byType(HifzuLogo)).dx;
-    final switcherLeft = tester.getTopLeft(find.text(_longNameChild.name)).dx;
-    final switcherRight = tester.getTopRight(find.text(_longNameChild.name)).dx;
-    expect(logoLeft, lessThan(switcherLeft));
-    expect(switcherRight, lessThanOrEqualTo(344));
+    final chipFinder = find.byTooltip('Profil');
+    final chipLeft = tester.getTopLeft(chipFinder).dx;
+    final chipRight = tester.getTopRight(chipFinder).dx;
+    expect(logoLeft, lessThan(chipLeft));
+    expect(chipRight, lessThanOrEqualTo(344));
+    expect(find.byType(HifzuStudentAvatar), findsOneWidget);
 
-    await tester.tap(find.text(_longNameChild.name));
+    await tester.tap(chipFinder);
     await tester.pumpAndSettle();
 
-    expect(find.text('Pilih Pelajar'), findsOneWidget);
-    await tester.tap(find.text(_secondChild.name));
-    await tester.pumpAndSettle();
-
-    expect(find.text(_secondChild.name), findsOneWidget);
+    expect(find.text('Profil test'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -537,6 +551,13 @@ final _multiSurahBankEntries = [
     nextRevisionAt: DateTime(2026, 6, 18),
   ),
 ];
+
+String _profileChipLabel(String value) {
+  final trimmed = value.trim();
+  if (trimmed.characters.length <= 12) return trimmed;
+
+  return '${trimmed.characters.take(12).toString().trimRight()}…';
+}
 
 class _FakePwaInstallService implements PwaInstallService {
   _FakePwaInstallService(this._state);
