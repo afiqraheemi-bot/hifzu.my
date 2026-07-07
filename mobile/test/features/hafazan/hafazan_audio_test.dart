@@ -290,7 +290,7 @@ Widget _buildPage(
 
   return ProviderScope(
     overrides: overrides,
-    child: const MaterialApp(home: HafazanPage()),
+    child: MaterialApp(home: HafazanPage(liveRecitationEnabled: liveRecitationEnabled)),
   );
 }
 

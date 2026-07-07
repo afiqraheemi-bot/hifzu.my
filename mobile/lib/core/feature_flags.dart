@@ -1,14 +1,12 @@
 /// HIFZU feature flags.
 ///
 /// Compile-time flags controlled via --dart-define.
-/// All flags default to OFF (false) for production safety.
-///
-/// Usage: flutter run --dart-define=FEATURE_LIVE_RECITATION=true
+/// Override via: flutter run --dart-define=FEATURE_LIVE_RECITATION=false
 abstract final class FeatureFlags {
   /// Realtime streaming recitation (Deepgram WebSocket pipeline).
-  /// OFF by default — enable during QA only.
+  /// ON by default — Live Recitation is the primary recitation engine.
   static const bool liveRecitation = bool.fromEnvironment(
     'FEATURE_LIVE_RECITATION',
-    defaultValue: false,
+    defaultValue: true,
   );
 }

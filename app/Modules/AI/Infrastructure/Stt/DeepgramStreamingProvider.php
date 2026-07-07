@@ -5,6 +5,7 @@ namespace App\Modules\AI\Infrastructure\Stt;
 use App\Modules\AI\Application\Contracts\StreamingSttProvider;
 use App\Modules\AI\Application\Data\LiveSttCredential;
 use App\Modules\AI\Application\Exceptions\SttProviderUnavailableException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Log;
 
@@ -39,12 +40,18 @@ class DeepgramStreamingProvider implements StreamingSttProvider
         $sampleRate = $this->resolvedSampleRate($options['sample_rate'] ?? null);
         $channels = $this->resolvedChannels($options['channels'] ?? null);
 
-        $response = $this->http
-            ->withHeader('Authorization', 'Token '.$apiKey)
-            ->withHeader('Content-Type', 'application/json')
-            ->post($this->authGrantEndpoint(), [
-                'ttl_seconds' => $ttl,
-            ]);
+        try {
+            $response = $this->http
+                ->withHeader('Authorization', 'Token '.$apiKey)
+                ->withHeader('Content-Type', 'application/json')
+                ->post($this->authGrantEndpoint(), [
+                    'ttl_seconds' => $ttl,
+                ]);
+        } catch (ConnectionException $e) {
+            throw new SttProviderUnavailableException(
+                'Could not reach Deepgram auth grant endpoint: '.$e->getMessage()
+            );
+        }
 
         if ($response->failed()) {
             Log::error('Deepgram auth grant failed', [

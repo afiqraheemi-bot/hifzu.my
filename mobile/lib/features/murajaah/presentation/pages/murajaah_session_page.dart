@@ -68,8 +68,15 @@ class _MurajaahSessionPageState extends ConsumerState<MurajaahSessionPage> {
           'mode': LiveRecitationMode.murajaah.name,
         },
       );
-      if (result == LiveRecitationPage.batchFallbackResult && mounted) {
+      if (!mounted) return;
+      if (result == LiveRecitationPage.batchFallbackResult) {
         _openBatchSemakBacaan(attempt);
+      } else if (result != null && result.startsWith('accuracy:')) {
+        final accuracy =
+            int.tryParse(result.substring('accuracy:'.length)) ?? 0;
+        ref
+            .read(murajaahFlowControllerProvider.notifier)
+            .markRecall(accuracy >= 75);
       }
       return;
     }

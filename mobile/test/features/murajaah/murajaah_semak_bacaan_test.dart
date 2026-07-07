@@ -203,7 +203,7 @@ Widget _buildPage({
 
   return UncontrolledProviderScope(
     container: container,
-    child: const MaterialApp(home: MurajaahSessionPage()),
+    child: MaterialApp(home: MurajaahSessionPage(liveRecitationEnabled: liveRecitationEnabled)),
   );
 }
 

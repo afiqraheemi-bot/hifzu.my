@@ -67,7 +67,7 @@ void main() {
           ),
         ],
         child: const MaterialApp(
-          home: MutalaahReadPage(surahId: 'surah-112', surah: _ikhlas),
+          home: MutalaahReadPage(surahId: 'surah-112', surah: _ikhlas, liveRecitationEnabled: false),
         ),
       ),
     );

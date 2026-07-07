@@ -199,11 +199,23 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
   }
 
   Future<void> _exitToHome() async {
+    final session = ref.read(liveRecitationControllerProvider);
     await _controller
         .stop()
         .timeout(const Duration(milliseconds: 500), onTimeout: () {})
         .catchError((_) {});
-    if (mounted) context.go(AppRoutes.dashboard);
+    if (!mounted) return;
+    if (widget.mode == LiveRecitationMode.murajaah &&
+        Navigator.of(context).canPop()) {
+      String? result;
+      if (session.isCompleted && _displayWords.isNotEmpty) {
+        final accuracy = session.correctWords * 100 ~/ _displayWords.length;
+        result = 'accuracy:$accuracy';
+      }
+      Navigator.of(context).pop(result);
+      return;
+    }
+    context.go(AppRoutes.dashboard);
   }
 }
 
