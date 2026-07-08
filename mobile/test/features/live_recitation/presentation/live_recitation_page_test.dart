@@ -199,6 +199,43 @@ void main() {
     expect(find.byType(LiveRecitationPage), findsNothing);
   });
 
+  testWidgets(
+    'top-left close with parent pops to parent, not dashboard',
+    (tester) async {
+      // BUG 2 regression: _exitToHome() was unconditionally doing context.go(dashboard).
+      // After fix: Navigator.pop() when canPop() is true, else go(dashboard).
+      final harness = _WidgetHarness();
+      addTearDown(harness.dispose);
+
+      await tester.pumpWidget(
+        harness.wrapWithPreviousRoute(
+          const LiveRecitationPage(
+            surahName: 'Al-Kawthar',
+            ayahNumber: 1,
+            targetText: 'إِنَّا أَعْطَيْنَـٰكَ ٱلْكَوْثَرَ',
+            mode: LiveRecitationMode.mutalaah,
+          ),
+          previousText: 'Mutalaah Ayah List',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open Live'));
+      await tester.pumpAndSettle(); // complete GoRouter navigation animation
+      await harness.socket.listenerReady;
+
+      await tester.tap(
+        find.widgetWithIcon(IconButton, Icons.close_rounded).first,
+      );
+      await _flushMicrotasks();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mutalaah Ayah List'), findsOneWidget);
+      expect(find.text('Dashboard Home'), findsNothing);
+      expect(find.byType(LiveRecitationPage), findsNothing);
+    },
+  );
+
   testWidgets('Selesai exits live result directly to Home', (tester) async {
     final harness = _WidgetHarness();
     addTearDown(harness.dispose);

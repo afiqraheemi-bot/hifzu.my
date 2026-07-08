@@ -81,7 +81,7 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
         backgroundColor: HifzuPalette.cream,
         elevation: 0,
         leading: IconButton(
-          tooltip: 'Kembali ke Home',
+          tooltip: 'Tutup',
           icon: const Icon(Icons.close_rounded),
           onPressed: _exitToHome,
         ),
@@ -201,6 +201,10 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
   Future<void> _exitToHome() async {
     await _stopLiveSession();
     if (!mounted) return;
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+      return;
+    }
     context.go(AppRoutes.dashboard);
   }
 

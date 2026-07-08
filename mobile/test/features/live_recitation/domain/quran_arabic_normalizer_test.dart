@@ -375,4 +375,53 @@ void main() {
       expect(tokens, isNot(contains('ۚ'))); // mark filtered
     });
   });
+
+  group('Al-Kawthar Ayah 1 — normalization regression (108:1)', () {
+    // إِنَّا أَعْطَيْنَـٰكَ ٱلْكَوْثَرَ
+    // Deepgram Nova-3 strips hamza and diacritics. Each Uthmani word must
+    // normalize to the same form as its Deepgram-style equivalent.
+
+    test('إِنَّا normalizes to انا', () {
+      expect(
+        QuranArabicNormalizer.normalizeForComparison('إِنَّا'),
+        'انا',
+      );
+    });
+
+    test('أَعْطَيْنَـٰكَ with tatweel + dagger-alif normalizes to اعطيناك', () {
+      // tatweel ـ removed → dagger alif ٰ → ا → strip harakat → unify أ→ا
+      expect(
+        QuranArabicNormalizer.normalizeForComparison('أَعْطَيْنَـٰكَ'),
+        'اعطيناك',
+      );
+    });
+
+    test('ٱلْكَوْثَرَ (Alef Wasla form) normalizes to الكوثر', () {
+      expect(
+        QuranArabicNormalizer.normalizeForComparison('ٱلْكَوْثَرَ'),
+        'الكوثر',
+      );
+    });
+
+    test('full ayah tokenizes to exactly 3 words: [انا, اعطيناك, الكوثر]', () {
+      expect(
+        QuranArabicNormalizer.tokenize('إِنَّا أَعْطَيْنَـٰكَ ٱلْكَوْثَرَ'),
+        ['انا', 'اعطيناك', 'الكوثر'],
+      );
+    });
+
+    test('single wrong last letter does not match — الكوثز ≠ الكوثر', () {
+      expect(
+        QuranArabicNormalizer.normalizeForComparison('الكوثز'),
+        isNot(equals(QuranArabicNormalizer.normalizeForComparison('الكوثر'))),
+      );
+    });
+
+    test('single wrong letter does not match — انب ≠ انا', () {
+      expect(
+        QuranArabicNormalizer.normalizeForComparison('انب'),
+        isNot(equals(QuranArabicNormalizer.normalizeForComparison('انا'))),
+      );
+    });
+  });
 }

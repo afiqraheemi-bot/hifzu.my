@@ -258,7 +258,7 @@ class QuranWordSequencer {
         return _SplitPhraseDecision.waiting;
       }
 
-      if (candidate == expectedNorm && _splitPhraseBuffer.length < 3) {
+      if (candidate == expectedNorm) {
         _splitPhraseBuffer.add(word);
         final combinedWord = _combinedSplitPhraseWord();
         _clearSplitPhraseBuffer();

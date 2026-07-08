@@ -436,6 +436,76 @@ void main() {
           expect(harness.haptics.mismatchCount, 1);
         },
       );
+
+      test('Al-Kawthar ayah 1 correct reading completes cleanly', () async {
+        // P0 regression: this ayah was getting stuck mid-session.
+        // إِنَّا→انا, أَعْطَيْنَـٰكَ→اعطيناك (tatweel+dagger-alif), ٱلْكَوْثَرَ→الكوثر
+        final harness = _Harness();
+        addTearDown(harness.dispose);
+
+        await harness.start('إِنَّا أَعْطَيْنَـٰكَ ٱلْكَوْثَرَ');
+        harness.emitFinalWords(['انا', 'اعطيناك', 'الكوثر']);
+        await _flush();
+
+        final session = harness.container.read(liveRecitationControllerProvider);
+        expect(session.status, LiveRecitationStatus.completed);
+        expect(session.wordPointer, 3);
+        expect(
+          session.matchResults.map((r) => r.type),
+          everyElement(WordMatchType.match),
+        );
+        expect(harness.haptics.mismatchCount, 0);
+      });
+
+      test(
+        'Al-Kawthar ayah 1 — wrong last letter rejected, ayah not completed',
+        () async {
+          final harness = _Harness();
+          addTearDown(harness.dispose);
+
+          await harness.start('إِنَّا أَعْطَيْنَـٰكَ ٱلْكَوْثَرَ');
+          // الكوثز has ز in final position instead of ر
+          harness.emitFinalWords(['انا', 'اعطيناك', 'الكوثز']);
+          await _flush();
+
+          final session = harness.container.read(
+            liveRecitationControllerProvider,
+          );
+          expect(session.status, LiveRecitationStatus.listening);
+          expect(session.wordPointer, 2);
+          expect(session.matchResults[0].type, WordMatchType.match);
+          expect(session.matchResults[1].type, WordMatchType.match);
+          expect(session.matchResults[2].type, WordMatchType.mismatch);
+          expect(harness.haptics.mismatchCount, 1);
+        },
+      );
+
+      test(
+        'Al-Kawthar ayah 1 — completes only on final word, not before',
+        () async {
+          final harness = _Harness();
+          addTearDown(harness.dispose);
+
+          await harness.start('إِنَّا أَعْطَيْنَـٰكَ ٱلْكَوْثَرَ');
+
+          harness.emitFinalWords(['انا', 'اعطيناك']);
+          await _flush();
+          expect(
+            harness.container.read(liveRecitationControllerProvider).status,
+            LiveRecitationStatus.listening,
+          );
+
+          // Use explicit later timestamps: endMs=1050 > _lastProcessedWordEndMs=650
+          harness.socket.emitWordData([
+            {'word': 'الكوثر', 'start': 0.8, 'end': 1.05, 'confidence': 0.93},
+          ], isFinal: true);
+          await _flush();
+          expect(
+            harness.container.read(liveRecitationControllerProvider).status,
+            LiveRecitationStatus.completed,
+          );
+        },
+      );
     });
   });
 }
