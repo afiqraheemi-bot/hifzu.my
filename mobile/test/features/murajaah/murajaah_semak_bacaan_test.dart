@@ -11,6 +11,7 @@ import 'package:hifzu_mobile/features/ai_recitation/data/repositories/recitation
 import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_assessment.dart';
 import 'package:hifzu_mobile/features/ai_recitation/domain/repositories/recitation_assessment_repository.dart';
 import 'package:hifzu_mobile/features/child/application/child_providers.dart';
+import 'package:hifzu_mobile/features/live_recitation/presentation/pages/live_recitation_page.dart';
 import 'package:hifzu_mobile/features/murajaah/data/repositories/murajaah_repository_impl.dart';
 import 'package:hifzu_mobile/features/murajaah/domain/entities/murajaah_due_entry.dart';
 import 'package:hifzu_mobile/features/murajaah/domain/entities/revision_session.dart';
@@ -145,7 +146,8 @@ Widget _buildPage({
   _FakeMurajaahRepository? murajaahRepo,
   ArabicSpeechRecognizer? speechRecognizer,
   RecitationAssessmentRepository? assessmentRepo,
-  bool liveRecitationEnabled = false,
+  bool liveRecitationEnabled = true, // matches production default (FeatureFlags.liveRecitation = true)
+  String? livePopsWithResult, // when set, fake live route immediately pops with this result
 }) {
   final repo = murajaahRepo ?? _FakeMurajaahRepository();
   final container = ProviderContainer(
@@ -174,7 +176,13 @@ Widget _buildPage({
         ),
         GoRoute(
           path: AppRoutes.liveRecitation,
-          builder: (_, state) {
+          builder: (context, state) {
+            if (livePopsWithResult != null) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (context.mounted) context.pop(livePopsWithResult);
+              });
+              return const SizedBox.shrink();
+            }
             final extra = state.extra as Map<String, dynamic>;
             return Scaffold(
               body: Column(
@@ -203,7 +211,9 @@ Widget _buildPage({
 
   return UncontrolledProviderScope(
     container: container,
-    child: MaterialApp(home: MurajaahSessionPage(liveRecitationEnabled: liveRecitationEnabled)),
+    child: MaterialApp(
+      home: MurajaahSessionPage(liveRecitationEnabled: false),
+    ),
   );
 }
 
@@ -226,7 +236,7 @@ void main() {
   });
 
   testWidgets('tapping Semak Bacaan opens the recording sheet', (tester) async {
-    await tester.pumpWidget(_buildPage());
+    await tester.pumpWidget(_buildPage(liveRecitationEnabled: false));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(HifzuButton, 'Semak Bacaan'));
@@ -254,7 +264,7 @@ void main() {
   );
 
   testWidgets('sheet shows correct surah name and ayah number', (tester) async {
-    await tester.pumpWidget(_buildPage());
+    await tester.pumpWidget(_buildPage(liveRecitationEnabled: false));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(HifzuButton, 'Semak Bacaan'));
@@ -307,7 +317,7 @@ void main() {
       // Regression: target ayah must be rendered through QuranText (Amiri Quran,
       // letterSpacing 0.0) not a plain Text — plain Text inherits Poppins letter
       // spacing which breaks GPOS mark positioning for Uthmani combining marks.
-      await tester.pumpWidget(_buildPage());
+      await tester.pumpWidget(_buildPage(liveRecitationEnabled: false));
       await tester.pumpAndSettle();
 
       await tester.tap(find.widgetWithText(HifzuButton, 'Semak Bacaan'));
@@ -337,6 +347,7 @@ void main() {
     );
     await tester.pumpWidget(
       _buildPage(
+        liveRecitationEnabled: false,
         speechRecognizer: _FakeSpeechRecognizer('قُلۡ هُوَ ٱللَّهُ أَحَدٌ'),
         assessmentRepo: assessmentRepo,
       ),
@@ -366,4 +377,92 @@ void main() {
     );
     expect(needsWorkButtons, isNotEmpty);
   });
+
+  testWidgets(
+    'Semak Bacaan uses Live Recitation as primary — batch sheet is not shown',
+    (tester) async {
+      // liveRecitationEnabled defaults to true; verify Live Recitation is primary.
+      await tester.pumpWidget(_buildPage());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(HifzuButton, 'Semak Bacaan'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Live Recitation Route'), findsOneWidget);
+      expect(find.text('murajaah'), findsOneWidget);
+      expect(find.text('Mula Rakam'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'live accuracy >= 75 auto-marks recall true and enables advance button',
+    (tester) async {
+      await tester.pumpWidget(
+        _buildPage(livePopsWithResult: 'accuracy:80'),
+      );
+      await tester.pumpAndSettle();
+
+      // Advance button is disabled before recall is marked.
+      expect(
+        tester
+            .widget<HifzuButton>(
+              find.widgetWithText(HifzuButton, 'Selesai semakan'),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      await tester.tap(find.widgetWithText(HifzuButton, 'Semak Bacaan'));
+      await tester.pumpAndSettle(); // live route auto-pops with 'accuracy:80'
+
+      // markRecall(true) was called (80 >= 75) → advance button enabled.
+      expect(
+        tester
+            .widget<HifzuButton>(
+              find.widgetWithText(HifzuButton, 'Selesai semakan'),
+            )
+            .onPressed,
+        isNotNull,
+      );
+    },
+  );
+
+  testWidgets(
+    'live accuracy < 75 does NOT auto-mark recall — advance button stays disabled',
+    (tester) async {
+      await tester.pumpWidget(
+        _buildPage(livePopsWithResult: 'accuracy:50'),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(HifzuButton, 'Semak Bacaan'));
+      await tester.pumpAndSettle(); // live route auto-pops with 'accuracy:50'
+
+      // markRecall was NOT called (50 < 75) → user must decide via manual buttons.
+      expect(
+        tester
+            .widget<HifzuButton>(
+              find.widgetWithText(HifzuButton, 'Selesai semakan'),
+            )
+            .onPressed,
+        isNull,
+      );
+    },
+  );
+
+  testWidgets(
+    'live fallback result opens batch Semak Bacaan sheet',
+    (tester) async {
+      await tester.pumpWidget(
+        _buildPage(livePopsWithResult: LiveRecitationPage.batchFallbackResult),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(HifzuButton, 'Semak Bacaan'));
+      await tester.pumpAndSettle(); // live pops with 'batch_fallback'
+
+      // _openBatchSemakBacaan should have been called — sheet shows recording UI.
+      expect(find.text('Mula Rakam'), findsOneWidget);
+    },
+  );
 }

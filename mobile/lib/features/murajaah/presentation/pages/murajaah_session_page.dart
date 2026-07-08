@@ -74,9 +74,10 @@ class _MurajaahSessionPageState extends ConsumerState<MurajaahSessionPage> {
       } else if (result != null && result.startsWith('accuracy:')) {
         final accuracy =
             int.tryParse(result.substring('accuracy:'.length)) ?? 0;
-        ref
-            .read(murajaahFlowControllerProvider.notifier)
-            .markRecall(accuracy >= 75);
+        if (accuracy >= 75) {
+          ref.read(murajaahFlowControllerProvider.notifier).markRecall(true);
+        }
+        // accuracy < 75: leave the decision to the user via manual recall buttons
       }
       return;
     }
