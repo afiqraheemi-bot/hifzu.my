@@ -86,13 +86,16 @@ class _DashboardContent extends ConsumerWidget {
                 const SizedBox(height: HifzuSpacing.xxl),
               ],
               _DashboardGreeting(studentName: studentName),
-              const SizedBox(height: HifzuSpacing.xl),
+              const SizedBox(height: HifzuSpacing.xxl),
               const _DashboardSectionLabel(
                 title: 'Mod pembelajaran',
                 subtitle: 'Pilih cara belajar yang sesuai untuk hari ini.',
               ),
-              const SizedBox(height: HifzuSpacing.sm),
-              const _EngineGrid(),
+              const SizedBox(height: HifzuSpacing.md),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: HifzuSpacing.sm),
+                child: _EngineGrid(),
+              ),
               const SizedBox(height: HifzuSpacing.xxxl),
               _SecondaryInfoSection(
                 summary: summary,
@@ -197,19 +200,22 @@ class _ResumeSummaryRow extends ConsumerWidget {
     final cta = hasMission ? 'Sambung →' : 'Cipta misi →';
 
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: HifzuPalette.surface,
-        borderRadius: BorderRadius.circular(HifzuRadii.lg),
-        border: Border.all(
-          color: HifzuPalette.border.withValues(alpha: 0.45),
-        ),
-        boxShadow: HifzuPalette.shadowCard,
+        borderRadius: BorderRadius.all(Radius.circular(HifzuRadii.lg)),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x07241F4B),
+            blurRadius: 12,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(HifzuRadii.lg),
+        borderRadius: const BorderRadius.all(Radius.circular(HifzuRadii.lg)),
         child: InkWell(
-          borderRadius: BorderRadius.circular(HifzuRadii.lg),
+          borderRadius: const BorderRadius.all(Radius.circular(HifzuRadii.lg)),
           onTap: () {
             if (hasMission) {
               ref.read(selectedMissionProvider.notifier).select(mission!);
@@ -226,16 +232,16 @@ class _ResumeSummaryRow extends ConsumerWidget {
             child: Row(
               children: [
                 Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
+                  width: 28,
+                  height: 28,
+                  decoration: const BoxDecoration(
                     color: HifzuPalette.softPurple,
-                    borderRadius: BorderRadius.circular(HifzuRadii.sm),
+                    borderRadius: BorderRadius.all(Radius.circular(8)),
                   ),
                   child: const Icon(
                     Icons.play_arrow_rounded,
                     color: HifzuPalette.deepPurple,
-                    size: 17,
+                    size: 15,
                   ),
                 ),
                 const SizedBox(width: HifzuSpacing.md),
@@ -249,7 +255,7 @@ class _ResumeSummaryRow extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: HifzuTypography.labelMedium.copyWith(
                           color: HifzuPalette.muted,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w400,
                         ),
                       ),
                       const SizedBox(height: HifzuSpacing.xs),
@@ -283,9 +289,9 @@ class _ResumeSummaryRow extends ConsumerWidget {
                   overflow: TextOverflow.fade,
                   softWrap: false,
                   textAlign: TextAlign.end,
-                  style: HifzuTypography.labelLarge.copyWith(
-                    color: HifzuPalette.deepPurple,
-                    fontWeight: FontWeight.w600,
+                  style: HifzuTypography.bodySmall.copyWith(
+                    color: HifzuPalette.muted,
+                    fontWeight: FontWeight.w400,
                   ),
                 ),
               ],
@@ -385,13 +391,23 @@ class _EngineCardState extends State<_EngineCard> {
       decoration: BoxDecoration(
         color: highlighted ? HifzuPalette.softPurple : HifzuPalette.surface,
         borderRadius: radius,
-        border: Border.all(
-          color: highlighted
-              ? HifzuPalette.lavender
-              : HifzuPalette.border.withValues(alpha: 0.45),
-          width: _focused ? 1.5 : 1,
-        ),
-        boxShadow: highlighted ? null : HifzuPalette.shadowCard,
+        // No resting border — shadow separates card from cream background.
+        // Lavender border appears only when active/focused.
+        border: highlighted
+            ? Border.all(
+                color: HifzuPalette.lavender,
+                width: _focused ? 1.5 : 1,
+              )
+            : null,
+        boxShadow: highlighted
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x07241F4B),
+                  blurRadius: 12,
+                  offset: Offset(0, 2),
+                ),
+              ],
       ),
       child: FocusableActionDetector(
         shortcuts: const {
@@ -428,13 +444,13 @@ class _EngineCardState extends State<_EngineCard> {
                 child: Row(
                   children: [
                     Container(
-                      width: 26,
-                      height: 26,
+                      width: 24,
+                      height: 24,
                       decoration: BoxDecoration(
                         color: iconBackground,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(7),
                       ),
-                      child: Icon(widget.icon, color: iconColor, size: 14),
+                      child: Icon(widget.icon, color: iconColor, size: 13),
                     ),
                     const SizedBox(width: HifzuSpacing.md),
                     Expanded(
@@ -505,9 +521,9 @@ class _SecondaryInfoSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _DashboardSectionLabel(title: 'Ringkasan', secondary: true),
-        const SizedBox(height: HifzuSpacing.sm),
+        const SizedBox(height: HifzuSpacing.md),
         _ResumeSummaryRow(mission: mission),
-        const SizedBox(height: HifzuSpacing.sm),
+        const SizedBox(height: HifzuSpacing.xs),
         _SummaryMetrics(
           metrics: [
             _InfoMetric(label: 'Sasaran', value: targetText, primary: true),
@@ -590,13 +606,16 @@ class _InfoMetricTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = metric.primary;
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: HifzuPalette.surface,
-        borderRadius: BorderRadius.circular(HifzuRadii.md),
-        border: Border.all(
-          color: HifzuPalette.border.withValues(alpha: 0.45),
-        ),
-        boxShadow: HifzuPalette.shadowCard,
+        borderRadius: BorderRadius.all(Radius.circular(HifzuRadii.lg)),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x05241F4B),
+            blurRadius: 8,
+            offset: Offset(0, 1),
+          ),
+        ],
       ),
       child: Padding(
         padding: EdgeInsets.symmetric(
