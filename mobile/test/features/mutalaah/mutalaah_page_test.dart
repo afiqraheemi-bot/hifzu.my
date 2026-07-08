@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
+import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
 import 'package:hifzu_mobile/features/hafazan/domain/entities/quran.dart';
@@ -67,7 +68,11 @@ void main() {
           ),
         ],
         child: const MaterialApp(
-          home: MutalaahReadPage(surahId: 'surah-112', surah: _ikhlas, liveRecitationEnabled: false),
+          home: MutalaahReadPage(
+            surahId: 'surah-112',
+            surah: _ikhlas,
+            liveRecitationEnabled: false,
+          ),
         ),
       ),
     );
@@ -97,6 +102,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Baca Dengan AI'), findsOneWidget);
+    expect(find.widgetWithText(HifzuButton, 'Baca Dengan AI'), findsNothing);
+    final compactAction = find
+        .ancestor(of: find.text('Baca Dengan AI'), matching: find.byType(Ink))
+        .first;
+    expect(tester.getSize(compactAction).height, 36);
   });
 
   testWidgets('Mutalaah passes target ayah data to LiveRecitationPage', (

@@ -220,6 +220,75 @@ void main() {
     expect(find.byType(LiveRecitationPage), findsNothing);
   });
 
+  testWidgets('Mutalaah Selesai returns to previous ayah list', (tester) async {
+    final harness = _WidgetHarness();
+    addTearDown(harness.dispose);
+
+    await tester.pumpWidget(
+      harness.wrapWithPreviousRoute(
+        const LiveRecitationPage(
+          surahName: 'Al-Ikhlas',
+          ayahNumber: 1,
+          targetText: 'قُلْ هُوَ',
+          mode: LiveRecitationMode.mutalaah,
+        ),
+        previousText: 'Mutalaah Ayah List',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Live'));
+    await tester.pump();
+    await harness.socket.listenerReady;
+
+    harness.socket.emitFinalWords(['قل', 'هو']);
+    await _flushMicrotasks();
+    await tester.pump();
+
+    await _tapButtonByLabel(tester, 'Selesai');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mutalaah Ayah List'), findsOneWidget);
+    expect(find.text('Dashboard Home'), findsNothing);
+    expect(find.byType(LiveRecitationPage), findsNothing);
+  });
+
+  testWidgets('Murajaah Selesai still pops to caller with accuracy', (
+    tester,
+  ) async {
+    final harness = _WidgetHarness();
+    addTearDown(harness.dispose);
+
+    await tester.pumpWidget(
+      harness.wrapWithPreviousRoute(
+        const LiveRecitationPage(
+          surahName: 'Al-Ikhlas',
+          ayahNumber: 1,
+          targetText: 'قُلْ هُوَ',
+          mode: LiveRecitationMode.murajaah,
+        ),
+        previousText: 'Murajaah Caller',
+        showPopResult: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Live'));
+    await tester.pump();
+    await harness.socket.listenerReady;
+
+    harness.socket.emitFinalWords(['قل', 'هو']);
+    await _flushMicrotasks();
+    await tester.pump();
+
+    await _tapButtonByLabel(tester, 'Selesai');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Murajaah Caller'), findsOneWidget);
+    expect(find.text('Result: accuracy:100'), findsOneWidget);
+    expect(find.byType(LiveRecitationPage), findsNothing);
+  });
+
   testWidgets('page receives target data and hides pending ayah words', (
     tester,
   ) async {
@@ -464,6 +533,52 @@ class _WidgetHarness {
       initialLocation: '/',
       routes: [
         GoRoute(path: '/', builder: (_, _) => child),
+        GoRoute(
+          path: AppRoutes.dashboard,
+          builder: (_, _) => const Scaffold(body: Text('Dashboard Home')),
+        ),
+      ],
+    );
+    return UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp.router(routerConfig: router),
+    );
+  }
+
+  Widget wrapWithPreviousRoute(
+    Widget child, {
+    required String previousText,
+    bool showPopResult = false,
+  }) {
+    final result = ValueNotifier<String?>(null);
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, _) => Scaffold(
+            body: Column(
+              children: [
+                Text(previousText),
+                if (showPopResult)
+                  ValueListenableBuilder<String?>(
+                    valueListenable: result,
+                    builder: (_, value, _) => Text('Result: ${value ?? '-'}'),
+                  ),
+                ElevatedButton(
+                  onPressed: () async {
+                    final popResult = await context.push<String>(
+                      AppRoutes.liveRecitation,
+                    );
+                    result.value = popResult;
+                  },
+                  child: const Text('Open Live'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        GoRoute(path: AppRoutes.liveRecitation, builder: (_, _) => child),
         GoRoute(
           path: AppRoutes.dashboard,
           builder: (_, _) => const Scaffold(body: Text('Dashboard Home')),

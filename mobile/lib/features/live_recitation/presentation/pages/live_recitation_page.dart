@@ -172,7 +172,7 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
                     session: session,
                     totalWords: _displayWords.length,
                     onRetry: () => _controller.restart(widget.targetText),
-                    onDone: _exitToHome,
+                    onDone: _finishResult,
                   ),
                 ],
 
@@ -199,12 +199,20 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
   }
 
   Future<void> _exitToHome() async {
-    final session = ref.read(liveRecitationControllerProvider);
-    await _controller
-        .stop()
-        .timeout(const Duration(milliseconds: 500), onTimeout: () {})
-        .catchError((_) {});
+    await _stopLiveSession();
     if (!mounted) return;
+    context.go(AppRoutes.dashboard);
+  }
+
+  Future<void> _finishResult() async {
+    final session = ref.read(liveRecitationControllerProvider);
+    await _stopLiveSession();
+    if (!mounted) return;
+    if (widget.mode == LiveRecitationMode.mutalaah &&
+        Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+      return;
+    }
     if (widget.mode == LiveRecitationMode.murajaah &&
         Navigator.of(context).canPop()) {
       String? result;
@@ -216,6 +224,13 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
       return;
     }
     context.go(AppRoutes.dashboard);
+  }
+
+  Future<void> _stopLiveSession() {
+    return _controller
+        .stop()
+        .timeout(const Duration(milliseconds: 500), onTimeout: () {})
+        .catchError((_) {});
   }
 }
 

@@ -282,21 +282,75 @@ class _AyahCard extends StatelessWidget {
           ),
           if (liveRecitationEnabled) ...[
             const SizedBox(height: HifzuSpacing.md),
-            HifzuButton.outline(
-              label: 'Baca Dengan AI',
-              icon: const Icon(Icons.mic_none_rounded),
-              onPressed: () => context.push(
-                AppRoutes.liveRecitation,
-                extra: <String, dynamic>{
-                  'targetText': ayah.text,
-                  'surahName': surah.name,
-                  'ayahNumber': ayah.number,
-                  'mode': LiveRecitationMode.mutalaah.name,
-                },
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: _CompactAiAction(
+                onPressed: () => context.push(
+                  AppRoutes.liveRecitation,
+                  extra: <String, dynamic>{
+                    'targetText': ayah.text,
+                    'surahName': surah.name,
+                    'ayahNumber': ayah.number,
+                    'mode': LiveRecitationMode.mutalaah.name,
+                  },
+                ),
               ),
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _CompactAiAction extends StatelessWidget {
+  const _CompactAiAction({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Baca Dengan AI',
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(HifzuRadii.pill),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(HifzuRadii.pill),
+          child: Ink(
+            height: 36,
+            padding: const EdgeInsetsDirectional.only(
+              start: HifzuSpacing.sm,
+              end: HifzuSpacing.md,
+            ),
+            decoration: BoxDecoration(
+              color: HifzuPalette.surfaceAlt,
+              borderRadius: BorderRadius.circular(HifzuRadii.pill),
+              border: Border.all(color: HifzuPalette.border),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.mic_none_rounded,
+                  size: 16,
+                  color: HifzuPalette.deepPurple,
+                ),
+                const SizedBox(width: HifzuSpacing.xs),
+                Text(
+                  'Baca Dengan AI',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: HifzuPalette.deepPurple,
+                    fontWeight: FontWeight.w500,
+                    height: 1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
