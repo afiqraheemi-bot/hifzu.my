@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/live_transcript_word.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/word_match_result.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/services/quran_arabic_normalizer.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/services/quran_word_sequencer.dart';
 
 // Helper to build a final word with normalized text pre-computed.
@@ -92,6 +93,72 @@ void main() {
       expect(events[3]!.result.type, WordMatchType.match);
       expect(seq.isDone, isTrue);
     });
+
+    test('matches Al-Fatihah ar-rahman with common STT spelling الرحمن', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['الرحمن', 'الرحيم']);
+
+      final event = seq.advance(_word('الرحمن'));
+
+      expect(event, isNotNull);
+      expect(event!.result.type, WordMatchType.match);
+      expect(event.result.expectedWord, 'الرحمن');
+      expect(event.pointer, 1);
+      expect(seq.currentExpected, 'الرحيم');
+    });
+
+    test('matches split alif-lam rahman transcript as one Quran token', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['الرحمن', 'الرحيم']);
+
+      expect(seq.advance(_word('ال')), isNull);
+      final event = seq.advance(_word('رحمن'));
+
+      expect(event, isNotNull);
+      expect(event!.result.type, WordMatchType.match);
+      expect(event.result.receivedWord, 'ال رحمن');
+      expect(event.pointer, 1);
+    });
+
+    test('Al-Fatihah ayah 2 completes with Deepgram-style tokens', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: QuranArabicNormalizer.tokenize(
+          'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ',
+        ),
+      );
+
+      final events = [
+        seq.advance(_word('الحمد')),
+        seq.advance(_word('لله')),
+        seq.advance(_word('رب')),
+        seq.advance(_word('العالمين')),
+      ];
+
+      expect(events.map((event) => event?.result.type), [
+        WordMatchType.match,
+        WordMatchType.match,
+        WordMatchType.match,
+        WordMatchType.match,
+      ]);
+      expect(seq.isDone, isTrue);
+    });
+
+    test('Al-Fatihah ayah 3 completes with Deepgram-style tokens', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: QuranArabicNormalizer.tokenize(
+          'ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
+        ),
+      );
+
+      final events = [
+        seq.advance(_word('الرحمن')),
+        seq.advance(_word('الرحيم')),
+      ];
+
+      expect(events.map((event) => event?.result.type), [
+        WordMatchType.match,
+        WordMatchType.match,
+      ]);
+      expect(seq.isDone, isTrue);
+    });
   });
 
   group('QuranWordSequencer — mismatch handling', () {
@@ -122,6 +189,26 @@ void main() {
 
       expect(event!.result.type, WordMatchType.mismatch);
       expect(event.result.receivedWord, 'الكابرون');
+      expect(seq.pointer, 0);
+    });
+
+    test('rahman normalization does not accept unrelated word', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['الرحمن']);
+
+      final event = seq.advance(_word('الرحيم'));
+
+      expect(event, isNotNull);
+      expect(event!.result.type, WordMatchType.mismatch);
+      expect(seq.pointer, 0);
+    });
+
+    test('alamin normalization does not accept unrelated word', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['العالمين']);
+
+      final event = seq.advance(_word('المؤمنين'));
+
+      expect(event, isNotNull);
+      expect(event!.result.type, WordMatchType.mismatch);
       expect(seq.pointer, 0);
     });
 
@@ -213,42 +300,52 @@ void main() {
       expect(event.pointer, 2);
     });
 
-    test('prevents pre-reconnect mismatch streak from triggering auto-advance', () {
-      final seq = QuranWordSequencer(
-        expectedNormalized: ['قل', 'هو', 'الله'],
-        maxConsecutiveMismatches: 3,
-      );
+    test(
+      'prevents pre-reconnect mismatch streak from triggering auto-advance',
+      () {
+        final seq = QuranWordSequencer(
+          expectedNormalized: ['قل', 'هو', 'الله'],
+          maxConsecutiveMismatches: 3,
+        );
 
-      seq.advance(_word('قل')); // match → pointer = 1
-      seq.advance(_word('رب')); // mismatch 1 (streak = 1)
-      seq.advance(_word('رب')); // mismatch 2 (streak = 2)
-      // Network drops here — resetTransientState called on reconnect
-      seq.resetTransientState();
-      // First word after reconnect is the correct word
-      seq.advance(_word('رب')); // mismatch 1 (fresh streak — would be mismatch 3 without reset)
-      expect(seq.pointer, 1); // must NOT have auto-advanced
-    });
+        seq.advance(_word('قل')); // match → pointer = 1
+        seq.advance(_word('رب')); // mismatch 1 (streak = 1)
+        seq.advance(_word('رب')); // mismatch 2 (streak = 2)
+        // Network drops here — resetTransientState called on reconnect
+        seq.resetTransientState();
+        // First word after reconnect is the correct word
+        seq.advance(
+          _word('رب'),
+        ); // mismatch 1 (fresh streak — would be mismatch 3 without reset)
+        expect(seq.pointer, 1); // must NOT have auto-advanced
+      },
+    );
 
-    test('clears split-phrase buffer on reset so split can restart cleanly', () {
-      final seq = QuranWordSequencer(
-        expectedNormalized: ['قل', 'ياايها', 'الكافرون'],
-        maxConsecutiveMismatches: 3,
-      );
+    test(
+      'clears split-phrase buffer on reset so split can restart cleanly',
+      () {
+        final seq = QuranWordSequencer(
+          expectedNormalized: ['قل', 'ياايها', 'الكافرون'],
+          maxConsecutiveMismatches: 3,
+        );
 
-      seq.advance(_word('قل'));
-      seq.advance(_word('يا')); // starts split buffer (partial 'يا…'), returns null
-      seq.resetTransientState(); // buffer cleared; pointer preserved at 1
+        seq.advance(_word('قل'));
+        seq.advance(
+          _word('يا'),
+        ); // starts split buffer (partial 'يا…'), returns null
+        seq.resetTransientState(); // buffer cleared; pointer preserved at 1
 
-      expect(seq.pointer, 1);
+        expect(seq.pointer, 1);
 
-      // The split phrase can now complete correctly from scratch.
-      expect(seq.advance(_word('يا')), isNull); // restarts buffer
-      final event = seq.advance(_word('ايها')); // completes 'ياايها'
-      expect(event, isNotNull);
-      expect(event!.result.type, WordMatchType.match);
-      expect(event.result.expectedIndex, 1);
-      expect(seq.pointer, 2);
-    });
+        // The split phrase can now complete correctly from scratch.
+        expect(seq.advance(_word('يا')), isNull); // restarts buffer
+        final event = seq.advance(_word('ايها')); // completes 'ياايها'
+        expect(event, isNotNull);
+        expect(event!.result.type, WordMatchType.match);
+        expect(event.result.expectedIndex, 1);
+        expect(seq.pointer, 2);
+      },
+    );
   });
 
   group('QuranWordSequencer — reset', () {

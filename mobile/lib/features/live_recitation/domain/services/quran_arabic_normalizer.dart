@@ -61,6 +61,7 @@ abstract final class QuranArabicNormalizer {
     w = w.replaceAll(_daggerAlif, 'ا');
     w = w.replaceAll(_harakat, '');
     w = _unifyLetterVariants(w);
+    w = _normalizeKnownUthmaniOrthography(w);
     w = w.replaceAll(_presentationForms, ' ');
     w = w.replaceAll(_nonArabic, ' ');
     w = w.replaceAll(_multiSpace, ' ').trim();
@@ -127,6 +128,10 @@ abstract final class QuranArabicNormalizer {
         .replaceAll('ء', ''); // Remove remaining standalone hamza
   }
 
+  static String _normalizeKnownUthmaniOrthography(String word) {
+    return word.replaceAll('رحمان', 'رحمن');
+  }
+
   static bool _isAnnotationToken(String token) {
     var arabicOnly = token;
     arabicOnly = arabicOnly.replaceAll(_quranMarks, '');
@@ -136,6 +141,7 @@ abstract final class QuranArabicNormalizer {
     arabicOnly = arabicOnly.replaceAll(_daggerAlif, 'ا');
     arabicOnly = arabicOnly.replaceAll(_harakat, '');
     arabicOnly = _unifyLetterVariants(arabicOnly);
+    arabicOnly = _normalizeKnownUthmaniOrthography(arabicOnly);
     arabicOnly = arabicOnly.replaceAll(_presentationForms, '');
     arabicOnly = arabicOnly.replaceAll(_nonArabic, '');
 

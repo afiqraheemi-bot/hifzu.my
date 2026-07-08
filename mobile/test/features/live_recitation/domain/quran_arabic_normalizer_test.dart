@@ -63,36 +63,33 @@ void main() {
       expect(QuranArabicNormalizer.normalizeForComparison('ئذ'), 'يذ');
     });
 
-    test(
-      'removes standalone hamza (ء) — interrogative Uthmani form matches '
-      'Deepgram output that omits ء',
-      () {
-        // ءَامَنُوا (Uthmani) should match آمَنُوا (Deepgram output)
-        expect(
-          QuranArabicNormalizer.normalizeForComparison('ءَامَنُوا'),
-          QuranArabicNormalizer.normalizeForComparison('آمَنُوا'),
-        );
-        expect(
-          QuranArabicNormalizer.normalizeForComparison('ءَامَنُوا'),
-          'امنوا',
-        );
-        // Interrogative hamza ء before أَ: ءَأَنتُمْ → Deepgram "أنتم"
-        expect(
-          QuranArabicNormalizer.normalizeForComparison('ءَأَنتُمْ'),
-          QuranArabicNormalizer.normalizeForComparison('أَنتُمْ'),
-        );
-        // Mid-word ء: أَءِذَا → Deepgram "إذا"
-        expect(
-          QuranArabicNormalizer.normalizeForComparison('أَءِذَا'),
-          QuranArabicNormalizer.normalizeForComparison('إِذَا'),
-        );
-        // Interrogative + fathers word: ءَابَآءَكُمْ → Deepgram "آباءكم"
-        expect(
-          QuranArabicNormalizer.normalizeForComparison('ءَابَآءَكُمْ'),
-          QuranArabicNormalizer.normalizeForComparison('آبَاءَكُمْ'),
-        );
-      },
-    );
+    test('removes standalone hamza (ء) — interrogative Uthmani form matches '
+        'Deepgram output that omits ء', () {
+      // ءَامَنُوا (Uthmani) should match آمَنُوا (Deepgram output)
+      expect(
+        QuranArabicNormalizer.normalizeForComparison('ءَامَنُوا'),
+        QuranArabicNormalizer.normalizeForComparison('آمَنُوا'),
+      );
+      expect(
+        QuranArabicNormalizer.normalizeForComparison('ءَامَنُوا'),
+        'امنوا',
+      );
+      // Interrogative hamza ء before أَ: ءَأَنتُمْ → Deepgram "أنتم"
+      expect(
+        QuranArabicNormalizer.normalizeForComparison('ءَأَنتُمْ'),
+        QuranArabicNormalizer.normalizeForComparison('أَنتُمْ'),
+      );
+      // Mid-word ء: أَءِذَا → Deepgram "إذا"
+      expect(
+        QuranArabicNormalizer.normalizeForComparison('أَءِذَا'),
+        QuranArabicNormalizer.normalizeForComparison('إِذَا'),
+      );
+      // Interrogative + fathers word: ءَابَآءَكُمْ → Deepgram "آباءكم"
+      expect(
+        QuranArabicNormalizer.normalizeForComparison('ءَابَآءَكُمْ'),
+        QuranArabicNormalizer.normalizeForComparison('آبَاءَكُمْ'),
+      );
+    });
 
     test(
       'triple-alef pattern (ءَأَٰ) — known gap: double-alef not collapsed',
@@ -138,10 +135,49 @@ void main() {
 
     test('Uthmani basmala normalizes to same form as plain form', () {
       const uthmani = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
-      const plain = 'بسم الله الرحمان الرحيم';
+      const plain = 'بسم الله الرحمن الرحيم';
       expect(
         QuranArabicNormalizer.normalizeForComparison(uthmani),
         QuranArabicNormalizer.normalizeForComparison(plain),
+      );
+    });
+
+    test('normalizes Al-Fatihah wasl article words to Deepgram-style tokens', () {
+      final cases = <String, String>{
+        'ٱلْحَمْدُ': 'الحمد',
+        'لِلَّهِ': 'لله',
+        'رَبِّ': 'رب',
+        'ٱلْعَـٰلَمِينَ': 'العالمين',
+        'الرَّحْمَـٰنِ': 'الرحمن',
+        'ٱلرَّحْمَـٰنِ': 'الرحمن',
+        'ٱلرَّحِيمِ': 'الرحيم',
+      };
+
+      for (final entry in cases.entries) {
+        final normalizedExpected = QuranArabicNormalizer.normalizeForComparison(
+          entry.key,
+        );
+        final normalizedReceived = QuranArabicNormalizer.normalizeForComparison(
+          entry.value,
+        );
+        expect(
+          normalizedExpected,
+          normalizedReceived,
+          reason:
+              'expected_raw=${entry.key}, expected_normalized=$normalizedExpected, '
+              'received_raw=${entry.value}, received_normalized=$normalizedReceived',
+        );
+      }
+    });
+
+    test('does not collapse distinct Al-Fatihah article words', () {
+      expect(
+        QuranArabicNormalizer.normalizeForComparison('الرَّحْمَـٰنِ'),
+        isNot(QuranArabicNormalizer.normalizeForComparison('ٱلرَّحِيمِ')),
+      );
+      expect(
+        QuranArabicNormalizer.normalizeForComparison('ٱلْعَـٰلَمِينَ'),
+        isNot(QuranArabicNormalizer.normalizeForComparison('ٱلْمُؤْمِنِينَ')),
       );
     });
 
