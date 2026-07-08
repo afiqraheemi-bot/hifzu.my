@@ -1,9 +1,9 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "hifzu/hifzu.my",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "HIFZU.my Quran memorization, murajaah, recitation, and student learning platform.",
+    "keywords": ["quran", "memorization", "murajaah", "laravel", "education"],
     "license": "MIT",
     "require": {
         "php": "^8.2",
