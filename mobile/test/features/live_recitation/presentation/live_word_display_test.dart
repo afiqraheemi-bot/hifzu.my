@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/word_match_result.dart';
 import 'package:hifzu_mobile/features/live_recitation/presentation/widgets/live_word_display.dart';
 
@@ -15,6 +16,10 @@ void main() {
           expectedIndex: i,
         ),
     ];
+  }
+
+  Color? textColor(WidgetTester tester, String word) {
+    return tester.widget<Text>(find.text(word)).style?.color;
   }
 
   group('LiveWordDisplay', () {
@@ -55,53 +60,77 @@ void main() {
       }
     });
 
-    testWidgets('hidden mode reveals only correctly detected words', (
-      tester,
-    ) async {
-      const words = ['قُلْ', 'يَـٰٓأَيُّهَا', 'ٱلْكَـٰفِرُونَ'];
-      await tester.pumpWidget(
-        app(
-          LiveWordDisplay(
-            words: words,
-            hidePendingWords: true,
-            matchResults: results([
-              WordMatchType.match,
-              WordMatchType.pending,
-              WordMatchType.mismatch,
-            ], words),
+    testWidgets(
+      'renders a single progressive Quran display with state colors',
+      (tester) async {
+        const words = ['قُلْ', 'يَـٰٓأَيُّهَا', 'ٱلْكَـٰفِرُونَ'];
+        await tester.pumpWidget(
+          app(
+            LiveWordDisplay(
+              words: words,
+              matchResults: results([
+                WordMatchType.match,
+                WordMatchType.mismatch,
+                WordMatchType.skip,
+              ], words),
+              activePointer: 1,
+            ),
           ),
-        ),
-      );
+        );
 
-      expect(find.text('قُلْ'), findsOneWidget);
-      expect(find.text('يَـٰٓأَيُّهَا'), findsNothing);
-      expect(find.text('ٱلْكَـٰفِرُونَ'), findsNothing);
-      expect(find.text('•••'), findsNWidgets(2));
-    });
+        expect(find.text('قُلْ'), findsOneWidget);
+        expect(find.text('يَـٰٓأَيُّهَا'), findsOneWidget);
+        expect(find.text('ٱلْكَـٰفِرُونَ'), findsOneWidget);
+        expect(find.text('•••'), findsNothing);
+        expect(textColor(tester, 'قُلْ'), HifzuPalette.tarteelCorrect);
+        expect(textColor(tester, 'يَـٰٓأَيُّهَا'), HifzuPalette.tarteelStuck);
+        expect(
+          textColor(tester, 'ٱلْكَـٰفِرُونَ'),
+          HifzuPalette.tarteelSkipped,
+        );
+      },
+    );
 
-    testWidgets('visible mode shows all Quran words from start', (
-      tester,
-    ) async {
-      const words = ['قُلْ', 'يَـٰٓأَيُّهَا', 'ٱلْكَـٰفِرُونَ'];
-      await tester.pumpWidget(
-        app(
-          LiveWordDisplay(
-            words: words,
-            hidePendingWords: false,
-            matchResults: results([
-              WordMatchType.match,
-              WordMatchType.pending,
-              WordMatchType.pending,
-            ], words),
+    testWidgets(
+      'pending words remain neutral and current word is highlighted',
+      (tester) async {
+        const words = ['قُلْ', 'يَـٰٓأَيُّهَا', 'ٱلْكَـٰفِرُونَ'];
+        await tester.pumpWidget(
+          app(
+            LiveWordDisplay(
+              words: words,
+              matchResults: results([
+                WordMatchType.pending,
+                WordMatchType.pending,
+                WordMatchType.pending,
+              ], words),
+              activePointer: 1,
+            ),
           ),
-        ),
-      );
+        );
 
-      for (final word in words) {
-        expect(find.text(word), findsOneWidget);
-      }
-      expect(find.text('•••'), findsNothing);
-    });
+        for (final word in words) {
+          expect(find.text(word), findsOneWidget);
+        }
+        expect(find.text('•••'), findsNothing);
+
+        final context = tester.element(find.byType(LiveWordDisplay));
+        expect(
+          textColor(tester, 'قُلْ'),
+          Theme.of(context).colorScheme.onSurface,
+        );
+
+        final currentContainer = tester.widget<AnimatedContainer>(
+          find.ancestor(
+            of: find.text('يَـٰٓأَيُّهَا'),
+            matching: find.byType(AnimatedContainer),
+          ),
+        );
+        final decoration = currentContainer.decoration as BoxDecoration?;
+        expect(decoration?.border, isNotNull);
+        expect(decoration?.color, isNotNull);
+      },
+    );
 
     testWidgets('renders without crash with all pending words', (tester) async {
       const words = ['قل', 'هو', 'الله'];

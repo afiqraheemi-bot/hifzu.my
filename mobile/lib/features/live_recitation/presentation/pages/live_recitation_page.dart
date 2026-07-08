@@ -7,7 +7,6 @@ import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
-import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_controller.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/word_match_result.dart';
@@ -73,8 +72,6 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
       LiveRecitationMode.hafazan => 'Hafazan',
       LiveRecitationMode.murajaah => 'Murajaah',
     };
-    final isMutalaah = widget.mode == LiveRecitationMode.mutalaah;
-
     return Scaffold(
       backgroundColor: HifzuPalette.cream,
       appBar: AppBar(
@@ -119,28 +116,18 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
                       ),
                       const SizedBox(height: HifzuSpacing.md),
                       Text(
-                        isMutalaah
-                            ? 'Baca sambil melihat ayat.'
-                            : 'Baca ayat ini daripada ingatan.',
+                        'Baca ayat ini. Warna perkataan akan berubah semasa bacaan.',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: HifzuPalette.muted,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      if (isMutalaah) ...[
-                        const SizedBox(height: HifzuSpacing.lg),
-                        QuranText(
-                          widget.targetText,
-                          textAlign: TextAlign.right,
-                        ),
-                      ],
                       const SizedBox(height: HifzuSpacing.lg),
                       LiveWordDisplay(
                         words: _displayWords,
                         matchResults: matchResults,
                         activePointer: session.wordPointer,
-                        hidePendingWords: !isMutalaah,
                       ),
                     ],
                   ),

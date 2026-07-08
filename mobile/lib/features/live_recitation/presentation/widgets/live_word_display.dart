@@ -9,7 +9,7 @@ import 'package:hifzu_mobile/features/live_recitation/domain/models/word_match_r
 ///   - pending   → neutral (default text colour)
 ///   - match     → green
 ///   - mismatch  → red
-///   - skip      → amber
+///   - skip      → muted
 ///
 /// Designed to be used by Mutalaah, Hafazan, Murajaah, and future modes.
 /// Always renders Quran text via [QuranText] — never plain [Text].
@@ -23,8 +23,6 @@ class LiveWordDisplay extends StatelessWidget {
     required this.words,
     required this.matchResults,
     this.activePointer = 0,
-    this.fontSize,
-    this.hidePendingWords = false,
     super.key,
   }) : assert(
          words.length == matchResults.length,
@@ -34,8 +32,6 @@ class LiveWordDisplay extends StatelessWidget {
   final List<String> words;
   final List<WordMatchResult> matchResults;
   final int activePointer;
-  final double? fontSize;
-  final bool hidePendingWords;
 
   @override
   Widget build(BuildContext context) {
@@ -52,8 +48,6 @@ class LiveWordDisplay extends StatelessWidget {
             result: matchResults[i],
             isActive: i == activePointer,
             baseColor: theme.colorScheme.onSurface,
-            fontSize: fontSize,
-            hideWord: hidePendingWords && !matchResults[i].isCorrect,
           ),
       ],
     );
@@ -66,44 +60,30 @@ class _WordChip extends StatelessWidget {
     required this.result,
     required this.isActive,
     required this.baseColor,
-    required this.hideWord,
-    this.fontSize,
   });
 
   final String word;
   final WordMatchResult result;
   final bool isActive;
   final Color baseColor;
-  final bool hideWord;
-  final double? fontSize;
 
   @override
   Widget build(BuildContext context) {
     final color = _colorForType(result.type, baseColor);
-    final underline = isActive && result.isPending;
+    final isCurrent = isActive && result.isPending;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      decoration: underline
+      decoration: isCurrent
           ? BoxDecoration(
+              color: HifzuPalette.deepPurple.withValues(alpha: 0.08),
               border: Border(
                 bottom: BorderSide(color: HifzuPalette.deepPurple, width: 2),
               ),
             )
           : null,
-      child: hideWord
-          ? Text(
-              '•••',
-              textDirection: TextDirection.rtl,
-              style: TextStyle(
-                color: color.withValues(alpha: 0.54),
-                fontSize: fontSize ?? 20,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.5,
-              ),
-            )
-          : QuranText(word, size: QuranTextSize.preview, color: color),
+      child: QuranText(word, size: QuranTextSize.preview, color: color),
     );
   }
 

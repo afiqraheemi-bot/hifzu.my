@@ -87,7 +87,7 @@ void main() {
   });
 
   testWidgets(
-    'tapping Ulang Bacaan resets hafazan session and hides words again',
+    'tapping Ulang Bacaan resets hafazan session to pending Quran words',
     (tester) async {
       final harness = _WidgetHarness();
       addTearDown(harness.dispose);
@@ -131,10 +131,10 @@ void main() {
       expect(session.wordPointer, 0);
       expect(harness.recorder.startStreamCalls, 2);
       expect(find.text('Hasil Bacaan'), findsNothing);
-      expect(find.text('قُلْ'), findsNothing);
-      expect(find.text('يَـٰٓأَيُّهَا'), findsNothing);
-      expect(find.text('ٱلْكَـٰفِرُونَ'), findsNothing);
-      expect(find.text('•••'), findsNWidgets(3));
+      expect(find.text('قُلْ'), findsOneWidget);
+      expect(find.text('يَـٰٓأَيُّهَا'), findsOneWidget);
+      expect(find.text('ٱلْكَـٰفِرُونَ'), findsOneWidget);
+      expect(find.text('•••'), findsNothing);
     },
   );
 
@@ -174,7 +174,7 @@ void main() {
     final session = harness.container.read(liveRecitationControllerProvider);
     expect(session.status, LiveRecitationStatus.listening);
     expect(session.wordPointer, 0);
-    expect(find.text('قُلْ هُوَ'), findsOneWidget);
+    expect(find.text('قُلْ هُوَ'), findsNothing);
     expect(find.text('قُلْ'), findsOneWidget);
     expect(find.text('هُوَ'), findsOneWidget);
   });
@@ -199,42 +199,41 @@ void main() {
     expect(find.byType(LiveRecitationPage), findsNothing);
   });
 
-  testWidgets(
-    'top-left close with parent pops to parent, not dashboard',
-    (tester) async {
-      // BUG 2 regression: _exitToHome() was unconditionally doing context.go(dashboard).
-      // After fix: Navigator.pop() when canPop() is true, else go(dashboard).
-      final harness = _WidgetHarness();
-      addTearDown(harness.dispose);
+  testWidgets('top-left close with parent pops to parent, not dashboard', (
+    tester,
+  ) async {
+    // BUG 2 regression: _exitToHome() was unconditionally doing context.go(dashboard).
+    // After fix: Navigator.pop() when canPop() is true, else go(dashboard).
+    final harness = _WidgetHarness();
+    addTearDown(harness.dispose);
 
-      await tester.pumpWidget(
-        harness.wrapWithPreviousRoute(
-          const LiveRecitationPage(
-            surahName: 'Al-Kawthar',
-            ayahNumber: 1,
-            targetText: 'إِنَّا أَعْطَيْنَـٰكَ ٱلْكَوْثَرَ',
-            mode: LiveRecitationMode.mutalaah,
-          ),
-          previousText: 'Mutalaah Ayah List',
+    await tester.pumpWidget(
+      harness.wrapWithPreviousRoute(
+        const LiveRecitationPage(
+          surahName: 'Al-Kawthar',
+          ayahNumber: 1,
+          targetText: 'إِنَّا أَعْطَيْنَـٰكَ ٱلْكَوْثَرَ',
+          mode: LiveRecitationMode.mutalaah,
         ),
-      );
-      await tester.pumpAndSettle();
+        previousText: 'Mutalaah Ayah List',
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Open Live'));
-      await tester.pumpAndSettle(); // complete GoRouter navigation animation
-      await harness.socket.listenerReady;
+    await tester.tap(find.text('Open Live'));
+    await tester.pumpAndSettle(); // complete GoRouter navigation animation
+    await harness.socket.listenerReady;
 
-      await tester.tap(
-        find.widgetWithIcon(IconButton, Icons.close_rounded).first,
-      );
-      await _flushMicrotasks();
-      await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithIcon(IconButton, Icons.close_rounded).first,
+    );
+    await _flushMicrotasks();
+    await tester.pumpAndSettle();
 
-      expect(find.text('Mutalaah Ayah List'), findsOneWidget);
-      expect(find.text('Dashboard Home'), findsNothing);
-      expect(find.byType(LiveRecitationPage), findsNothing);
-    },
-  );
+    expect(find.text('Mutalaah Ayah List'), findsOneWidget);
+    expect(find.text('Dashboard Home'), findsNothing);
+    expect(find.byType(LiveRecitationPage), findsNothing);
+  });
 
   testWidgets('Selesai exits live result directly to Home', (tester) async {
     final harness = _WidgetHarness();
@@ -326,7 +325,7 @@ void main() {
     expect(find.byType(LiveRecitationPage), findsNothing);
   });
 
-  testWidgets('page receives target data and hides pending ayah words', (
+  testWidgets('page receives target data and shows one live Quran display', (
     tester,
   ) async {
     final harness = _WidgetHarness();
@@ -346,9 +345,13 @@ void main() {
 
     expect(find.text('Al-Ikhlas · Ayah 1'), findsOneWidget);
     expect(find.text('Murajaah'), findsOneWidget);
-    expect(find.text('Baca ayat ini daripada ingatan.'), findsOneWidget);
-    expect(find.text('قُلْ'), findsNothing);
-    expect(find.text('هُوَ'), findsNothing);
+    expect(
+      find.text('Baca ayat ini. Warna perkataan akan berubah semasa bacaan.'),
+      findsOneWidget,
+    );
+    expect(find.text('قُلْ هُوَ'), findsNothing);
+    expect(find.text('قُلْ'), findsOneWidget);
+    expect(find.text('هُوَ'), findsOneWidget);
   });
 
   testWidgets('mutalaah mode shows Quran text openly', (tester) async {
@@ -368,13 +371,16 @@ void main() {
     await tester.pump();
 
     expect(find.text('Mutalaah'), findsOneWidget);
-    expect(find.text('Baca sambil melihat ayat.'), findsOneWidget);
-    expect(find.text('قُلْ هُوَ'), findsOneWidget);
+    expect(
+      find.text('Baca ayat ini. Warna perkataan akan berubah semasa bacaan.'),
+      findsOneWidget,
+    );
+    expect(find.text('قُلْ هُوَ'), findsNothing);
     expect(find.text('قُلْ'), findsOneWidget);
     expect(find.text('هُوَ'), findsOneWidget);
   });
 
-  testWidgets('hafazan mode hides Quran text by default', (tester) async {
+  testWidgets('hafazan mode shows the same live Quran display', (tester) async {
     final harness = _WidgetHarness();
     addTearDown(harness.dispose);
 
@@ -391,13 +397,16 @@ void main() {
     await tester.pump();
 
     expect(find.text('Hafazan'), findsOneWidget);
-    expect(find.text('Baca ayat ini daripada ingatan.'), findsOneWidget);
+    expect(
+      find.text('Baca ayat ini. Warna perkataan akan berubah semasa bacaan.'),
+      findsOneWidget,
+    );
     expect(find.text('قُلْ هُوَ'), findsNothing);
-    expect(find.text('قُلْ'), findsNothing);
-    expect(find.text('هُوَ'), findsNothing);
+    expect(find.text('قُلْ'), findsOneWidget);
+    expect(find.text('هُوَ'), findsOneWidget);
   });
 
-  testWidgets('hafazan mode reveals memorized words as they are recited', (
+  testWidgets('hafazan mode updates word states as they are recited', (
     tester,
   ) async {
     final harness = _WidgetHarness();
@@ -416,26 +425,26 @@ void main() {
     await tester.pump();
     await harness.socket.listenerReady;
 
-    expect(find.text('قُلْ'), findsNothing);
-    expect(find.text('يَـٰٓأَيُّهَا'), findsNothing);
-    expect(find.text('ٱلْكَـٰفِرُونَ'), findsNothing);
-    expect(find.text('•••'), findsNWidgets(3));
+    expect(find.text('قُلْ'), findsOneWidget);
+    expect(find.text('يَـٰٓأَيُّهَا'), findsOneWidget);
+    expect(find.text('ٱلْكَـٰفِرُونَ'), findsOneWidget);
+    expect(find.text('•••'), findsNothing);
 
     harness.socket.emitFinalWords(['قُلْ']);
     await _flushMicrotasks();
     await tester.pump();
     expect(find.text('قُلْ'), findsOneWidget);
-    expect(find.text('يَـٰٓأَيُّهَا'), findsNothing);
-    expect(find.text('ٱلْكَـٰفِرُونَ'), findsNothing);
-    expect(find.text('•••'), findsNWidgets(2));
+    expect(find.text('يَـٰٓأَيُّهَا'), findsOneWidget);
+    expect(find.text('ٱلْكَـٰفِرُونَ'), findsOneWidget);
+    expect(find.text('•••'), findsNothing);
 
     harness.socket.emitFinalWords(['يَـٰٓأَيُّهَا']);
     await _flushMicrotasks();
     await tester.pump();
     expect(find.text('قُلْ'), findsOneWidget);
     expect(find.text('يَـٰٓأَيُّهَا'), findsOneWidget);
-    expect(find.text('ٱلْكَـٰفِرُونَ'), findsNothing);
-    expect(find.text('•••'), findsOneWidget);
+    expect(find.text('ٱلْكَـٰفِرُونَ'), findsOneWidget);
+    expect(find.text('•••'), findsNothing);
 
     harness.socket.emitFinalWords(['ٱلْكَـٰفِرُونَ']);
     await _flushMicrotasks();
@@ -446,7 +455,9 @@ void main() {
     expect(find.text('•••'), findsNothing);
   });
 
-  testWidgets('murajaah mode hides Quran text by default', (tester) async {
+  testWidgets('murajaah mode shows the same live Quran display', (
+    tester,
+  ) async {
     final harness = _WidgetHarness();
     addTearDown(harness.dispose);
 
@@ -464,8 +475,8 @@ void main() {
 
     expect(find.text('Murajaah'), findsOneWidget);
     expect(find.text('قُلْ هُوَ'), findsNothing);
-    expect(find.text('قُلْ'), findsNothing);
-    expect(find.text('هُوَ'), findsNothing);
+    expect(find.text('قُلْ'), findsOneWidget);
+    expect(find.text('هُوَ'), findsOneWidget);
   });
 
   testWidgets('murajaah mode reveals confirmed words like hafazan', (
@@ -487,17 +498,17 @@ void main() {
     await tester.pump();
     await harness.socket.listenerReady;
 
-    expect(find.text('قُلْ'), findsNothing);
-    expect(find.text('•••'), findsNWidgets(3));
+    expect(find.text('قُلْ'), findsOneWidget);
+    expect(find.text('•••'), findsNothing);
 
     harness.socket.emitFinalWords(['قُلْ']);
     await _flushMicrotasks();
     await tester.pump();
 
     expect(find.text('قُلْ'), findsOneWidget);
-    expect(find.text('يَـٰٓأَيُّهَا'), findsNothing);
-    expect(find.text('ٱلْكَـٰفِرُونَ'), findsNothing);
-    expect(find.text('•••'), findsNWidgets(2));
+    expect(find.text('يَـٰٓأَيُّهَا'), findsOneWidget);
+    expect(find.text('ٱلْكَـٰفِرُونَ'), findsOneWidget);
+    expect(find.text('•••'), findsNothing);
   });
 
   testWidgets('error state shows fallback button to batch Semak Bacaan', (
