@@ -567,19 +567,19 @@ class _SummaryMetrics extends StatelessWidget {
         final useRow = constraints.maxWidth >= 430;
 
         if (useRow) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var index = 0; index < metrics.length; index++) ...[
-                // Primary metric gets double the flex so it visually leads.
-                Expanded(
-                  flex: metrics[index].primary ? 2 : 1,
-                  child: _InfoMetricTile(metric: metrics[index]),
-                ),
-                if (index != metrics.length - 1)
-                  const SizedBox(width: HifzuSpacing.sm),
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var index = 0; index < metrics.length; index++) ...[
+                  Expanded(
+                    child: _InfoMetricTile(metric: metrics[index]),
+                  ),
+                  if (index != metrics.length - 1)
+                    const SizedBox(width: HifzuSpacing.sm),
+                ],
               ],
-            ],
+            ),
           );
         }
 
@@ -604,7 +604,6 @@ class _InfoMetricTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = metric.primary;
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: HifzuPalette.surface,
@@ -618,12 +617,13 @@ class _InfoMetricTile extends StatelessWidget {
         ],
       ),
       child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: primary ? HifzuSpacing.lg : HifzuSpacing.md,
-          vertical: primary ? HifzuSpacing.md : HifzuSpacing.sm,
+        padding: const EdgeInsets.symmetric(
+          horizontal: HifzuSpacing.md,
+          vertical: HifzuSpacing.md,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               metric.label,
@@ -642,7 +642,7 @@ class _InfoMetricTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: HifzuTypography.bodyMedium.copyWith(
                 color: HifzuPalette.ink,
-                fontWeight: primary ? FontWeight.w600 : FontWeight.w400,
+                fontWeight: FontWeight.w600,
                 height: 1.35,
               ),
             ),
