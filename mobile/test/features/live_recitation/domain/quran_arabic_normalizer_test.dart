@@ -376,6 +376,66 @@ void main() {
     });
   });
 
+  group('Huruf muqattaʿat — tokenize expands to spoken letter names', () {
+    // U+0653 (Arabic Maddah Above ٓ) is in the harakat range U+064B–U+065F
+    // and is stripped by normalizeForComparison, so الٓمٓ → الم → ['الف','لام','ميم'].
+
+    test('tokenize الٓمٓ (2:1 Al-Baqara) → 3 spoken tokens', () {
+      expect(
+        QuranArabicNormalizer.tokenize('الٓمٓ'),
+        ['الف', 'لام', 'ميم'],
+      );
+    });
+
+    test('tokenize يسٓ (36:1 Ya-Sin) → 2 spoken tokens', () {
+      expect(
+        QuranArabicNormalizer.tokenize('يسٓ'),
+        ['يا', 'سين'],
+      );
+    });
+
+    test('tokenize كٓهيعٓصٓ (19:1 Maryam) → 5 spoken tokens', () {
+      expect(
+        QuranArabicNormalizer.tokenize('كٓهيعٓصٓ'),
+        ['كاف', 'ها', 'يا', 'عين', 'صاد'],
+      );
+    });
+
+    test('tokenize حمٓ (40:1 Ghafir) → 2 spoken tokens', () {
+      expect(
+        QuranArabicNormalizer.tokenize('حمٓ'),
+        ['حا', 'ميم'],
+      );
+    });
+
+    test('tokenize عٓسٓقٓ (42:2 Ash-Shura) → 3 spoken tokens', () {
+      expect(
+        QuranArabicNormalizer.tokenize('عٓسٓقٓ'),
+        ['عين', 'سين', 'قاف'],
+      );
+    });
+
+    test('tokenize قٓ (50:1 Qaf) → single token قاف', () {
+      expect(QuranArabicNormalizer.tokenize('قٓ'), ['قاف']);
+    });
+
+    test('tokenize نٓ (68:1 Al-Qalam) → single token نون', () {
+      expect(QuranArabicNormalizer.tokenize('نٓ'), ['نون']);
+    });
+
+    test('displayExpansion الٓمٓ returns spoken letter list', () {
+      expect(
+        QuranArabicNormalizer.displayExpansion('الٓمٓ'),
+        ['الف', 'لام', 'ميم'],
+      );
+    });
+
+    test('displayExpansion on regular word returns singleton list with original token', () {
+      const word = 'قُلْ';
+      expect(QuranArabicNormalizer.displayExpansion(word), [word]);
+    });
+  });
+
   group('Al-Kawthar Ayah 1 — normalization regression (108:1)', () {
     // إِنَّا أَعْطَيْنَـٰكَ ٱلْكَوْثَرَ
     // Deepgram Nova-3 strips hamza and diacritics. Each Uthmani word must

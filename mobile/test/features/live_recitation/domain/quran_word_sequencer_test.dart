@@ -434,4 +434,25 @@ void main() {
       expect(results[3].type, WordMatchType.pending);
     });
   });
+
+  group('QuranWordSequencer — huruf muqattaʿat', () {
+    test(
+      'Al-Baqara 2:1 الٓمٓ — accepts الف لام ميم in sequence and completes',
+      () {
+        // tokenize expands the compact Uthmani token to 3 spoken-form tokens.
+        final seq = QuranWordSequencer(
+          expectedNormalized: QuranArabicNormalizer.tokenize('الٓمٓ'),
+        );
+
+        expect(seq.advance(_word('الف'))?.result.type, WordMatchType.match);
+        expect(seq.isDone, isFalse);
+        expect(seq.advance(_word('لام'))?.result.type, WordMatchType.match);
+        expect(seq.isDone, isFalse);
+        final last = seq.advance(_word('ميم'));
+        expect(last?.result.type, WordMatchType.match);
+        expect(last?.isDone, isTrue);
+        expect(seq.isDone, isTrue);
+      },
+    );
+  });
 }

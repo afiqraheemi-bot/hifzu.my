@@ -22,8 +22,6 @@ class LiveRecitationPage extends ConsumerStatefulWidget {
     super.key,
   });
 
-  static const batchFallbackResult = 'batch_fallback';
-
   final String targetText;
   final String? surahName;
   final int? ayahNumber;
@@ -169,11 +167,10 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
                       icon: Icons.wifi_off,
                       title: 'Sambungan langsung tidak dapat disambungkan',
                       body:
-                          'Sambungan langsung tidak stabil. Gunakan Semak Bacaan biasa.',
-                      ctaLabel: 'Guna Semak Bacaan biasa',
-                      onCtaPressed: () => Navigator.of(
-                        context,
-                      ).pop(LiveRecitationPage.batchFallbackResult),
+                          'Sambungan langsung tidak stabil. Sila cuba semula.',
+                      ctaLabel: 'Cuba semula',
+                      onCtaPressed: () =>
+                          _controller.restart(widget.targetText),
                     ),
                   ),
                 ],
@@ -234,14 +231,15 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
 ///   - Unicode Quran marks U+06D6–U+06ED (ۖ ۚ ۗ ۛ ۞ ۩ …).
 ///   - Named annotation tokens (ج م س قلى صلى).
 List<String> _displayTokens(String text) {
-  return text
-      .split(RegExp(r'\s+'))
-      .where((word) {
-        final trimmed = word.trim();
-        return trimmed.isNotEmpty &&
-            !QuranArabicNormalizer.isDisplayOnlyToken(trimmed);
-      })
-      .toList(growable: false);
+  final result = <String>[];
+  for (final raw in text.split(RegExp(r'\s+'))) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty || QuranArabicNormalizer.isDisplayOnlyToken(trimmed)) {
+      continue;
+    }
+    result.addAll(QuranArabicNormalizer.displayExpansion(trimmed));
+  }
+  return List.unmodifiable(result);
 }
 
 // ── Live indicator ────────────────────────────────────────────────────────────

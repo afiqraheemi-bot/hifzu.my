@@ -76,7 +76,10 @@ abstract final class QuranArabicNormalizer {
 
   /// Tokenize a full ayah or multi-ayah text into individual words.
   ///
-  /// Applies full normalization, then splits on whitespace.
+  /// Applies full normalization, then splits on whitespace. Huruf muqattaʿat
+  /// tokens (الٓمٓ, يسٓ, etc.) are expanded to their spoken letter-name forms
+  /// (الف لام ميم, يا سين, …) so the sequential matcher can compare them
+  /// against STT output word-by-word.
   /// Returns an empty list for blank input.
   static List<String> tokenize(String text) {
     if (text.trim().isEmpty) return const [];
@@ -85,7 +88,29 @@ abstract final class QuranArabicNormalizer {
 
     if (t.isEmpty) return const [];
 
-    return t.split(' ').where((token) => token.isNotEmpty).toList();
+    final result = <String>[];
+    for (final token in t.split(' ')) {
+      if (token.isEmpty) continue;
+      final spoken = _muqattaatSpokenForms[token];
+      if (spoken != null) {
+        result.addAll(spoken);
+      } else {
+        result.add(token);
+      }
+    }
+    return result;
+  }
+
+  /// Returns the display form(s) of a single raw Uthmani token.
+  ///
+  /// For huruf muqattaʿat tokens (e.g. الٓمٓ) this returns the spoken
+  /// letter names ['الف','لام','ميم'] so that [_displayTokens] in
+  /// LiveRecitationPage stays count-aligned with [tokenize].
+  /// For all other tokens returns a list containing [rawToken] unchanged.
+  static List<String> displayExpansion(String rawToken) {
+    final normalized = normalizeForComparison(rawToken);
+    final spoken = _muqattaatSpokenForms[normalized];
+    return spoken ?? [rawToken];
   }
 
   /// Returns true when [token] is a standalone Quran annotation token
@@ -108,6 +133,27 @@ abstract final class QuranArabicNormalizer {
     final t = token.trim();
     return t.isNotEmpty && normalizeForComparison(t).isEmpty;
   }
+
+  // Huruf muqattaʿat: normalized compact form → spoken letter-name tokens.
+  // Normalization strips U+0653 (maddah, in harakat range U+064B–U+065F),
+  // so e.g. الٓمٓ → الم after normalizeForComparison.
+  // Surah 42 has two muqattaʿat ayahs: 42:1 "حمٓ" → حم, 42:2 "عٓسٓقٓ" → عسق.
+  static const Map<String, List<String>> _muqattaatSpokenForms = {
+    'الم':   ['الف', 'لام', 'ميم'],
+    'المص':  ['الف', 'لام', 'ميم', 'صاد'],
+    'الر':   ['الف', 'لام', 'را'],
+    'المر':  ['الف', 'لام', 'ميم', 'را'],
+    'كهيعص': ['كاف', 'ها', 'يا', 'عين', 'صاد'],
+    'طه':    ['طا', 'ها'],
+    'طسم':   ['طا', 'سين', 'ميم'],
+    'طس':    ['طا', 'سين'],
+    'يس':    ['يا', 'سين'],
+    'ص':     ['صاد'],
+    'حم':    ['حا', 'ميم'],
+    'عسق':   ['عين', 'سين', 'قاف'],
+    'ق':     ['قاف'],
+    'ن':     ['نون'],
+  };
 
   // ── Private helpers ───────────────────────────────────────────────────────
 
