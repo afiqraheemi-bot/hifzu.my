@@ -114,12 +114,10 @@ class QuranTextNormalizer
     {
         $word = $this->normalizeTajwid($word);
         $word = $this->normalizeDaggerAlifOrthography($word);
-        $word = $this->normalizeKnownUthmaniOrthography($word);
         $word = $this->removeDiacriticsAndMarks($word);
-        $word = $this->normalizeKnownUthmaniOrthography($word);
         $word = $this->unifyLetterVariants($word);
-        $word = $this->normalizeKnownUthmaniOrthography($word);
         $word = $this->stripPresentationForms($word);
+        $word = $this->normalizeKnownUthmaniOrthography($word);
 
         return preg_replace('/[^\p{Arabic}]/u', '', $word) ?? '';
     }
@@ -134,9 +132,7 @@ class QuranTextNormalizer
     {
         $word = $this->normalizeTajwid($word);
         $word = $this->normalizeDaggerAlifOrthography($word);
-        $word = $this->normalizeKnownUthmaniOrthography($word);
         $word = $this->removeDiacriticsAndMarks($word);
-        $word = $this->normalizeKnownUthmaniOrthography($word);
         $word = $this->unifyAlifVariants($word);
         $word = $this->normalizeKnownUthmaniOrthography($word);
 
@@ -150,9 +146,7 @@ class QuranTextNormalizer
     public function bareLetters(string $word): string
     {
         $word = $this->normalizeDaggerAlifOrthography($word);
-        $word = $this->normalizeKnownUthmaniOrthography($word);
         $word = $this->stripDiacritics($word);
-        $word = $this->normalizeKnownUthmaniOrthography($word);
         $word = str_replace(['ٱ', 'أ', 'إ'], ['ا', 'ا', 'ا'], $word);
         $word = $this->normalizeKnownUthmaniOrthography($word);
 
