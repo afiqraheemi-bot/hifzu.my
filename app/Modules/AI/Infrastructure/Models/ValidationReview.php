@@ -39,8 +39,8 @@ class ValidationReview extends Model
     protected function casts(): array
     {
         return [
-            'session_tags'  => 'array',
-            'reviewed_at'   => 'datetime',
+            'session_tags' => 'array',
+            'reviewed_at' => 'datetime',
         ];
     }
 

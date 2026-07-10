@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\Auth\Infrastructure\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AIRecitationAssessmentApiTest extends TestCase
@@ -279,7 +280,7 @@ class AIRecitationAssessmentApiTest extends TestCase
         // أَفْوَاجًا is absent from the transcript — that is the only critical error.
         $this->postJson('/api/v1/ai/recitation/assess', [
             'target_text' => 'يَدْخُلُونَ فِي دِينِ اللَّهِ أَفْوَاجًا',
-            'transcript'  => 'يَدْخُلُوْنَ فِي دِين اللَّه',
+            'transcript' => 'يَدْخُلُوْنَ فِي دِين اللَّه',
         ])->assertOk()
             ->assertJsonPath('data.accuracy_score', 80)
             ->assertJsonCount(1, 'data.errors')
@@ -374,7 +375,7 @@ class AIRecitationAssessmentApiTest extends TestCase
             ->assertJsonPath('data.accuracy_score', 100)
             ->assertJsonCount(0, 'data.errors')
             ->assertJsonPath('data.tajwid_notes.0.note_type', 'harakat')
-            ->assertJsonPath('data.tajwid_notes.0.severity', 'ignore');
+            ->assertJsonPath('data.tajwid_notes.0.severity', 'warning');
     }
 
     public function test_extra_unrelated_word_is_critical(): void
@@ -704,9 +705,7 @@ class AIRecitationAssessmentApiTest extends TestCase
 
     // ── Lafaz regression tests (MUST FAIL cases) ──────────────────────────────
 
-    /**
-     * @dataProvider structuralLongVowelProvider
-     */
+    #[DataProvider('structuralLongVowelProvider')]
     public function test_structural_long_vowel_absence_is_critical(
         string $target, string $spoken
     ): void {
@@ -726,15 +725,15 @@ class AIRecitationAssessmentApiTest extends TestCase
         return [
             // ي absent — changes word identity
             'raheem_spoken_as_rahman' => ['الرَّحِيمِ', 'الرحمن'],
-            'kareem_spoken_as_karam'  => ['كَرِيمٌ', 'كرم'],
-            'adheem_spoken_as_adham'  => ['عَظِيمٌ', 'عظم'],
-            'saleem_spoken_as_salam'  => ['سَلِيمٌ', 'سلم'],
+            'kareem_spoken_as_karam' => ['كَرِيمٌ', 'كرم'],
+            'adheem_spoken_as_adham' => ['عَظِيمٌ', 'عظم'],
+            'saleem_spoken_as_salam' => ['سَلِيمٌ', 'سلم'],
             // و absent — verb form changes person/number
             'yadkhuloona_spoken_without_waw' => ['يَدْخُلُونَ', 'يدخلن'],
-            'mu2minoona_spoken_without_waw'  => ['الْمُؤْمِنُونَ', 'المؤمنن'],
+            'mu2minoona_spoken_without_waw' => ['الْمُؤْمِنُونَ', 'المؤمنن'],
             // ا absent — changes word identity or grammatical form
-            'maalik_spoken_as_malik'  => ['مَالِكِ', 'ملك'],
-            'qaala_spoken_as_qul'     => ['قَالَ', 'قل'],
+            'maalik_spoken_as_malik' => ['مَالِكِ', 'ملك'],
+            'qaala_spoken_as_qul' => ['قَالَ', 'قل'],
         ];
     }
 
@@ -818,6 +817,19 @@ class AIRecitationAssessmentApiTest extends TestCase
         $this->postJson('/api/v1/ai/recitation/assess', [
             'target_text' => 'قُلْ هُوَ اللَّهُ أَحَدٌ',
             'transcript' => 'قل هو الله احد',
+        ])->assertOk()
+            ->assertJsonPath('data.accuracy_score', 100)
+            ->assertJsonCount(0, 'data.errors');
+    }
+
+    public function test_final_soft_ha_stt_waqaf_artifact_is_accepted(): void
+    {
+        // Some STT output writes the stopped final fathah as a soft ه.
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->postJson('/api/v1/ai/recitation/assess', [
+            'target_text' => 'إِنَّا أَعْطَيْنَـٰكَ ٱلْكَوْثَرَ',
+            'transcript' => 'انا اعطيناك الكوثره',
         ])->assertOk()
             ->assertJsonPath('data.accuracy_score', 100)
             ->assertJsonCount(0, 'data.errors');

@@ -13,11 +13,12 @@ namespace App\Modules\AI\Application\Services;
  *     ayah-end marks, verse numbers in Arabic/Indic/Western digits).
  *  2. Remove standalone annotation tokens (م ج لا قلى صلى …).
  *  3. Remove tatweel (kashida / U+0640).
- *  4. Strip standard diacritics (harakat, sukun, shadda, superscript alif).
- *  5. Unify alif variants (أ إ آ ٱ → ا).
- *  6. Unify ya-maqsurah (ى → ي).
- *  7. Normalize ta-marbuta (ة → ه).
- *  8. Collapse whitespace.
+ *  4. Normalize superscript alif (ىٰ → ى, وٰ → ا, يٰ → يا, remaining ٰ → ا).
+ *  5. Strip standard diacritics (harakat, sukun, shadda).
+ *  6. Unify alif variants (أ إ آ ٱ → ا).
+ *  7. Unify ya-maqsurah (ى → ي).
+ *  8. Normalize ta-marbuta (ة → ه).
+ *  9. Collapse whitespace.
  */
 class QuranTextNormalizer
 {
@@ -65,14 +66,14 @@ class QuranTextNormalizer
     {
         // 1. Replace mark code-points and digit ranges with spaces.
         $text = preg_replace(
-            '/[' . self::QURAN_MARKS . self::ARABIC_INDIC_DIGITS . self::EXTENDED_INDIC_DIGITS . '0-9]/u',
+            '/['.self::QURAN_MARKS.self::ARABIC_INDIC_DIGITS.self::EXTENDED_INDIC_DIGITS.'0-9]/u',
             ' ',
             $text,
         ) ?? $text;
 
         // 2. Remove standalone annotation tokens (only when not adjacent to Arabic letters).
         $text = preg_replace(
-            '/(?<!\p{Arabic})(?:' . self::ANNOTATION_TOKENS_PATTERN . ')(?!\p{Arabic})/u',
+            '/(?<!\p{Arabic})(?:'.self::ANNOTATION_TOKENS_PATTERN.')(?!\p{Arabic})/u',
             ' ',
             $text,
         ) ?? $text;
@@ -112,8 +113,12 @@ class QuranTextNormalizer
     public function normalizeForComparison(string $word): string
     {
         $word = $this->normalizeTajwid($word);
+        $word = $this->normalizeDaggerAlifOrthography($word);
+        $word = $this->normalizeKnownUthmaniOrthography($word);
         $word = $this->removeDiacriticsAndMarks($word);
+        $word = $this->normalizeKnownUthmaniOrthography($word);
         $word = $this->unifyLetterVariants($word);
+        $word = $this->normalizeKnownUthmaniOrthography($word);
         $word = $this->stripPresentationForms($word);
 
         return preg_replace('/[^\p{Arabic}]/u', '', $word) ?? '';
@@ -128,8 +133,12 @@ class QuranTextNormalizer
     public function coreLetters(string $word): string
     {
         $word = $this->normalizeTajwid($word);
+        $word = $this->normalizeDaggerAlifOrthography($word);
+        $word = $this->normalizeKnownUthmaniOrthography($word);
         $word = $this->removeDiacriticsAndMarks($word);
+        $word = $this->normalizeKnownUthmaniOrthography($word);
         $word = $this->unifyAlifVariants($word);
+        $word = $this->normalizeKnownUthmaniOrthography($word);
 
         return preg_replace('/[^\p{Arabic}]/u', '', $word) ?? '';
     }
@@ -140,8 +149,12 @@ class QuranTextNormalizer
      */
     public function bareLetters(string $word): string
     {
+        $word = $this->normalizeDaggerAlifOrthography($word);
+        $word = $this->normalizeKnownUthmaniOrthography($word);
         $word = $this->stripDiacritics($word);
+        $word = $this->normalizeKnownUthmaniOrthography($word);
         $word = str_replace(['ٱ', 'أ', 'إ'], ['ا', 'ا', 'ا'], $word);
+        $word = $this->normalizeKnownUthmaniOrthography($word);
 
         return preg_replace('/[^\p{Arabic}]/u', '', $word) ?? '';
     }
@@ -153,7 +166,7 @@ class QuranTextNormalizer
     public function stripDiacritics(string $word): string
     {
         return preg_replace(
-            '/[' . self::HARAKAT . self::SUPERSCRIPT_ALIF . self::QURAN_MARKS . ']/u',
+            '/['.self::HARAKAT.self::SUPERSCRIPT_ALIF.self::QURAN_MARKS.']/u',
             '',
             $this->stripNonArabic($word),
         ) ?? '';
@@ -198,7 +211,7 @@ class QuranTextNormalizer
         $arabicOnly = preg_replace('/[^\p{Arabic}]/u', '', $token) ?? '';
 
         return preg_match(
-            '/^(?:' . self::ANNOTATION_TOKENS_PATTERN . ')$/u',
+            '/^(?:'.self::ANNOTATION_TOKENS_PATTERN.')$/u',
             $arabicOnly,
         ) === 1;
     }
@@ -208,10 +221,31 @@ class QuranTextNormalizer
     private function removeDiacriticsAndMarks(string $word): string
     {
         return preg_replace(
-            '/[' . self::TATWEEL . self::HARAKAT . self::SUPERSCRIPT_ALIF . self::QURAN_MARKS . ']/u',
+            '/['.self::TATWEEL.self::HARAKAT.self::SUPERSCRIPT_ALIF.self::QURAN_MARKS.']/u',
             '',
             $word,
         ) ?? $word;
+    }
+
+    private function normalizeDaggerAlifOrthography(string $word): string
+    {
+        $word = preg_replace('/'.self::TATWEEL.'/u', '', $word) ?? $word;
+
+        $word = preg_replace('/ى['.self::HARAKAT.']*'.self::SUPERSCRIPT_ALIF.'/u', 'ى', $word) ?? $word;
+        $word = preg_replace('/و['.self::HARAKAT.']*'.self::SUPERSCRIPT_ALIF.'/u', 'ا', $word) ?? $word;
+        $word = preg_replace('/ي['.self::HARAKAT.']*'.self::SUPERSCRIPT_ALIF.'/u', 'يا', $word) ?? $word;
+        $word = preg_replace('/'.self::SUPERSCRIPT_ALIF.'/u', 'ا', $word) ?? $word;
+
+        return $word;
+    }
+
+    private function normalizeKnownUthmaniOrthography(string $word): string
+    {
+        return str_replace(
+            ['رحمان', 'الاه', 'ذالكم', 'ذالك', 'سماات'],
+            ['رحمن', 'اله', 'ذلكم', 'ذلك', 'سماوات'],
+            $word,
+        );
     }
 
     /**
@@ -240,7 +274,7 @@ class QuranTextNormalizer
 
     private function stripPresentationForms(string $word): string
     {
-        return preg_replace('/[' . self::ARABIC_PRESENTATION_FORMS . ']/u', '', $word) ?? $word;
+        return preg_replace('/['.self::ARABIC_PRESENTATION_FORMS.']/u', '', $word) ?? $word;
     }
 
     /**

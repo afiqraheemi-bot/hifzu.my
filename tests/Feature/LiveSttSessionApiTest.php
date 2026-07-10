@@ -63,7 +63,7 @@ class LiveSttSessionApiTest extends TestCase
         $this->assertNotEmpty($expiresAt);
         $parsed = \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $expiresAt);
         $this->assertNotFalse($parsed, 'expires_at must be a valid ISO 8601 timestamp');
-        $this->assertGreaterThan(new \DateTimeImmutable(), $parsed, 'expires_at must be in the future');
+        $this->assertGreaterThan(new \DateTimeImmutable, $parsed, 'expires_at must be in the future');
     }
 
     public function test_config_contains_encoding_and_sample_rate(): void
@@ -94,13 +94,17 @@ class LiveSttSessionApiTest extends TestCase
         Sanctum::actingAs(User::factory()->create());
 
         $this->app->bind(StreamingSttProvider::class, function () {
-            return new class implements StreamingSttProvider {
+            return new class implements StreamingSttProvider
+            {
                 public function createSessionCredential(array $options = []): LiveSttCredential
                 {
                     throw new SttProviderUnavailableException('Deepgram is down.');
                 }
 
-                public function providerName(): string { return 'test'; }
+                public function providerName(): string
+                {
+                    return 'test';
+                }
             };
         });
 
@@ -116,16 +120,16 @@ class LiveSttSessionApiTest extends TestCase
         Sanctum::actingAs(User::factory()->create());
 
         config([
-            'stt.deepgram.api_key'             => 'master-key-xyz',
+            'stt.deepgram.api_key' => 'master-key-xyz',
             'stt.deepgram.auth_grant_endpoint' => 'https://api.deepgram.com/v1/auth/grant',
-            'stt.deepgram.live_ttl_seconds'    => 45,
-            'stt.streaming_provider'           => 'deepgram',
+            'stt.deepgram.live_ttl_seconds' => 45,
+            'stt.streaming_provider' => 'deepgram',
         ]);
 
         Http::fake([
             'https://api.deepgram.com/v1/auth/grant' => Http::response([
                 'access_token' => 'temp-jwt-generated',
-                'expires_in'   => 45,
+                'expires_in' => 45,
             ], 200),
         ]);
 
@@ -153,15 +157,15 @@ class LiveSttSessionApiTest extends TestCase
         Sanctum::actingAs(User::factory()->create());
 
         config([
-            'stt.deepgram.api_key'             => 'master-key-xyz',
+            'stt.deepgram.api_key' => 'master-key-xyz',
             'stt.deepgram.auth_grant_endpoint' => 'https://api.deepgram.com/v1/auth/grant',
-            'stt.streaming_provider'           => 'deepgram',
+            'stt.streaming_provider' => 'deepgram',
         ]);
 
         Http::fake([
             'https://api.deepgram.com/v1/auth/grant' => Http::response([
                 'access_token' => 'temp-jwt-generated',
-                'expires_in'   => 45,
+                'expires_in' => 45,
             ], 200),
         ]);
 
@@ -185,9 +189,9 @@ class LiveSttSessionApiTest extends TestCase
         Sanctum::actingAs(User::factory()->create());
 
         config([
-            'stt.deepgram.api_key'             => 'master-key-xyz',
+            'stt.deepgram.api_key' => 'master-key-xyz',
             'stt.deepgram.auth_grant_endpoint' => 'https://api.deepgram.com/v1/auth/grant',
-            'stt.streaming_provider'           => 'deepgram',
+            'stt.streaming_provider' => 'deepgram',
         ]);
 
         Http::fake([
@@ -206,7 +210,7 @@ class LiveSttSessionApiTest extends TestCase
         Sanctum::actingAs(User::factory()->create());
 
         config([
-            'stt.deepgram.api_key'   => '',
+            'stt.deepgram.api_key' => '',
             'stt.streaming_provider' => 'deepgram',
         ]);
 
@@ -219,24 +223,28 @@ class LiveSttSessionApiTest extends TestCase
     private function bindFakeProvider(): void
     {
         $this->app->bind(StreamingSttProvider::class, function () {
-            return new class implements StreamingSttProvider {
+            return new class implements StreamingSttProvider
+            {
                 public function createSessionCredential(array $options = []): LiveSttCredential
                 {
                     return new LiveSttCredential(
-                        wsUrl:     'wss://api.deepgram.com/v1/listen?model=nova-2',
-                        token:     'test-temp-key-abc',
+                        wsUrl: 'wss://api.deepgram.com/v1/listen?model=nova-2',
+                        token: 'test-temp-key-abc',
                         authorizationType: 'bearer',
                         expiresAt: new \DateTimeImmutable('+30 minutes'),
-                        provider:  'deepgram',
+                        provider: 'deepgram',
                         config: [
-                            'encoding'    => 'linear16',
+                            'encoding' => 'linear16',
                             'sample_rate' => 16000,
-                            'channels'    => 1,
+                            'channels' => 1,
                         ],
                     );
                 }
 
-                public function providerName(): string { return 'deepgram'; }
+                public function providerName(): string
+                {
+                    return 'deepgram';
+                }
             };
         });
     }

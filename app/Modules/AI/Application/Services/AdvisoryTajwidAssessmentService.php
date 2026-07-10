@@ -49,8 +49,8 @@ final class AdvisoryTajwidAssessmentService implements TajwidAssessmentService
     ): TajwidAnalysisResult {
         return new TajwidAnalysisResult(
             engineStatus: $this->status(),
-            disclaimer:   $this->disclaimer(),
-            notes:        $transcriptNotes,
+            disclaimer: $this->disclaimer(),
+            notes: $transcriptNotes,
         );
     }
 }

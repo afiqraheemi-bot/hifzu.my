@@ -3,6 +3,7 @@
 namespace App\Modules\AI\Application\Contracts;
 
 use App\Modules\AI\Application\Data\LiveSttCredential;
+use App\Modules\AI\Application\Exceptions\SttProviderUnavailableException;
 
 /**
  * Vendor-agnostic contract for streaming STT session management.
@@ -25,7 +26,7 @@ interface StreamingSttProvider
      *  - Return the pre-built WebSocket URL with provider-specific parameters
      *    (model, language, encoding, sample_rate, etc.)
      *
-     * @throws \App\Modules\AI\Application\Exceptions\SttProviderUnavailableException
+     * @throws SttProviderUnavailableException
      */
     public function createSessionCredential(array $options = []): LiveSttCredential;
 

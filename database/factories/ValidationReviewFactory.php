@@ -15,10 +15,10 @@ class ValidationReviewFactory extends Factory
     public function definition(): array
     {
         return [
-            'engine_verdict'    => fake()->randomElement(['passed', 'failed']),
-            'reviewer_verdict'  => fake()->randomElement(['correct', 'incorrect']),
+            'engine_verdict' => fake()->randomElement(['passed', 'failed']),
+            'reviewer_verdict' => fake()->randomElement(['correct', 'incorrect']),
             'disagreement_type' => 'no_disagreement',
-            'reviewed_at'       => now(),
+            'reviewed_at' => now(),
         ];
     }
 }

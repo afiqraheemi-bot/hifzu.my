@@ -41,7 +41,6 @@ interface TajwidAssessmentService
      *
      * @param  array<int,array{word:string,start_ms:int,end_ms:int}>  $wordTimestamps
      * @param  array<int,array{note_type:string,severity:string,...}>  $transcriptNotes  Notes already derived from transcript alignment.
-     * @return TajwidAnalysisResult
      */
     public function analyze(
         string $targetText,

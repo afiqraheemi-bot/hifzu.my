@@ -56,7 +56,7 @@ class DeepgramStreamingProvider implements StreamingSttProvider
         if ($response->failed()) {
             Log::error('Deepgram auth grant failed', [
                 'status' => $response->status(),
-                'body'   => substr($response->body(), 0, 500),
+                'body' => substr($response->body(), 0, 500),
             ]);
 
             throw new SttProviderUnavailableException(
@@ -76,11 +76,11 @@ class DeepgramStreamingProvider implements StreamingSttProvider
         $expiresIn = isset($payload['expires_in'])
             ? max(self::MIN_TTL_SECONDS, min(self::MAX_TTL_SECONDS, (int) floor((float) $payload['expires_in'])))
             : $ttl;
-        $wsUrl     = $this->buildWsUrl($sampleRate, $channels);
+        $wsUrl = $this->buildWsUrl($sampleRate, $channels);
         $expiresAt = new \DateTimeImmutable("+{$expiresIn} seconds");
 
         Log::info('Deepgram streaming token issued', [
-            'provider'   => $this->providerName(),
+            'provider' => $this->providerName(),
             'expires_at' => $expiresAt->format(\DateTimeInterface::ATOM),
             'ttl_seconds' => $expiresIn,
             'sample_rate' => $sampleRate,
@@ -88,15 +88,15 @@ class DeepgramStreamingProvider implements StreamingSttProvider
         ]);
 
         return new LiveSttCredential(
-            wsUrl:     $wsUrl,
-            token:     trim($token),
+            wsUrl: $wsUrl,
+            token: trim($token),
             authorizationType: 'bearer',
             expiresAt: $expiresAt,
-            provider:  $this->providerName(),
+            provider: $this->providerName(),
             config: [
-                'encoding'    => self::ENCODING,
+                'encoding' => self::ENCODING,
                 'sample_rate' => $sampleRate,
-                'channels'    => $channels,
+                'channels' => $channels,
                 'authorization_header' => 'Authorization: Bearer <token>',
             ],
         );
@@ -110,19 +110,19 @@ class DeepgramStreamingProvider implements StreamingSttProvider
     private function buildWsUrl(int $sampleRate, int $channels): string
     {
         $params = http_build_query([
-            'model'            => config('stt.deepgram.model', 'nova-3'),
-            'language'         => config('stt.deepgram.language', 'ar'),
-            'encoding'         => self::ENCODING,
-            'sample_rate'      => $sampleRate,
-            'channels'         => $channels,
-            'punctuate'        => 'false',
-            'smart_format'     => 'false',
-            'diarize'          => 'false',
-            'words'            => 'true',
-            'interim_results'  => 'true',
+            'model' => config('stt.deepgram.model', 'nova-3'),
+            'language' => config('stt.deepgram.language', 'ar'),
+            'encoding' => self::ENCODING,
+            'sample_rate' => $sampleRate,
+            'channels' => $channels,
+            'punctuate' => 'false',
+            'smart_format' => 'false',
+            'diarize' => 'false',
+            'words' => 'true',
+            'interim_results' => 'true',
         ]);
 
-        return rtrim($this->streamingEndpoint(), '?').'?' . $params;
+        return rtrim($this->streamingEndpoint(), '?').'?'.$params;
     }
 
     private function resolvedApiKey(): string

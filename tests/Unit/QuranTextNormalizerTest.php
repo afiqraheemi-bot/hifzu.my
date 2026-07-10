@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Modules\AI\Application\Services\QuranTextNormalizer;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class QuranTextNormalizerTest extends TestCase
@@ -12,7 +13,7 @@ class QuranTextNormalizerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->normalizer = new QuranTextNormalizer();
+        $this->normalizer = new QuranTextNormalizer;
     }
 
     // ── removeAnnotations ──────────────────────────────────────────────────
@@ -42,7 +43,7 @@ class QuranTextNormalizerTest extends TestCase
         $this->assertSame('الله الصمد', $result);
     }
 
-    public function test_preserves_laa_negation_particle_in_removeAnnotations(): void
+    public function test_preserves_laa_negation_particle_in_remove_annotations(): void
     {
         // لا is the Arabic negation particle — it must NEVER be stripped.
         // The Quran waqaf "laa" annotation is U+06D9, already handled by QURAN_MARKS.
@@ -172,6 +173,43 @@ class QuranTextNormalizerTest extends TestCase
         $this->assertSame('الله', $this->normalizer->normalizeForComparison('اللـّه'));
     }
 
+    public function test_normalize_matches_contextual_dagger_alif_on_maqsurah_and_waw(): void
+    {
+        $this->assertSame(
+            $this->normalizer->normalizeForComparison('على'),
+            $this->normalizer->normalizeForComparison('عَلَىٰ'),
+        );
+        $this->assertSame(
+            $this->normalizer->normalizeForComparison('ترى'),
+            $this->normalizer->normalizeForComparison('تَرَىٰ'),
+        );
+        $this->assertSame(
+            $this->normalizer->normalizeForComparison('والحياة'),
+            $this->normalizer->normalizeForComparison('وَٱلْحَيَوٰةَ'),
+        );
+        $this->assertSame(
+            $this->normalizer->normalizeForComparison('الصلاة'),
+            $this->normalizer->normalizeForComparison('ٱلصَّلَوٰةَ'),
+        );
+    }
+
+    public function test_shared_recitation_corpus_normalization_pairs_match(): void
+    {
+        $corpus = json_decode(
+            file_get_contents(dirname(__DIR__).'/Fixtures/recitation_corpus.json'),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+
+        foreach ($corpus['normalization_pairs'] as $pair) {
+            $this->assertSame(
+                $this->normalizer->normalizeForComparison($pair['expected']),
+                $this->normalizer->normalizeForComparison($pair['spoken']),
+                $pair['label'],
+            );
+        }
+    }
+
     // ── coreLetters ────────────────────────────────────────────────────────
 
     public function test_core_letters_keeps_ya_and_ta_marbuta_distinct(): void
@@ -261,7 +299,7 @@ class QuranTextNormalizerTest extends TestCase
 
     // ── لا preservation regression tests ──────────────────────────────────
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('laaPreservationProvider')]
+    #[DataProvider('laaPreservationProvider')]
     public function test_laa_negation_particle_preserved_end_to_end(string $phrase, string $expectedNormalized): void
     {
         // The full tokenize → normalizeForComparison pipeline must preserve لا.
@@ -274,12 +312,12 @@ class QuranTextNormalizerTest extends TestCase
         $this->assertContains(
             $expectedNormalized,
             $normalizedTokens,
-            "tokenize() dropped '$expectedNormalized' from '$phrase'; got: " . implode(', ', $normalizedTokens),
+            "tokenize() dropped '$expectedNormalized' from '$phrase'; got: ".implode(', ', $normalizedTokens),
         );
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('laaPreservationProvider')]
-    public function test_laa_normalizeForComparison_returns_nonempty(string $phrase, string $expectedNormalized): void
+    #[DataProvider('laaPreservationProvider')]
+    public function test_laa_normalize_for_comparison_returns_nonempty(string $phrase, string $expectedNormalized): void
     {
         // normalizeForComparison on the bare token must also return non-empty.
         $this->assertNotEmpty(
@@ -292,15 +330,15 @@ class QuranTextNormalizerTest extends TestCase
     {
         return [
             // Al-Kafirun 109:2 — the original production bug
-            'لا أعبد'         => ['لا أعبد', 'لا'],
+            'لا أعبد' => ['لا أعبد', 'لا'],
             // General negation
-            'لا أخاف'         => ['لا أخاف', 'لا'],
+            'لا أخاف' => ['لا أخاف', 'لا'],
             // Al-Qiyamah 75:1 (with full diacritics — laa must survive harakat strip)
-            'لا أقسم'         => ['لَا أُقْسِمُ بِيَوْمِ الْقِيَامَةِ', 'لا'],
+            'لا أقسم' => ['لَا أُقْسِمُ بِيَوْمِ الْقِيَامَةِ', 'لا'],
             // Shahada form (both standalone لا and embedded إلا must survive)
             'لا إله إلا الله' => ['لَا إِلَٰهَ إِلَّا اللَّهُ', 'لا'],
             // Al-Fatihah 1:7 — waw+laa is a single merged token, must survive as ولا
-            'ولا الضالين'     => ['وَلَا الضَّالِّينَ', 'ولا'],
+            'ولا الضالين' => ['وَلَا الضَّالِّينَ', 'ولا'],
         ];
     }
 }

@@ -31,18 +31,18 @@ final readonly class LiveSttCredential
 
     public function isExpired(): bool
     {
-        return $this->expiresAt <= new \DateTimeImmutable();
+        return $this->expiresAt <= new \DateTimeImmutable;
     }
 
     public function toArray(): array
     {
         return [
-            'ws_url'             => $this->wsUrl,
-            'token'              => $this->token,
+            'ws_url' => $this->wsUrl,
+            'token' => $this->token,
             'authorization_type' => $this->authorizationType,
-            'expires_at'         => $this->expiresAt->format(\DateTimeInterface::ATOM),
-            'provider'           => $this->provider,
-            'config'             => $this->config,
+            'expires_at' => $this->expiresAt->format(\DateTimeInterface::ATOM),
+            'provider' => $this->provider,
+            'config' => $this->config,
         ];
     }
 }

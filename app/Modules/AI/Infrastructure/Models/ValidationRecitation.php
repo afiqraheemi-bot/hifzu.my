@@ -51,15 +51,15 @@ class ValidationRecitation extends Model
     protected function casts(): array
     {
         return [
-            'accuracy_score'      => 'decimal:2',
-            'stt_confidence'      => 'decimal:4',
+            'accuracy_score' => 'decimal:2',
+            'stt_confidence' => 'decimal:4',
             'word_timestamps_json' => 'array',
             'word_confidence_json' => 'array',
-            'errors_json'         => 'array',
-            'words_json'          => 'array',
-            'ayahs_json'          => 'array',
-            'tajwid_notes_json'   => 'array',
-            'user_reported_at'    => 'datetime',
+            'errors_json' => 'array',
+            'words_json' => 'array',
+            'ayahs_json' => 'array',
+            'tajwid_notes_json' => 'array',
+            'user_reported_at' => 'datetime',
         ];
     }
 

@@ -13,6 +13,7 @@ use Tests\TestCase;
 class RecitationProductionValidationTest extends TestCase
 {
     private AssessRecitation $engine;
+
     private static array $report = [];
 
     // ── Surah data (Uthmani script with full diacritics) ──────────────────
@@ -70,8 +71,8 @@ class RecitationProductionValidationTest extends TestCase
     {
         parent::setUp();
         $this->engine = new AssessRecitation(
-            new QuranTextNormalizer(),
-            new AdvisoryTajwidAssessmentService(),
+            new QuranTextNormalizer,
+            new AdvisoryTajwidAssessmentService,
         );
     }
 
@@ -81,22 +82,22 @@ class RecitationProductionValidationTest extends TestCase
 
         usort(self::$report, fn ($a, $b) => [$a['surah'], $a['scenario']] <=> [$b['surah'], $b['scenario']]);
 
-        $total  = count(self::$report);
+        $total = count(self::$report);
         $passed = count(array_filter(self::$report, fn ($r) => $r['result'] === 'PASS'));
 
         $w = [16, 34, 8, 7, 6];
-        $sep = '+-' . implode('-+-', array_map(fn ($n) => str_repeat('-', $n), $w)) . '-+';
+        $sep = '+-'.implode('-+-', array_map(fn ($n) => str_repeat('-', $n), $w)).'-+';
 
-        $lines   = [];
+        $lines = [];
         $lines[] = '';
         $lines[] = $sep;
-        $lines[] = '|  RECITATION ENGINE — PRODUCTION VALIDATION REPORT' . str_repeat(' ', 30) . '|';
+        $lines[] = '|  RECITATION ENGINE — PRODUCTION VALIDATION REPORT'.str_repeat(' ', 30).'|';
         $lines[] = $sep;
-        $lines[] = '| ' . str_pad('Surah',    $w[0]) . ' | '
-                        . str_pad('Scenario', $w[1]) . ' | '
-                        . str_pad('Score',    $w[2]) . ' | '
-                        . str_pad('Errors',   $w[3]) . ' | '
-                        . str_pad('Result',   $w[4]) . ' |';
+        $lines[] = '| '.str_pad('Surah', $w[0]).' | '
+                        .str_pad('Scenario', $w[1]).' | '
+                        .str_pad('Score', $w[2]).' | '
+                        .str_pad('Errors', $w[3]).' | '
+                        .str_pad('Result', $w[4]).' |';
         $lines[] = $sep;
 
         $lastSurah = '';
@@ -106,24 +107,24 @@ class RecitationProductionValidationTest extends TestCase
             }
             $lastSurah = $row['surah'];
 
-            $score  = $row['result'] === 'SKIP' ? '    N/A ' : str_pad(number_format($row['score'], 1) . '%', $w[2], ' ', STR_PAD_LEFT);
+            $score = $row['result'] === 'SKIP' ? '    N/A ' : str_pad(number_format($row['score'], 1).'%', $w[2], ' ', STR_PAD_LEFT);
             $errors = $row['result'] === 'SKIP' ? '    N/A' : str_pad((string) $row['errors'], $w[3], ' ', STR_PAD_LEFT);
 
-            $lines[] = '| ' . str_pad($row['surah'],    $w[0]) . ' | '
-                            . str_pad($row['scenario'], $w[1]) . ' | '
-                            . $score                            . ' | '
-                            . $errors                          . ' | '
-                            . str_pad($row['result'],   $w[4]) . ' |';
+            $lines[] = '| '.str_pad($row['surah'], $w[0]).' | '
+                            .str_pad($row['scenario'], $w[1]).' | '
+                            .$score.' | '
+                            .$errors.' | '
+                            .str_pad($row['result'], $w[4]).' |';
         }
 
         $lines[] = $sep;
 
         $summary = "  {$passed}/{$total} scenarios passed";
-        $lines[] = '|' . $summary . str_repeat(' ', 99 - strlen($summary)) . '|';
+        $lines[] = '|'.$summary.str_repeat(' ', 99 - strlen($summary)).'|';
         $lines[] = $sep;
         $lines[] = '';
 
-        fwrite(STDERR, implode("\n", $lines) . "\n");
+        fwrite(STDERR, implode("\n", $lines)."\n");
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────
@@ -139,22 +140,22 @@ class RecitationProductionValidationTest extends TestCase
     private function record(string $surah, string $scenario, array $result, string $verdict): void
     {
         self::$report[] = [
-            'surah'    => $surah,
+            'surah' => $surah,
             'scenario' => $scenario,
-            'score'    => $result['accuracy_score'],
-            'errors'   => count($result['errors']),
-            'result'   => $verdict,
+            'score' => $result['accuracy_score'],
+            'errors' => count($result['errors']),
+            'result' => $verdict,
         ];
     }
 
     private function recordSkip(string $surah, string $scenario): void
     {
         self::$report[] = [
-            'surah'    => $surah,
+            'surah' => $surah,
             'scenario' => $scenario,
-            'score'    => 0.0,
-            'errors'   => 0,
-            'result'   => 'SKIP',
+            'score' => 0.0,
+            'errors' => 0,
+            'result' => 'SKIP',
         ];
     }
 
@@ -165,9 +166,9 @@ class RecitationProductionValidationTest extends TestCase
     #[DataProvider('perfectProvider')]
     public function test_s1_perfect_recitation(string $surah, array $ayahs, string $transcript): void
     {
-        $result  = $this->engine->execute('', $transcript, $ayahs);
-        $crits   = $this->criticalErrors($result);
-        $ok      = $result['accuracy_score'] >= 95.0 && count($crits) === 0;
+        $result = $this->engine->execute('', $transcript, $ayahs);
+        $crits = $this->criticalErrors($result);
+        $ok = $result['accuracy_score'] >= 95.0 && count($crits) === 0;
         $this->record($surah, 'S1: Perfect recitation', $result, $ok ? 'PASS' : 'FAIL');
 
         $this->assertGreaterThanOrEqual(95.0, $result['accuracy_score'],
@@ -214,7 +215,7 @@ class RecitationProductionValidationTest extends TestCase
     public function test_s2_missing_word(string $surah, array $ayahs, string $transcript): void
     {
         $result = $this->engine->execute('', $transcript, $ayahs);
-        $ok     = $result['accuracy_score'] < 100.0 && count($result['errors']) > 0;
+        $ok = $result['accuracy_score'] < 100.0 && count($result['errors']) > 0;
         $this->record($surah, 'S2: Missing word', $result, $ok ? 'PASS' : 'FAIL');
 
         $this->assertLessThan(100.0, $result['accuracy_score'],
@@ -267,7 +268,7 @@ class RecitationProductionValidationTest extends TestCase
     public function test_s3_extra_word(string $surah, array $ayahs, string $transcript): void
     {
         $result = $this->engine->execute('', $transcript, $ayahs);
-        $ok     = $result['accuracy_score'] < 100.0;
+        $ok = $result['accuracy_score'] < 100.0;
         $this->record($surah, 'S3: Extra word', $result, $ok ? 'PASS' : 'FAIL');
 
         $this->assertLessThan(100.0, $result['accuracy_score'],
@@ -318,8 +319,8 @@ class RecitationProductionValidationTest extends TestCase
     public function test_s4_incorrect_word(string $surah, array $ayahs, string $transcript): void
     {
         $result = $this->engine->execute('', $transcript, $ayahs);
-        $crits  = $this->criticalErrors($result);
-        $ok     = count($crits) > 0 && $result['accuracy_score'] < 100.0;
+        $crits = $this->criticalErrors($result);
+        $ok = count($crits) > 0 && $result['accuracy_score'] < 100.0;
         $this->record($surah, 'S4: Incorrect word', $result, $ok ? 'PASS' : 'FAIL');
 
         $this->assertNotEmpty($crits,
@@ -375,8 +376,8 @@ class RecitationProductionValidationTest extends TestCase
         string $corruptedWord,
     ): void {
         $result = $this->engine->execute('', $transcript, $ayahs);
-        $crits  = $this->criticalErrors($result);
-        $ok     = count($crits) > 0 && $result['accuracy_score'] < 100.0;
+        $crits = $this->criticalErrors($result);
+        $ok = count($crits) > 0 && $result['accuracy_score'] < 100.0;
         $this->record($surah, 'S5: Structural long vowel', $result, $ok ? 'PASS' : 'FAIL');
 
         $this->assertNotEmpty($crits,
@@ -443,8 +444,8 @@ class RecitationProductionValidationTest extends TestCase
         }
 
         $result = $this->engine->execute('', $transcript, $ayahs);
-        $crits  = $this->criticalErrors($result);
-        $ok     = $result['accuracy_score'] < 100.0
+        $crits = $this->criticalErrors($result);
+        $ok = $result['accuracy_score'] < 100.0
                && count($crits) === 0
                && count($result['errors']) > 0;
         $this->record($surah, 'S6: Pronoun suffix (ه)', $result, $ok ? 'PASS' : 'FAIL');
@@ -466,9 +467,9 @@ class RecitationProductionValidationTest extends TestCase
                 'قل هو الله احد الله الصمد لم يلد ولم يولد ولم يكن ل كفوا احد',
             ],
             'Al-Fatihah' => ['Al-Fatihah', self::AL_FATIHAH, null],
-            'Al-Falaq'   => ['Al-Falaq',   self::AL_FALAQ,   null],
-            'An-Nas'     => ['An-Nas',      self::AN_NAS,     null],
-            'Al-Asr'     => ['Al-Asr',      self::AL_ASR,     null],
+            'Al-Falaq' => ['Al-Falaq',   self::AL_FALAQ,   null],
+            'An-Nas' => ['An-Nas',      self::AN_NAS,     null],
+            'Al-Asr' => ['Al-Asr',      self::AL_ASR,     null],
             'Al-Kafirun' => ['Al-Kafirun',  self::AL_KAFIRUN, null],
         ];
     }
@@ -481,8 +482,8 @@ class RecitationProductionValidationTest extends TestCase
     public function test_s7_valid_waqaf(string $surah, array $ayahs, string $transcript): void
     {
         $result = $this->engine->execute('', $transcript, $ayahs);
-        $crits  = $this->criticalErrors($result);
-        $ok     = $result['accuracy_score'] >= 95.0 && count($crits) === 0;
+        $crits = $this->criticalErrors($result);
+        $ok = $result['accuracy_score'] >= 95.0 && count($crits) === 0;
         $this->record($surah, 'S7: Valid waqaf (advisory)', $result, $ok ? 'PASS' : 'FAIL');
 
         $this->assertGreaterThanOrEqual(95.0, $result['accuracy_score'],
@@ -535,8 +536,8 @@ class RecitationProductionValidationTest extends TestCase
     public function test_s8_ayah_skipped(string $surah, array $ayahs, string $transcript): void
     {
         $result = $this->engine->execute('', $transcript, $ayahs);
-        $crits  = $this->criticalErrors($result);
-        $ok     = count($crits) > 0 && $result['accuracy_score'] < 100.0;
+        $crits = $this->criticalErrors($result);
+        $ok = count($crits) > 0 && $result['accuracy_score'] < 100.0;
         $this->record($surah, 'S8: Ayah skipped', $result, $ok ? 'PASS' : 'FAIL');
 
         $this->assertNotEmpty($crits,

@@ -15,9 +15,9 @@ class ChildFactory extends Factory
     public function definition(): array
     {
         return [
-            'name'          => fake()->firstName(),
+            'name' => fake()->firstName(),
             'date_of_birth' => fake()->dateTimeBetween('-15 years', '-3 years')->format('Y-m-d'),
-            'gender'        => fake()->randomElement(['male', 'female']),
+            'gender' => fake()->randomElement(['male', 'female']),
         ];
     }
 }

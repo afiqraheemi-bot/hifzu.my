@@ -22,7 +22,7 @@ class ValidationDatasetApiTest extends TestCase
 
         $response = $this->postJson('/api/v1/ai/recitation/assess', [
             'target_text' => 'قُلْ هُوَ اللَّهُ أَحَدٌ',
-            'transcript'  => 'قل هو الله احد',
+            'transcript' => 'قل هو الله احد',
         ])->assertOk();
 
         $response->assertJsonStructure(['data', 'validation_id']);
@@ -30,7 +30,7 @@ class ValidationDatasetApiTest extends TestCase
         $validationId = $response->json('validation_id');
         $this->assertNotNull($validationId);
         $this->assertDatabaseHas('validation_recitations', [
-            'id'     => $validationId,
+            'id' => $validationId,
             'source' => 'transcript',
         ]);
     }
@@ -42,7 +42,7 @@ class ValidationDatasetApiTest extends TestCase
 
         $response = $this->postJson('/api/v1/ai/recitation/assess', [
             'target_text' => 'قُلْ هُوَ اللَّهُ أَحَدٌ',
-            'transcript'  => 'قل هو الله احد',
+            'transcript' => 'قل هو الله احد',
         ])->assertOk();
 
         $record = ValidationRecitation::find($response->json('validation_id'));
@@ -57,17 +57,17 @@ class ValidationDatasetApiTest extends TestCase
 
     public function test_validation_record_derives_child_age_group(): void
     {
-        $user  = User::factory()->create();
+        $user = User::factory()->create();
         $child = Child::factory()->create([
-            'user_id'       => $user->id,
+            'user_id' => $user->id,
             'date_of_birth' => now()->subYears(8)->toDateString(),
         ]);
         Sanctum::actingAs($user);
 
         $response = $this->postJson('/api/v1/ai/recitation/assess', [
             'target_text' => 'قُلْ هُوَ اللَّهُ أَحَدٌ',
-            'transcript'  => 'قل هو الله احد',
-            'child_id'    => $child->id,
+            'transcript' => 'قل هو الله احد',
+            'child_id' => $child->id,
         ])->assertOk();
 
         $record = ValidationRecitation::find($response->json('validation_id'));
@@ -79,12 +79,12 @@ class ValidationDatasetApiTest extends TestCase
 
     public function test_authenticated_user_can_flag_their_recitation(): void
     {
-        $user   = User::factory()->create();
+        $user = User::factory()->create();
         $record = ValidationRecitation::factory()->create(['user_id' => $user->id]);
         Sanctum::actingAs($user);
 
         $this->postJson("/api/v1/ai/recitation/{$record->id}/flag", [
-            'issue_type'      => 'wrong_score',
+            'issue_type' => 'wrong_score',
             'correction_text' => 'I recited it correctly.',
         ])->assertOk();
 
@@ -96,8 +96,8 @@ class ValidationDatasetApiTest extends TestCase
 
     public function test_user_cannot_flag_another_users_recitation(): void
     {
-        $owner  = User::factory()->create();
-        $other  = User::factory()->create();
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
         $record = ValidationRecitation::factory()->create(['user_id' => $owner->id]);
         Sanctum::actingAs($other);
 
@@ -108,9 +108,9 @@ class ValidationDatasetApiTest extends TestCase
 
     public function test_duplicate_flag_returns_conflict(): void
     {
-        $user   = User::factory()->create();
+        $user = User::factory()->create();
         $record = ValidationRecitation::factory()->create([
-            'user_id'             => $user->id,
+            'user_id' => $user->id,
             'user_reported_issue' => 'wrong_score',
         ]);
         Sanctum::actingAs($user);
@@ -143,7 +143,7 @@ class ValidationDatasetApiTest extends TestCase
 
     public function test_internal_user_can_view_recitation_detail(): void
     {
-        $reviewer   = User::factory()->create(['role' => 'internal']);
+        $reviewer = User::factory()->create(['role' => 'internal']);
         $recitation = ValidationRecitation::factory()->create();
         Sanctum::actingAs($reviewer);
 
@@ -158,15 +158,15 @@ class ValidationDatasetApiTest extends TestCase
 
     public function test_reviewer_can_submit_review_and_increments_review_count(): void
     {
-        $reviewer   = User::factory()->create(['role' => 'internal']);
+        $reviewer = User::factory()->create(['role' => 'internal']);
         $recitation = ValidationRecitation::factory()->create(['accuracy_score' => 45.0]);
         Sanctum::actingAs($reviewer);
 
         $this->postJson("/internal/validation/{$recitation->id}/review", [
-            'reviewer_verdict'  => 'correct',
+            'reviewer_verdict' => 'correct',
             'disagreement_type' => 'scoring_error',
-            'session_tags'      => ['speed' => 'slow', 'gender' => 'female'],
-            'reviewer_notes'    => 'Child recited perfectly but score was wrong.',
+            'session_tags' => ['speed' => 'slow', 'gender' => 'female'],
+            'reviewer_notes' => 'Child recited perfectly but score was wrong.',
         ])->assertCreated()->assertJsonStructure(['review_id']);
 
         $recitation->refresh();
@@ -183,12 +183,12 @@ class ValidationDatasetApiTest extends TestCase
 
     public function test_review_invalid_disagreement_type_is_rejected(): void
     {
-        $reviewer   = User::factory()->create(['role' => 'internal']);
+        $reviewer = User::factory()->create(['role' => 'internal']);
         $recitation = ValidationRecitation::factory()->create();
         Sanctum::actingAs($reviewer);
 
         $this->postJson("/internal/validation/{$recitation->id}/review", [
-            'reviewer_verdict'  => 'correct',
+            'reviewer_verdict' => 'correct',
             'disagreement_type' => 'completely_made_up',
         ])->assertUnprocessable();
     }
@@ -198,20 +198,20 @@ class ValidationDatasetApiTest extends TestCase
     public function test_weekly_report_command_runs_without_error(): void
     {
         // Seed a week of reviews
-        $reviewer   = User::factory()->create(['role' => 'internal']);
+        $reviewer = User::factory()->create(['role' => 'internal']);
         $recitation = ValidationRecitation::factory()->create(['accuracy_score' => 95.0]);
         ValidationReview::factory()->create([
             'validation_recitation_id' => $recitation->id,
-            'reviewer_id'              => $reviewer->id,
-            'engine_verdict'           => 'passed',
-            'reviewer_verdict'         => 'correct',
-            'disagreement_type'        => 'no_disagreement',
-            'reviewed_at'              => now(),
+            'reviewer_id' => $reviewer->id,
+            'engine_verdict' => 'passed',
+            'reviewer_verdict' => 'correct',
+            'disagreement_type' => 'no_disagreement',
+            'reviewed_at' => now(),
         ]);
 
         $this->artisan('validation:weekly-report', [
             '--output' => 'stdout',
-            '--week'   => now()->format('Y-\WW'), // current week contains the seeded reviews
+            '--week' => now()->format('Y-\WW'), // current week contains the seeded reviews
         ])->assertSuccessful()->expectsOutputToContain('CONFUSION MATRIX');
     }
 }

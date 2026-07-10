@@ -32,12 +32,14 @@ class SttEvaluationService
             if ($pair['target'] !== null && $pair['detected'] === null) {
                 $deletions++;
                 $missing[] = $pair['target'];
+
                 continue;
             }
 
             if ($pair['target'] === null && $pair['detected'] !== null) {
                 $insertions++;
                 $extra[] = $pair['detected'];
+
                 continue;
             }
 
@@ -94,6 +96,7 @@ class SttEvaluationService
                 ]);
                 $i--;
                 $j--;
+
                 continue;
             }
 
@@ -103,6 +106,7 @@ class SttEvaluationService
                     'detected' => null,
                 ]);
                 $i--;
+
                 continue;
             }
 
@@ -112,6 +116,7 @@ class SttEvaluationService
                     'detected' => $detectedWords[$j - 1],
                 ]);
                 $j--;
+
                 continue;
             }
         }

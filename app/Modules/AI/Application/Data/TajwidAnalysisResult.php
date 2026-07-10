@@ -24,8 +24,8 @@ final class TajwidAnalysisResult
     {
         return [
             'engine_status' => $this->engineStatus,
-            'disclaimer'    => $this->disclaimer,
-            'notes'         => $this->notes,
+            'disclaimer' => $this->disclaimer,
+            'notes' => $this->notes,
         ];
     }
 }

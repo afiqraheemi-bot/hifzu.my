@@ -56,7 +56,7 @@ class RecitationValidationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->action = new AssessRecitation(new QuranTextNormalizer(), new AdvisoryTajwidAssessmentService());
+        $this->action = new AssessRecitation(new QuranTextNormalizer, new AdvisoryTajwidAssessmentService);
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────
@@ -83,7 +83,7 @@ class RecitationValidationTest extends TestCase
     // ── A. PERFECT RECITATION ─────────────────────────────────────────────────
 
     /** A1 — Full Al-Ikhlas, no diacritics, hamzah normalized */
-    public function test_A1_perfect_ikhlas_scores_90_or_above(): void
+    public function test_a1_perfect_ikhlas_scores_90_or_above(): void
     {
         $transcript = 'قل هو الله احد الله الصمد لم يلد ولم يولد ولم يكن له كفوا احد';
         $result = $this->action->execute('', $transcript, self::AL_IKHLAS);
@@ -98,7 +98,7 @@ class RecitationValidationTest extends TestCase
     }
 
     /** A2 — Full An-Nasr, no diacritics, izhar/hamzah normalized */
-    public function test_A2_perfect_an_nasr_scores_85_or_above(): void
+    public function test_a2_perfect_an_nasr_scores_85_or_above(): void
     {
         // STT output: إِذَا → اذا, وَرَأَيْتَ → ورايت, أَفْوَاجًا → افواجا
         $transcript = 'اذا جاء نصر الله والفتح ورايت الناس يدخلون في دين الله افواجا فسبح بحمد ربك واستغفره انه كان توابا';
@@ -111,7 +111,7 @@ class RecitationValidationTest extends TestCase
     }
 
     /** A3 — Full Al-Falaq, 5 ayahs, repeated structure "وَمِن شَرِّ" */
-    public function test_A3_perfect_al_falaq_no_cascading_unread(): void
+    public function test_a3_perfect_al_falaq_no_cascading_unread(): void
     {
         $transcript = 'قل اعوذ برب الفلق من شر ما خلق ومن شر غاسق اذا وقب ومن شر النفاثات في العقد ومن شر حاسد اذا حسد';
         $result = $this->action->execute('', $transcript, self::AL_FALAQ);
@@ -123,7 +123,7 @@ class RecitationValidationTest extends TestCase
     }
 
     /** A4 — Flat / Hafazan mode: single ayah exact match */
-    public function test_A4_flat_mode_exact_match_scores_100(): void
+    public function test_a4_flat_mode_exact_match_scores_100(): void
     {
         $result = $this->action->execute(
             'قُلْ هُوَ اللَّهُ أَحَدٌ',
@@ -138,7 +138,7 @@ class RecitationValidationTest extends TestCase
     // ── B. MISSING WORD ───────────────────────────────────────────────────────
 
     /** B1 — Drop first word of Ayah 1 ("قُلْ") */
-    public function test_B1_missing_first_word_is_detected(): void
+    public function test_b1_missing_first_word_is_detected(): void
     {
         $transcript = 'هو الله احد الله الصمد لم يلد ولم يولد ولم يكن له كفوا احد';
         $result = $this->action->execute('', $transcript, self::AL_IKHLAS);
@@ -148,7 +148,7 @@ class RecitationValidationTest extends TestCase
     }
 
     /** B2 — Drop middle word "وَلَمْ" from Ayah 3 */
-    public function test_B2_missing_middle_word_is_detected(): void
+    public function test_b2_missing_middle_word_is_detected(): void
     {
         // Ayah 3: لَمْ يَلِدْ وَلَمْ يُولَدْ → drop "ولم"
         $transcript = 'قل هو الله احد الله الصمد لم يلد يولد ولم يكن له كفوا احد';
@@ -159,7 +159,7 @@ class RecitationValidationTest extends TestCase
     }
 
     /** B3 — Drop last word "أَحَدٌ" from Ayah 4 */
-    public function test_B3_missing_last_word_is_detected(): void
+    public function test_b3_missing_last_word_is_detected(): void
     {
         $transcript = 'قل هو الله احد الله الصمد لم يلد ولم يولد ولم يكن له كفوا';
         $result = $this->action->execute('', $transcript, self::AL_IKHLAS);
@@ -174,7 +174,7 @@ class RecitationValidationTest extends TestCase
      * C1 — Drop start phrase "وَرَأَيْتَ النَّاسَ" from An-Nasr Ayah 2.
      * Ayah 3 must still be detected (alignment recovery).
      */
-    public function test_C1_missing_start_phrase_ayah_partial_next_ayah_detected(): void
+    public function test_c1_missing_start_phrase_ayah_partial_next_ayah_detected(): void
     {
         // Ayah 2 target: وَرَأَيْتَ النَّاسَ يَدْخُلُونَ فِي دِينِ اللَّهِ أَفْوَاجًا
         // Drop first 2 words → read 5 of 7
@@ -194,7 +194,7 @@ class RecitationValidationTest extends TestCase
      * C2 — Drop 3 middle words from An-Nasr Ayah 2.
      * Produces missing_word errors on Ayah 2.
      */
-    public function test_C2_missing_middle_phrase_produces_missing_word_errors(): void
+    public function test_c2_missing_middle_phrase_produces_missing_word_errors(): void
     {
         // Drop "يَدْخُلُونَ فِي دِينِ" from Ayah 2
         $transcript = 'اذا جاء نصر الله والفتح ورايت الناس الله افواجا فسبح بحمد ربك واستغفره انه كان توابا';
@@ -211,7 +211,7 @@ class RecitationValidationTest extends TestCase
      * D1 — Skip Ayah 2 ("اللَّهُ الصَّمَدُ") of Al-Ikhlas.
      * Ayahs 3 and 4 must not cascade to unread.
      */
-    public function test_D1_missing_middle_ayah_does_not_cascade(): void
+    public function test_d1_missing_middle_ayah_does_not_cascade(): void
     {
         $transcript = 'قل هو الله احد لم يلد ولم يولد ولم يكن له كفوا احد';
         $result = $this->action->execute('', $transcript, self::AL_IKHLAS);
@@ -234,7 +234,7 @@ class RecitationValidationTest extends TestCase
     }
 
     /** D2 — Stop after Ayah 3 of An-Nasr; last ayah detected as unread */
-    public function test_D2_missing_last_ayah_detected_as_unread(): void
+    public function test_d2_missing_last_ayah_detected_as_unread(): void
     {
         // Only read Ayahs 1+2; stop
         $transcript = 'قل هو الله احد الله الصمد لم يلد ولم يولد';
@@ -251,7 +251,7 @@ class RecitationValidationTest extends TestCase
      * E1 — Read only first 3 words of An-Nasr Ayah 2 (7 words total).
      * Ayah 2 = partial; Ayah 3 still detected.
      */
-    public function test_E1_partial_ayah_is_partial_and_next_still_detected(): void
+    public function test_e1_partial_ayah_is_partial_and_next_still_detected(): void
     {
         // Ayah 2: "ورايت الناس يدخلون في دين الله افواجا" — read only first 3
         $transcript = 'اذا جاء نصر الله والفتح ورايت الناس يدخلون فسبح بحمد ربك واستغفره انه كان توابا';
@@ -272,7 +272,7 @@ class RecitationValidationTest extends TestCase
      * F1 — STT returns Arabic with no diacritics.
      * Harakat difference alone must not produce any critical error.
      */
-    public function test_F1_no_diacritics_stt_produces_no_critical_errors(): void
+    public function test_f1_no_diacritics_stt_produces_no_critical_errors(): void
     {
         // Target has full diacritics; STT drops all of them
         $result = $this->action->execute(
@@ -291,7 +291,7 @@ class RecitationValidationTest extends TestCase
      * STT produces "يدخلون" — no elongation marker.
      * Must not be a critical error.
      */
-    public function test_F2_waw_elongation_no_diacritics_not_critical(): void
+    public function test_f2_waw_elongation_no_diacritics_not_critical(): void
     {
         $result = $this->action->execute(
             'وَرَأَيْتَ النَّاسَ يَدْخُلُونَ فِي دِينِ اللَّهِ أَفْوَاجًا',
@@ -307,7 +307,7 @@ class RecitationValidationTest extends TestCase
      * F3 — Tanwin fath at waqaf: user says "احد" for "أَحَدٌ".
      * After normalization, both become "احد" — exact match, 100%.
      */
-    public function test_F3_tanwin_dropped_at_waqaf_scores_100(): void
+    public function test_f3_tanwin_dropped_at_waqaf_scores_100(): void
     {
         $result = $this->action->execute(
             'قُلْ هُوَ اللَّهُ أَحَدٌ',
@@ -322,7 +322,7 @@ class RecitationValidationTest extends TestCase
      * F4 — Final letter dropped at waqaf: "يُولَدْ" → "يولد".
      * The sukun is diacritics-stripped; word still matches.
      */
-    public function test_F4_sukun_dropped_still_matches(): void
+    public function test_f4_sukun_dropped_still_matches(): void
     {
         $result = $this->action->execute(
             'لَمْ يَلِدْ وَلَمْ يُولَدْ',
@@ -336,7 +336,7 @@ class RecitationValidationTest extends TestCase
     // ── G. WRONG CONSONANT (critical) ─────────────────────────────────────────
 
     /** G1 — "الصَّمَدُ" → user says "الصامد" (adds extra alif, different word) */
-    public function test_G1_wrong_consonant_is_critical_error(): void
+    public function test_g1_wrong_consonant_is_critical_error(): void
     {
         $result = $this->action->execute(
             'اللَّهُ الصَّمَدُ',
@@ -350,7 +350,7 @@ class RecitationValidationTest extends TestCase
     }
 
     /** G2 — "الْفَلَقِ" → user says "الغلق" (ف→غ consonant swap) */
-    public function test_G2_consonant_substitution_is_critical(): void
+    public function test_g2_consonant_substitution_is_critical(): void
     {
         $result = $this->action->execute(
             'قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ',
@@ -367,7 +367,7 @@ class RecitationValidationTest extends TestCase
      * H1 — 4 bismillah words before Al-Ikhlas.
      * All 4 ayahs must be detected; score must not be degraded by the prefix.
      */
-    public function test_H1_bismillah_prefix_all_ayahs_detected(): void
+    public function test_h1_bismillah_prefix_all_ayahs_detected(): void
     {
         $transcript = 'بسم الله الرحمن الرحيم قل هو الله احد الله الصمد لم يلد ولم يولد ولم يكن له كفوا احد';
         $result = $this->action->execute('', $transcript, self::AL_IKHLAS);
@@ -385,7 +385,7 @@ class RecitationValidationTest extends TestCase
      * H2 — No bismillah: surah content only.
      * Must score ≥ 90% (baseline sanity).
      */
-    public function test_H2_no_bismillah_still_correct(): void
+    public function test_h2_no_bismillah_still_correct(): void
     {
         $transcript = 'قل هو الله احد الله الصمد لم يلد ولم يولد ولم يكن له كفوا احد';
         $result = $this->action->execute('', $transcript, self::AL_IKHLAS);
@@ -396,7 +396,7 @@ class RecitationValidationTest extends TestCase
     // ── I. LAST AYAH DETECTION ────────────────────────────────────────────────
 
     /** I1 — Last ayah of Al-Ikhlas (4 ayahs) must be detected */
-    public function test_I1_last_ayah_detected_al_ikhlas(): void
+    public function test_i1_last_ayah_detected_al_ikhlas(): void
     {
         $transcript = 'قل هو الله احد الله الصمد لم يلد ولم يولد ولم يكن له كفوا احد';
         $result = $this->action->execute('', $transcript, self::AL_IKHLAS);
@@ -407,7 +407,7 @@ class RecitationValidationTest extends TestCase
     }
 
     /** I2 — Last ayah of An-Nasr (3 ayahs) must be detected */
-    public function test_I2_last_ayah_detected_an_nasr(): void
+    public function test_i2_last_ayah_detected_an_nasr(): void
     {
         $transcript = 'اذا جاء نصر الله والفتح ورايت الناس يدخلون في دين الله افواجا فسبح بحمد ربك واستغفره انه كان توابا';
         $result = $this->action->execute('', $transcript, self::AN_NASR);
@@ -418,7 +418,7 @@ class RecitationValidationTest extends TestCase
     }
 
     /** I3 — Last ayah of Al-Falaq (5 ayahs, repeated structure) must be detected */
-    public function test_I3_last_ayah_detected_al_falaq(): void
+    public function test_i3_last_ayah_detected_al_falaq(): void
     {
         $transcript = 'قل اعوذ برب الفلق من شر ما خلق ومن شر غاسق اذا وقب ومن شر النفاثات في العقد ومن شر حاسد اذا حسد';
         $result = $this->action->execute('', $transcript, self::AL_FALAQ);
@@ -434,7 +434,7 @@ class RecitationValidationTest extends TestCase
      * J1 — Read only Ayahs 1+2 of Al-Ikhlas (6/15 words).
      * Score must be in the 30–50% range.
      */
-    public function test_J1_partial_completion_scores_proportionally(): void
+    public function test_j1_partial_completion_scores_proportionally(): void
     {
         $transcript = 'قل هو الله احد الله الصمد';
         $result = $this->action->execute('', $transcript, self::AL_IKHLAS);
@@ -450,7 +450,7 @@ class RecitationValidationTest extends TestCase
      * Score stays at 100% (all target words still read correctly), but an
      * extra_word error is flagged so the UI can inform the user.
      */
-    public function test_J2_extra_noise_word_flagged_score_unaffected(): void
+    public function test_j2_extra_noise_word_flagged_score_unaffected(): void
     {
         // One inserted noise word "يا" between Ayah 1 and 2
         $transcript = 'قل هو الله احد يا الله الصمد لم يلد ولم يولد ولم يكن له كفوا احد';
@@ -470,7 +470,7 @@ class RecitationValidationTest extends TestCase
     /**
      * J3 — Completely wrong words (different surah content) scores near 0%.
      */
-    public function test_J3_completely_wrong_content_scores_near_zero(): void
+    public function test_j3_completely_wrong_content_scores_near_zero(): void
     {
         // Speak An-Nas content when Al-Ikhlas is expected
         $transcript = 'قل اعوذ برب الناس ملك الناس اله الناس من شر الوسواس الخناس';

@@ -15,6 +15,7 @@ use App\Modules\AI\Presentation\Http\Requests\AssessRecitationRequest;
 use App\Modules\AI\Presentation\Http\Requests\EvaluateSttRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -44,15 +45,15 @@ class RecitationAssessmentController
             );
 
             $validationId = $this->recordValidation($recorder, $assessment, [
-                'user_id'              => $request->user()?->id,
-                'child_id'             => $request->input('child_id'),
-                'target_text'          => $request->string('target_text')->toString(),
-                'transcript'           => $request->string('transcript')->toString(),
-                'source'               => 'transcript',
-                'audio_duration_ms'    => $request->input('raw_audio_duration_ms'),
+                'user_id' => $request->user()?->id,
+                'child_id' => $request->input('child_id'),
+                'target_text' => $request->string('target_text')->toString(),
+                'transcript' => $request->string('transcript')->toString(),
+                'source' => 'transcript',
+                'audio_duration_ms' => $request->input('raw_audio_duration_ms'),
                 'word_confidence_json' => $request->input('word_confidence'),
                 'word_timestamps_json' => $request->input('word_timestamps'),
-                'target_ayahs'         => $request->input('target_ayahs'),
+                'target_ayahs' => $request->input('target_ayahs'),
             ]);
 
             $this->logEndpointReturn('ai.recitation.assess', $request, [
@@ -63,7 +64,7 @@ class RecitationAssessmentController
             ]);
 
             return response()->json([
-                'data'          => $assessment,
+                'data' => $assessment,
                 'validation_id' => $validationId,
             ]);
         } catch (\Throwable $e) {
@@ -129,19 +130,19 @@ class RecitationAssessmentController
             );
 
             $validationId = $this->recordValidation($recorder, $assessment, [
-                'user_id'              => $request->user()?->id,
-                'child_id'             => $request->input('child_id'),
-                'target_text'          => $request->string('target_text')->toString(),
-                'transcript'           => $transcription->transcript,
-                'source'               => 'audio',
-                'stt_provider'         => $this->providerName(),
-                'stt_confidence'       => $transcription->confidence,
-                'stt_latency_ms'       => $latencyMs,
-                'audio_duration_ms'    => $transcription->durationMs,
+                'user_id' => $request->user()?->id,
+                'child_id' => $request->input('child_id'),
+                'target_text' => $request->string('target_text')->toString(),
+                'transcript' => $transcription->transcript,
+                'source' => 'audio',
+                'stt_provider' => $this->providerName(),
+                'stt_confidence' => $transcription->confidence,
+                'stt_latency_ms' => $latencyMs,
+                'audio_duration_ms' => $transcription->durationMs,
                 'word_timestamps_json' => $metadata['word_timestamps'] ?? null,
                 'word_confidence_json' => $metadata['word_confidence'] ?? null,
-                'debug_audio_path'     => $audioDebug['debug_audio_path'] ?? null,
-                'target_ayahs'         => $request->input('target_ayahs'),
+                'debug_audio_path' => $audioDebug['debug_audio_path'] ?? null,
+                'target_ayahs' => $request->input('target_ayahs'),
             ]);
 
             if (app()->hasDebugModeEnabled()) {
@@ -205,8 +206,8 @@ class RecitationAssessmentController
             ]);
 
             return response()->json([
-                'data'          => $assessment,
-                'stt'           => $transcription->toArray(),
+                'data' => $assessment,
+                'stt' => $transcription->toArray(),
                 'stt_result_id' => $result?->id,
                 'validation_id' => $validationId,
             ]);
@@ -348,25 +349,25 @@ class RecitationAssessmentController
      * Evidence saved to storage/app/debug/last_recitation.wav on every call.
      */
     private function forensicAuditAndRepair(
-        \Illuminate\Http\Request $request,
+        Request $request,
         array $audioDebug,
         string $requestId,
-    ): \Illuminate\Http\UploadedFile {
+    ): UploadedFile {
         $audio = $request->file('audio');
 
-        $wavHeaderRate   = (int) ($audioDebug['sample_rate'] ?? 0);
-        $wavChannels     = (int) ($audioDebug['channels'] ?? 1);
-        $wavBitDepth     = (int) ($audioDebug['bits_per_sample'] ?? $audioDebug['bit_depth'] ?? 16);
-        $wavDataBytes    = (int) ($audioDebug['wav_data_bytes'] ?? 0);
-        $wavHeaderDurMs  = (int) ($audioDebug['duration_ms'] ?? 0);
-        $audioFormat     = $audioDebug['audio_format'] ?? 'unknown';
+        $wavHeaderRate = (int) ($audioDebug['sample_rate'] ?? 0);
+        $wavChannels = (int) ($audioDebug['channels'] ?? 1);
+        $wavBitDepth = (int) ($audioDebug['bits_per_sample'] ?? $audioDebug['bit_depth'] ?? 16);
+        $wavDataBytes = (int) ($audioDebug['wav_data_bytes'] ?? 0);
+        $wavHeaderDurMs = (int) ($audioDebug['duration_ms'] ?? 0);
+        $audioFormat = $audioDebug['audio_format'] ?? 'unknown';
 
-        $flutterRate     = (int) ($request->input('audio_context_sample_rate') ?? 0);
-        $flutterDurMs    = (int) ($request->input('flutter_recording_duration_ms') ?? 0);
+        $flutterRate = (int) ($request->input('audio_context_sample_rate') ?? 0);
+        $flutterDurMs = (int) ($request->input('flutter_recording_duration_ms') ?? 0);
 
         // PCM frame count from raw data bytes (2 bytes × channels per frame)
-        $bytesPerFrame  = $wavChannels * 2;
-        $pcmFrames      = $bytesPerFrame > 0 ? intdiv($wavDataBytes, $bytesPerFrame) : 0;
+        $bytesPerFrame = $wavChannels * 2;
+        $pcmFrames = $bytesPerFrame > 0 ? intdiv($wavDataBytes, $bytesPerFrame) : 0;
 
         // Duration if the data were actually at the Flutter-reported rate
         $durationAtFlutterRateMs = ($flutterRate > 0 && $pcmFrames > 0)
@@ -378,21 +379,21 @@ class RecitationAssessmentController
             && $wavHeaderRate !== $flutterRate;
 
         $forensic = [
-            'request_id'                  => $requestId,
-            'mime_type'                   => $audioDebug['client_mime_type'] ?? $audioDebug['mime_type'] ?? null,
-            'file_size_bytes'             => $audioDebug['audio_size_bytes'] ?? $audio?->getSize(),
-            'audio_format'                => $audioFormat,
-            'wav_header_sample_rate'      => $wavHeaderRate,
-            'wav_header_channels'         => $wavChannels,
-            'wav_header_bit_depth'        => $wavBitDepth,
-            'wav_data_bytes'              => $wavDataBytes,
-            'pcm_frame_count'             => $pcmFrames,
-            'duration_at_header_rate_ms'  => $wavHeaderDurMs,
+            'request_id' => $requestId,
+            'mime_type' => $audioDebug['client_mime_type'] ?? $audioDebug['mime_type'] ?? null,
+            'file_size_bytes' => $audioDebug['audio_size_bytes'] ?? $audio?->getSize(),
+            'audio_format' => $audioFormat,
+            'wav_header_sample_rate' => $wavHeaderRate,
+            'wav_header_channels' => $wavChannels,
+            'wav_header_bit_depth' => $wavBitDepth,
+            'wav_data_bytes' => $wavDataBytes,
+            'pcm_frame_count' => $pcmFrames,
+            'duration_at_header_rate_ms' => $wavHeaderDurMs,
             'flutter_context_sample_rate' => $flutterRate ?: null,
             'flutter_recording_duration_ms' => $flutterDurMs ?: null,
             'duration_at_flutter_rate_ms' => $durationAtFlutterRateMs,
-            'sample_rate_mismatch'        => $mismatch,
-            'mismatch_ratio'              => ($mismatch && $wavHeaderRate > 0)
+            'sample_rate_mismatch' => $mismatch,
+            'mismatch_ratio' => ($mismatch && $wavHeaderRate > 0)
                 ? round($flutterRate / $wavHeaderRate, 4)
                 : null,
         ];
@@ -414,12 +415,12 @@ class RecitationAssessmentController
             Storage::disk('local')->put('debug/last_recitation.wav', $rawBytes);
         }
 
-        if (!$mismatch || $rawBytes === '' || $audioFormat !== 'wav') {
+        if (! $mismatch || $rawBytes === '' || $audioFormat !== 'wav') {
             return $audio;
         }
 
         // Repair: overwrite sample_rate (offset 24) and byte_rate (offset 28) in WAV header.
-        $byteRate    = $flutterRate * $wavChannels * intdiv($wavBitDepth, 8);
+        $byteRate = $flutterRate * $wavChannels * intdiv($wavBitDepth, 8);
         $repairedBytes = $rawBytes;
         $repairedBytes = substr_replace($repairedBytes, pack('V', $flutterRate), 24, 4);
         $repairedBytes = substr_replace($repairedBytes, pack('V', $byteRate), 28, 4);
@@ -429,7 +430,7 @@ class RecitationAssessmentController
         $tempPath = tempnam(sys_get_temp_dir(), 'hifzu_repair_');
         file_put_contents($tempPath, $repairedBytes);
 
-        return new \Illuminate\Http\UploadedFile(
+        return new UploadedFile(
             $tempPath,
             'recording.wav',
             'audio/wav',
@@ -583,8 +584,7 @@ class RecitationAssessmentController
         int $channels,
         ?string $clientMime,
         ?string $detectedMime,
-    ): array
-    {
+    ): array {
         $bytesPerSample = 2;
         $audioSize = strlen($bytes);
         $sampleCount = intdiv($audioSize, $bytesPerSample * max(1, $channels));

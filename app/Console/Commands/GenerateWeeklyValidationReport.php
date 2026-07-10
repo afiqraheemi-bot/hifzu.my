@@ -32,14 +32,14 @@ class GenerateWeeklyValidationReport extends Command
             return self::SUCCESS;
         }
 
-        $matrix  = $this->buildConfusionMatrix($reviews);
+        $matrix = $this->buildConfusionMatrix($reviews);
         $dataset = $this->buildDatasetSummary($from, $to);
-        $report  = $this->formatReport($matrix, $dataset, $from, $to);
+        $report = $this->formatReport($matrix, $dataset, $from, $to);
 
         if ($this->option('output') === 'stdout') {
             $this->line($report);
         } else {
-            $path = 'validation/reports/weekly-' . $from->format('Y-\WW') . '.txt';
+            $path = 'validation/reports/weekly-'.$from->format('Y-\WW').'.txt';
             Storage::put($path, $report);
             $this->info("Report saved to storage: {$path}");
         }
@@ -62,7 +62,7 @@ class GenerateWeeklyValidationReport extends Command
         $reviewerVerdicts = ['correct' => 0, 'incorrect' => 0, 'uncertain' => 0];
 
         foreach ($reviews as $review) {
-            $engine   = $review->engine_verdict;   // passed | failed
+            $engine = $review->engine_verdict;   // passed | failed
             $reviewer = $review->reviewer_verdict; // correct | incorrect | uncertain
 
             $reviewerVerdicts[$reviewer] = ($reviewerVerdicts[$reviewer] ?? 0) + 1;
@@ -71,7 +71,7 @@ class GenerateWeeklyValidationReport extends Command
                 continue;
             }
 
-            $enginePassed    = $engine === 'passed';
+            $enginePassed = $engine === 'passed';
             $reviewerCorrect = $reviewer === 'correct';
 
             if ($enginePassed && $reviewerCorrect) {
@@ -92,15 +92,15 @@ class GenerateWeeklyValidationReport extends Command
         $total = $matrix['tp'] + $matrix['tn'] + $matrix['fp'] + $matrix['fn'];
 
         return [
-            'matrix'          => $matrix,
-            'total_reviewed'  => $reviews->count(),
-            'total_decisive'  => $total,
+            'matrix' => $matrix,
+            'total_reviewed' => $reviews->count(),
+            'total_decisive' => $total,
             'uncertain_count' => $reviewerVerdicts['uncertain'],
-            'accuracy'        => $total > 0 ? round(($matrix['tp'] + $matrix['tn']) / $total * 100, 1) : null,
-            'precision'       => ($matrix['tp'] + $matrix['fp']) > 0
+            'accuracy' => $total > 0 ? round(($matrix['tp'] + $matrix['tn']) / $total * 100, 1) : null,
+            'precision' => ($matrix['tp'] + $matrix['fp']) > 0
                                     ? round($matrix['tp'] / ($matrix['tp'] + $matrix['fp']) * 100, 1)
                                     : null,
-            'recall'          => ($matrix['tp'] + $matrix['fn']) > 0
+            'recall' => ($matrix['tp'] + $matrix['fn']) > 0
                                     ? round($matrix['tp'] / ($matrix['tp'] + $matrix['fn']) * 100, 1)
                                     : null,
             'false_positive_rate' => ($matrix['fp'] + $matrix['tn']) > 0
@@ -110,7 +110,7 @@ class GenerateWeeklyValidationReport extends Command
                                         ? round($matrix['fn'] / ($matrix['fn'] + $matrix['tp']) * 100, 1)
                                         : null,
             'disagreement_by_type' => $disagreeByType,
-            'reviewer_verdicts'    => $reviewerVerdicts,
+            'reviewer_verdicts' => $reviewerVerdicts,
         ];
     }
 
@@ -120,20 +120,20 @@ class GenerateWeeklyValidationReport extends Command
     {
         $recitations = ValidationRecitation::whereBetween('created_at', [$from, $to])->get();
 
-        $bySource    = $recitations->groupBy('source')->map->count();
-        $byAgeGroup  = $recitations->groupBy('reciter_age_group')->map->count();
-        $flagged     = $recitations->whereNotNull('user_reported_issue')->count();
-        $reviewed    = $recitations->whereIn('review_status', ['reviewed'])->count();
-        $avgScore    = $recitations->avg('accuracy_score');
+        $bySource = $recitations->groupBy('source')->map->count();
+        $byAgeGroup = $recitations->groupBy('reciter_age_group')->map->count();
+        $flagged = $recitations->whereNotNull('user_reported_issue')->count();
+        $reviewed = $recitations->whereIn('review_status', ['reviewed'])->count();
+        $avgScore = $recitations->avg('accuracy_score');
         $uniqueUsers = $recitations->pluck('user_id')->filter()->unique()->count();
 
         return [
             'total_recitations' => $recitations->count(),
-            'unique_users'      => $uniqueUsers,
-            'by_source'         => $bySource->toArray(),
-            'by_age_group'      => $byAgeGroup->toArray(),
-            'flagged_by_users'  => $flagged,
-            'reviewed_count'    => $reviewed,
+            'unique_users' => $uniqueUsers,
+            'by_source' => $bySource->toArray(),
+            'by_age_group' => $byAgeGroup->toArray(),
+            'flagged_by_users' => $flagged,
+            'reviewed_count' => $reviewed,
             'avg_accuracy_score' => $avgScore !== null ? round($avgScore, 1) : null,
         ];
     }
@@ -149,7 +149,7 @@ class GenerateWeeklyValidationReport extends Command
         $lines[] = $sep;
         $lines[] = '  HIFZU RECITATION ENGINE — WEEKLY VALIDATION REPORT';
         $lines[] = "  Week: {$from->toDateString()} to {$to->toDateString()}";
-        $lines[] = '  Generated: ' . now()->toDateTimeString();
+        $lines[] = '  Generated: '.now()->toDateTimeString();
         $lines[] = $sep;
         $lines[] = '';
 
@@ -164,12 +164,12 @@ class GenerateWeeklyValidationReport extends Command
         $lines[] = '';
 
         foreach ($dataset['by_source'] as $src => $count) {
-            $lines[] = sprintf('  Source %-14s %d', $src . ':', $count);
+            $lines[] = sprintf('  Source %-14s %d', $src.':', $count);
         }
         $lines[] = '';
 
         foreach ($dataset['by_age_group'] as $grp => $count) {
-            $lines[] = sprintf('  Age group %-10s %d', ($grp ?: 'unknown') . ':', $count);
+            $lines[] = sprintf('  Age group %-10s %d', ($grp ?: 'unknown').':', $count);
         }
         $lines[] = '';
 
@@ -202,13 +202,13 @@ class GenerateWeeklyValidationReport extends Command
 
         foreach ($matrix['disagreement_by_type'] as $type => $count) {
             $pct = $totalDisagree > 0 ? round($count / $totalDisagree * 100) : 0;
-            $lines[] = sprintf('  %-28s %3d  (%d%%)', $type . ':', $count, $pct);
+            $lines[] = sprintf('  %-28s %3d  (%d%%)', $type.':', $count, $pct);
         }
 
         $lines[] = '';
         $lines[] = $sep;
 
-        return implode("\n", $lines) . "\n";
+        return implode("\n", $lines)."\n";
     }
 
     // ── Window resolution ─────────────────────────────────────────────────

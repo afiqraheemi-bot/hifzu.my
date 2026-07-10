@@ -34,7 +34,9 @@ class AssessRecitation
      * should affect memorization score; borderline cases stay as tajwid notes.
      */
     private const OBVIOUS_MAD_OMISSION_MS = 300;
+
     private const OBVIOUS_SHORT_VOWEL_EXTENSION_MS = 1600;
+
     private const LOW_TRANSCRIPT_CONFIDENCE = 0.55;
 
     public function __construct(
@@ -49,8 +51,7 @@ class AssessRecitation
         string $transcript,
         ?array $targetAyahs = null,
         array $speechMetadata = [],
-    ): array
-    {
+    ): array {
         if (! is_array($targetAyahs) || count($targetAyahs) === 0) {
             return $this->executeFlat($targetText, $transcript, $speechMetadata);
         }
@@ -170,7 +171,7 @@ class AssessRecitation
                             $target,
                             $spoken,
                             'harakat',
-                            $this->hasMandatoryMad($target) ? 'warning' : 'ignore',
+                            'warning',
                         );
                     }
                 } elseif ($severity === 'critical') {
@@ -407,8 +408,7 @@ class AssessRecitation
         int $globalWordIndex,
         int $spokenOffset = 0,
         array $speechMetadata = [],
-    ): array
-    {
+    ): array {
         $alignment = $this->alignWords($ayah['words'], $spokenWords);
         $errors = [];
         $tajwidNotes = [];
@@ -449,7 +449,7 @@ class AssessRecitation
                             $target,
                             $spoken,
                             'harakat',
-                            $this->hasMandatoryMad($target) ? 'warning' : 'ignore',
+                            'warning',
                         );
                     }
                 } elseif ($severity === 'critical') {
@@ -810,11 +810,19 @@ class AssessRecitation
             return true;
         }
 
-        // STT waqaf variant: final tanwin may be detected as trailing alif.
-        // e.g. "أحدٌ" → STT produces "احدا". Only allowed when core matches.
-        return $target !== ''
-            && $spoken === $target . 'ا'
-            && ! str_ends_with($target, 'ا');
+        if ($target === '') {
+            return false;
+        }
+
+        // STT waqaf variant: final tanwin/fathah may be detected as a trailing
+        // alif or soft ha. e.g. "أحدٌ" → "احدا", "الكوثر" → "الكوثره".
+        if ($spoken === $target.'ا' && ! str_ends_with($target, 'ا')) {
+            return true;
+        }
+
+        return $this->normalizer->length($target) >= 4
+            && $spoken === $target.'ه'
+            && ! str_ends_with($target, 'ه');
     }
 
     private function droppedFinalWaqafLetter(string $target, string $spoken): ?string
@@ -825,7 +833,7 @@ class AssessRecitation
 
         foreach (['ا', 'ي', 'ه'] as $letter) {
             if (
-                $target === $spoken . $letter
+                $target === $spoken.$letter
                 && $this->normalizer->length($target) - $this->normalizer->length($spoken) === 1
             ) {
                 return $letter;
@@ -842,9 +850,9 @@ class AssessRecitation
         }
 
         return (
-            $target === $spoken . 'ا'
-            || $target === $spoken . 'ي'
-            || $target === $spoken . 'ه'
+            $target === $spoken.'ا'
+            || $target === $spoken.'ي'
+            || $target === $spoken.'ه'
         ) && $this->normalizer->length($target) - $this->normalizer->length($spoken) === 1;
     }
 
@@ -960,7 +968,7 @@ class AssessRecitation
             }
 
             if (in_array($char, ['ا', 'و', 'ي'], true) && $next === 'ء') {
-                $patterns[] = $char . 'ء';
+                $patterns[] = $char.'ء';
             }
         }
 
@@ -1187,8 +1195,7 @@ class AssessRecitation
         array $ayahs,
         array $spokenWords,
         array $alignedAyahs,
-    ): void
-    {
+    ): void {
         if (! config('app.debug')) {
             return;
         }

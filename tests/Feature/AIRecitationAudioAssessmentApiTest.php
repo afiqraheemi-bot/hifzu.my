@@ -315,9 +315,9 @@ class AIRecitationAudioAssessmentApiTest extends TestCase
     {
         Sanctum::actingAs(User::factory()->create());
 
-        $state = new \stdClass();
+        $state = new \stdClass;
         $state->capturedSampleRate = null;
-        $this->app->bind(SttProvider::class, fn (): SttProvider => new class ($state) implements SttProvider
+        $this->app->bind(SttProvider::class, fn (): SttProvider => new class($state) implements SttProvider
         {
             public function __construct(private readonly \stdClass $state) {}
 
@@ -341,8 +341,8 @@ class AIRecitationAudioAssessmentApiTest extends TestCase
         $wavHeader16k = $this->wavFromPcm($pcm);
 
         $this->post('/api/v1/ai/recitation/assess-audio', [
-            'target_text'              => 'إِذَا جَاءَ نَصْرُ اللَّهِ وَالْفَتْحُ',
-            'audio'                    => UploadedFile::fake()->createWithContent('r.wav', $wavHeader16k),
+            'target_text' => 'إِذَا جَاءَ نَصْرُ اللَّهِ وَالْفَتْحُ',
+            'audio' => UploadedFile::fake()->createWithContent('r.wav', $wavHeader16k),
             'audio_context_sample_rate' => 48000,   // ← Flutter AudioContext says 48 kHz
         ])->assertOk();
 
@@ -365,9 +365,9 @@ class AIRecitationAudioAssessmentApiTest extends TestCase
         Sanctum::actingAs(User::factory()->create());
         Storage::disk('local')->delete('debug/last_recitation_repaired.wav');
 
-        $state = new \stdClass();
+        $state = new \stdClass;
         $state->capturedSampleRate = null;
-        $this->app->bind(SttProvider::class, fn (): SttProvider => new class ($state) implements SttProvider
+        $this->app->bind(SttProvider::class, fn (): SttProvider => new class($state) implements SttProvider
         {
             public function __construct(private readonly \stdClass $state) {}
 
@@ -388,8 +388,8 @@ class AIRecitationAudioAssessmentApiTest extends TestCase
         $wavHeader16k = $this->wavFromPcm($this->sinePcm(3));
 
         $this->post('/api/v1/ai/recitation/assess-audio', [
-            'target_text'              => 'إِذَا جَاءَ نَصْرُ اللَّهِ وَالْفَتْحُ',
-            'audio'                    => UploadedFile::fake()->createWithContent('r.wav', $wavHeader16k),
+            'target_text' => 'إِذَا جَاءَ نَصْرُ اللَّهِ وَالْفَتْحُ',
+            'audio' => UploadedFile::fake()->createWithContent('r.wav', $wavHeader16k),
             'audio_context_sample_rate' => 16000,   // ← matches WAV header: no mismatch
         ])->assertOk();
 

@@ -27,7 +27,7 @@ class AIServiceProvider extends ServiceProvider
         $this->app->bind(StreamingSttProvider::class, function ($app): StreamingSttProvider {
             return match (config('stt.streaming_provider', 'deepgram')) {
                 'deepgram' => $app->make(DeepgramStreamingProvider::class),
-                default    => $app->make(DeepgramStreamingProvider::class),
+                default => $app->make(DeepgramStreamingProvider::class),
             };
         });
 
