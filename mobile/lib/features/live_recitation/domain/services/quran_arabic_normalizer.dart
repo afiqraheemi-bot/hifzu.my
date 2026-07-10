@@ -51,6 +51,13 @@ abstract final class QuranArabicNormalizer {
 
   static final _multiSpace = RegExp(r'\s+');
 
+  // Western digits U+0030–U+0039.
+  static final _westernDigits = RegExp(r'[0-9]');
+
+  // Any character that is not a basic Arabic letter or a harakat mark
+  // (U+0600–U+06FF letters, U+064B–U+065F marks).
+  static final _nonArabicOrHarakat = RegExp(r'[^؀-ۿً-ٟ]');
+
   // ── Public API ────────────────────────────────────────────────────────────
 
   /// Normalize a single word for sequential comparison.
@@ -61,7 +68,7 @@ abstract final class QuranArabicNormalizer {
     var w = word;
     w = w.replaceAll(_quranMarks, '');
     w = w.replaceAll(_arabicDigits, ' ');
-    w = w.replaceAll(RegExp(r'[0-9]'), ' ');
+    w = w.replaceAll(_westernDigits, ' ');
     w = w.replaceAll(_tatweel, '');
     w = _normalizeDaggerAlifOrthography(w);
     w = w.replaceAll(_harakat, '');
@@ -166,13 +173,13 @@ abstract final class QuranArabicNormalizer {
     var w = word;
     w = w.replaceAll(_quranMarks, '');
     w = w.replaceAll(_arabicDigits, ' ');
-    w = w.replaceAll(RegExp(r'[0-9]'), ' ');
+    w = w.replaceAll(_westernDigits, ' ');
     w = w.replaceAll(_tatweel, '');
     w = w.replaceAll(_daggerAlif, '');
     w = _unifyLetterVariants(w);
     w = _normalizeKnownUthmaniOrthography(w);
     w = w.replaceAll(_presentationForms, ' ');
-    w = w.replaceAll(RegExp(r'[^؀-ۿً-ٟ]'), '');
+    w = w.replaceAll(_nonArabicOrHarakat, '');
     return w;
   }
 
@@ -257,7 +264,7 @@ abstract final class QuranArabicNormalizer {
     var arabicOnly = token;
     arabicOnly = arabicOnly.replaceAll(_quranMarks, '');
     arabicOnly = arabicOnly.replaceAll(_arabicDigits, '');
-    arabicOnly = arabicOnly.replaceAll(RegExp(r'[0-9]'), '');
+    arabicOnly = arabicOnly.replaceAll(_westernDigits, '');
     arabicOnly = arabicOnly.replaceAll(_tatweel, '');
     arabicOnly = _normalizeDaggerAlifOrthography(arabicOnly);
     arabicOnly = arabicOnly.replaceAll(_harakat, '');
