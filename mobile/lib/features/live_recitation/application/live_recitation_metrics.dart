@@ -17,6 +17,7 @@ class LiveRecitationMetricsSnapshot {
     this.totalWords = 0,
     this.correctWords = 0,
     this.skippedWords = 0,
+    this.specialRuleMatches = const {},
   });
 
   final int? connectionTimeMs;
@@ -27,6 +28,7 @@ class LiveRecitationMetricsSnapshot {
   final int totalWords;
   final int correctWords;
   final int skippedWords;
+  final Map<String, int> specialRuleMatches;
 
   int get mistakeWords => totalWords - correctWords - skippedWords;
   double get accuracyRatio => totalWords == 0 ? 0.0 : correctWords / totalWords;
@@ -42,6 +44,7 @@ class LiveRecitationMetricsSnapshot {
     'skipped_words': skippedWords,
     'mistake_words': mistakeWords,
     'accuracy_ratio': accuracyRatio,
+    'special_rule_matches': specialRuleMatches,
   };
 }
 
@@ -55,6 +58,7 @@ class LiveRecitationMetrics {
   int _correctWords = 0;
   int _skippedWords = 0;
   int _falseMismatchCount = 0;
+  final Map<String, int> _specialRuleMatches = {};
   final List<int> _latencySamplesMs = [];
 
   void recordConnectStart() => _connectStart = DateTime.now();
@@ -83,6 +87,11 @@ class LiveRecitationMetrics {
 
   void recordFalseMismatch() => _falseMismatchCount++;
 
+  void recordSpecialRuleMatch(String source) {
+    if (source == 'exact') return;
+    _specialRuleMatches[source] = (_specialRuleMatches[source] ?? 0) + 1;
+  }
+
   LiveRecitationMetricsSnapshot snapshot() {
     final sessionMs = _sessionStart != null
         ? DateTime.now().difference(_sessionStart!).inMilliseconds
@@ -103,6 +112,7 @@ class LiveRecitationMetrics {
       totalWords: _totalWords,
       correctWords: _correctWords,
       skippedWords: _skippedWords,
+      specialRuleMatches: Map.unmodifiable(_specialRuleMatches),
     );
   }
 
@@ -114,6 +124,7 @@ class LiveRecitationMetrics {
     _correctWords = 0;
     _skippedWords = 0;
     _falseMismatchCount = 0;
+    _specialRuleMatches.clear();
     _latencySamplesMs.clear();
   }
 }

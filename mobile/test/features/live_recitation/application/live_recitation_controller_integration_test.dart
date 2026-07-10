@@ -20,7 +20,9 @@ void main() {
       addTearDown(harness.dispose);
 
       await harness.start('قُلْ هُوَ');
-      harness.emitFinalWords(['قل']);
+      harness.socket.emitWordData([
+        {'word': 'قل', 'start': 1.0, 'end': 1.25, 'confidence': 0.93},
+      ], isFinal: true);
       await _flush();
 
       final session = harness.container.read(liveRecitationControllerProvider);
@@ -93,6 +95,51 @@ void main() {
         expect(session.matchResults[0].type, WordMatchType.match);
         expect(session.matchResults[1].type, WordMatchType.skip);
         expect(session.matchResults[2].type, WordMatchType.match);
+        expect(harness.haptics.mismatchCount, 0);
+      },
+    );
+
+    test(
+      'repeated phrase rewinds progress and rechecks following words',
+      () async {
+        final harness = _Harness();
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ هُوَ ٱللَّهُ أَحَدٌ');
+        harness.emitFinalWords(['قل', 'هو']);
+        await _flush();
+
+        var session = harness.container.read(liveRecitationControllerProvider);
+        expect(session.wordPointer, 2);
+        expect(session.matchResults[0].type, WordMatchType.match);
+        expect(session.matchResults[1].type, WordMatchType.match);
+        expect(session.matchResults[2].type, WordMatchType.pending);
+
+        harness.socket.emitWordData([
+          {'word': 'قل', 'start': 1.0, 'end': 1.25, 'confidence': 0.93},
+        ], isFinal: true);
+        await _flush();
+
+        session = harness.container.read(liveRecitationControllerProvider);
+        expect(session.wordPointer, 1);
+        expect(session.matchResults[0].type, WordMatchType.match);
+        expect(session.matchResults[1].type, WordMatchType.pending);
+        expect(session.matchResults[2].type, WordMatchType.pending);
+
+        harness.socket.emitWordData([
+          {'word': 'هو', 'start': 1.4, 'end': 1.65, 'confidence': 0.93},
+          {'word': 'الله', 'start': 1.8, 'end': 2.05, 'confidence': 0.93},
+          {'word': 'احد', 'start': 2.2, 'end': 2.45, 'confidence': 0.93},
+        ], isFinal: true);
+        await _flush();
+
+        session = harness.container.read(liveRecitationControllerProvider);
+        expect(session.status, LiveRecitationStatus.completed);
+        expect(session.wordPointer, 4);
+        expect(
+          session.matchResults.map((result) => result.type),
+          everyElement(WordMatchType.match),
+        );
         expect(harness.haptics.mismatchCount, 0);
       },
     );
@@ -205,43 +252,39 @@ void main() {
       },
     );
 
-    test(
-      'reconnect clears mismatch streak so pre-drop mismatches do not '
-      'trigger auto-advance on first word after reconnect',
-      () async {
-        // maxConsecutiveMismatches default = 3; emit 2 mismatches before drop.
-        // Without resetTransientState(), the first wrong word after reconnect
-        // would make streak = 3 and incorrectly auto-advance the pointer.
-        final harness = _Harness();
-        addTearDown(harness.dispose);
+    test('reconnect clears mismatch streak so pre-drop mismatches do not '
+        'trigger auto-advance on first word after reconnect', () async {
+      // maxConsecutiveMismatches default = 3; emit 2 mismatches before drop.
+      // Without resetTransientState(), the first wrong word after reconnect
+      // would make streak = 3 and incorrectly auto-advance the pointer.
+      final harness = _Harness();
+      addTearDown(harness.dispose);
 
-        await harness.start('قُلْ هُوَ ٱللَّهُ');
+      await harness.start('قُلْ هُوَ ٱللَّهُ');
 
-        harness.emitFinalWords(['قل']); // pointer → 1
-        await _flush();
-        harness.emitFinalWords(['رب']); // mismatch 1 (streak = 1)
-        await _flush();
-        harness.emitFinalWords(['رب']); // mismatch 2 (streak = 2)
-        await _flush();
+      harness.emitFinalWords(['قل']); // pointer → 1
+      await _flush();
+      harness.emitFinalWords(['رب']); // mismatch 1 (streak = 1)
+      await _flush();
+      harness.emitFinalWords(['رب']); // mismatch 2 (streak = 2)
+      await _flush();
 
-        final nextSocket = harness.useFreshSocket();
-        harness.socket.emitError(Exception('network lost'));
-        await Future<void>.delayed(const Duration(milliseconds: 1100));
-        await _flush();
+      final nextSocket = harness.useFreshSocket();
+      harness.socket.emitError(Exception('network lost'));
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      await _flush();
 
-        // After reconnect, streak must have been reset.
-        // Emit one wrong word — streak should become 1 (not 3), so no auto-advance.
-        nextSocket.emitWords(['رب'], isFinal: true);
-        await _flush();
+      // After reconnect, streak must have been reset.
+      // Emit one wrong word — streak should become 1 (not 3), so no auto-advance.
+      nextSocket.emitWords(['رب'], isFinal: true);
+      await _flush();
 
-        final session =
-            harness.container.read(liveRecitationControllerProvider);
-        // Pointer must still be at 1 (هو); if streak wasn't reset it'd be 2
-        expect(session.wordPointer, 1);
-        expect(session.matchResults[1].type, WordMatchType.mismatch);
-        expect(session.matchResults[1].receivedWord, 'رب');
-      },
-    );
+      final session = harness.container.read(liveRecitationControllerProvider);
+      // Pointer must still be at 1 (هو); if streak wasn't reset it'd be 2
+      expect(session.wordPointer, 1);
+      expect(session.matchResults[1].type, WordMatchType.mismatch);
+      expect(session.matchResults[1].receivedWord, 'رب');
+    });
 
     test(
       'words with null timestamps are deduped by key — not processed twice',
@@ -253,18 +296,18 @@ void main() {
 
         // Emit the same word twice with no start/end timestamps.
         // Both produce key '-1:-1:قل'; the second must be deduped.
-        harness.socket.emitWordData(
-          [{'word': 'قل', 'confidence': 0.95}],
-          isFinal: true,
-        );
+        harness.socket.emitWordData([
+          {'word': 'قل', 'confidence': 0.95},
+        ], isFinal: true);
         await _flush();
-        harness.socket.emitWordData(
-          [{'word': 'قل', 'confidence': 0.95}],
-          isFinal: true,
-        );
+        harness.socket.emitWordData([
+          {'word': 'قل', 'confidence': 0.95},
+        ], isFinal: true);
         await _flush();
 
-        final session = harness.container.read(liveRecitationControllerProvider);
+        final session = harness.container.read(
+          liveRecitationControllerProvider,
+        );
         expect(session.wordPointer, 1); // processed exactly once
         expect(session.matchResults[0].type, WordMatchType.match);
         expect(session.matchResults[1].type, WordMatchType.pending);
@@ -290,7 +333,9 @@ void main() {
         );
         await _flush();
 
-        final session = harness.container.read(liveRecitationControllerProvider);
+        final session = harness.container.read(
+          liveRecitationControllerProvider,
+        );
         expect(session.status, LiveRecitationStatus.listening);
         expect(session.wordPointer, 0); // nothing was processed
       },
@@ -305,12 +350,11 @@ void main() {
         await harness.start('قُلْ');
         await _flush();
 
-        final session = harness.container.read(liveRecitationControllerProvider);
-        expect(session.status, LiveRecitationStatus.error);
-        expect(
-          session.errorMessage,
-          contains('Tidak dapat memulakan sesi'),
+        final session = harness.container.read(
+          liveRecitationControllerProvider,
         );
+        expect(session.status, LiveRecitationStatus.error);
+        expect(session.errorMessage, contains('Tidak dapat memulakan sesi'));
         // No WebSocket connection was attempted
         expect(harness.socketConnector.connectCount, 0);
         expect(harness.recorder.started, isFalse);
@@ -447,7 +491,29 @@ void main() {
         harness.emitFinalWords(['انا', 'اعطيناك', 'الكوثر']);
         await _flush();
 
-        final session = harness.container.read(liveRecitationControllerProvider);
+        final session = harness.container.read(
+          liveRecitationControllerProvider,
+        );
+        expect(session.status, LiveRecitationStatus.completed);
+        expect(session.wordPointer, 3);
+        expect(
+          session.matchResults.map((r) => r.type),
+          everyElement(WordMatchType.match),
+        );
+        expect(harness.haptics.mismatchCount, 0);
+      });
+
+      test('Al-Kawthar ayah 1 accepts final waqf vowel artifact', () async {
+        final harness = _Harness();
+        addTearDown(harness.dispose);
+
+        await harness.start('إِنَّا أَعْطَيْنَـٰكَ ٱلْكَوْثَرَ');
+        harness.emitFinalWords(['انا', 'اعطيناك', 'كوثره']);
+        await _flush();
+
+        final session = harness.container.read(
+          liveRecitationControllerProvider,
+        );
         expect(session.status, LiveRecitationStatus.completed);
         expect(session.wordPointer, 3);
         expect(

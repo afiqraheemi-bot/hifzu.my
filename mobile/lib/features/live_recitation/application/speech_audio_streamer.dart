@@ -121,7 +121,7 @@ class SpeechAudioStreamer {
     _controller = null;
 
     await _recorder.stop();
-    await subscription?.cancel();
+    unawaited(subscription?.cancel() ?? Future<void>.value());
     unawaited(controller?.close() ?? Future<void>.value());
   }
 

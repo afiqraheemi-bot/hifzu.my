@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
+import 'package:hifzu_mobile/core/navigation/hifzu_navigation.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
@@ -20,6 +21,7 @@ class MutalaahPage extends ConsumerWidget {
         backgroundColor: HifzuPalette.cream,
         title: const Text('Mutalaah'),
         elevation: 0,
+        actions: const [HifzuHomeButton()],
       ),
       body: ref
           .watch(surahsProvider)

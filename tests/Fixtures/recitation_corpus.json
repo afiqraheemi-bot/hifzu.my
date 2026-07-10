@@ -1,0 +1,61 @@
+{
+  "normalization_pairs": [
+    {
+      "label": "Al-Mulk dagger alif on maqsurah",
+      "expected": "عَلَىٰ",
+      "spoken": "على"
+    },
+    {
+      "label": "Al-Mulk dagger alif on waw",
+      "expected": "وَٱلْحَيَوٰةَ",
+      "spoken": "والحياة"
+    },
+    {
+      "label": "Salah Uthmani waw dagger alif",
+      "expected": "ٱلصَّلَوٰةَ",
+      "spoken": "الصلاة"
+    },
+    {
+      "label": "Al-Kafirun split ya ayyuha",
+      "expected": "يَـٰٓأَيُّهَا",
+      "spoken": "ياايها"
+    },
+    {
+      "label": "Al-Baqarah dhalika dagger alif",
+      "expected": "ذَٰلِكَ",
+      "spoken": "ذلك"
+    },
+    {
+      "label": "Al-Mulk samawat double dagger alif",
+      "expected": "سَمَـٰوَٰتٍ",
+      "spoken": "سماوات"
+    }
+  ],
+  "live_sequences": [
+    {
+      "label": "Al-Baqarah ayah 2 dhalika is accepted",
+      "target": "ذَٰلِكَ ٱلْكِتَـٰبُ لَا رَيْبَ فِيهِ هُدًى لِّلْمُتَّقِينَ",
+      "spoken_words": ["ذلك", "الكتاب", "لا", "ريب", "فيه", "هدى", "للمتقين"]
+    },
+    {
+      "label": "Al-Kawthar final waqf vowel artifact",
+      "target": "إِنَّا أَعْطَيْنَـٰكَ ٱلْكَوْثَرَ",
+      "spoken_words": ["انا", "اعطيناك", "كوثره"]
+    },
+    {
+      "label": "Al-Kawthar final waqf article",
+      "target": "إِنَّ شَانِئَكَ هُوَ ٱلْأَبْتَرُ",
+      "spoken_words": ["ان", "شانيك", "هو", "ابتر"]
+    },
+    {
+      "label": "Al-Mulk small dagger alif sequence",
+      "target": "تَبَـٰرَكَ ٱلَّذِي بِيَدِهِ ٱلْمُلْكُ وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ ٱلَّذِي خَلَقَ ٱلْمَوْتَ وَٱلْحَيَوٰةَ",
+      "spoken_words": ["تبارك", "الذي", "بيده", "الملك", "وهو", "على", "كل", "شيء", "قدير", "الذي", "خلق", "الموت", "والحياة"]
+    },
+    {
+      "label": "Al-Mulk deep repeat from far previous line",
+      "target": "فَٱرْجِعِ ٱلْبَصَرَ هَلْ تَرَىٰ مِن فُطُورٍ ثُمَّ ٱرْجِعِ ٱلْبَصَرَ كَرَّتَيْنِ يَنقَلِبْ إِلَيْكَ ٱلْبَصَرُ خَاسِئًا وَهُوَ حَسِيرٌ وَلَقَدْ زَيَّنَّا ٱلسَّمَاءَ ٱلدُّنْيَا بِمَصَـٰبِيحَ",
+      "spoken_words": ["فارجع", "البصر", "هل", "تري", "من", "فطور", "ثم", "ارجع", "البصر", "كرتين", "ينقلب", "اليك", "البصر", "خاسيا", "وهو", "حسير", "فارجع", "البصر", "هل", "تري", "من", "فطور", "ثم", "ارجع", "البصر", "كرتين", "ينقلب", "اليك", "البصر", "خاسيا", "وهو", "حسير", "ولقد", "زينا", "السماء", "الدنيا", "بمصابيح"]
+    }
+  ]
+}

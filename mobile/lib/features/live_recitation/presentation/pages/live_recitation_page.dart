@@ -2,14 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
+import 'package:hifzu_mobile/core/navigation/hifzu_navigation.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
+import 'package:hifzu_mobile/core/theme/hifzu_typography.dart';
 import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_controller.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/learning_flow_contract.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
-import 'package:hifzu_mobile/features/live_recitation/domain/models/word_match_result.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/services/quran_arabic_normalizer.dart';
 import 'package:hifzu_mobile/features/live_recitation/presentation/widgets/live_word_display.dart';
 
@@ -19,13 +20,17 @@ class LiveRecitationPage extends ConsumerStatefulWidget {
     this.surahName,
     this.ayahNumber,
     this.mode = LiveRecitationMode.hafazan,
+    this.hasNextAyah = false,
     super.key,
   });
+
+  static const nextResultPrefix = 'next:';
 
   final String targetText;
   final String? surahName;
   final int? ayahNumber;
   final LiveRecitationMode mode;
+  final bool hasNextAyah;
 
   @override
   ConsumerState<LiveRecitationPage> createState() => _LiveRecitationPageState();
@@ -34,11 +39,13 @@ class LiveRecitationPage extends ConsumerStatefulWidget {
 class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
   late List<String> _displayWords;
   late LiveRecitationController _controller;
+  late LearningFlowContract _flowContract;
 
   @override
   void initState() {
     super.initState();
     _displayWords = _displayTokens(widget.targetText);
+    _flowContract = LearningFlowContract.forMode(widget.mode);
     _controller = ref.read(liveRecitationControllerProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _controller.start(widget.targetText);
@@ -47,20 +54,13 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
 
   @override
   void dispose() {
-    unawaited(_controller.stop().catchError((_) {}));
+    unawaited(_controller.stop(complete: false).catchError((_) {}));
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(liveRecitationControllerProvider);
-
-    final matchResults = session.matchResults.isEmpty
-        ? List.generate(
-            _displayWords.length,
-            (i) => WordMatchResult.pending(_displayWords[i], i),
-          )
-        : session.matchResults;
 
     final title = widget.surahName != null && widget.ayahNumber != null
         ? '${widget.surahName} · Ayah ${widget.ayahNumber}'
@@ -70,6 +70,10 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
       LiveRecitationMode.hafazan => 'Hafazan',
       LiveRecitationMode.murajaah => 'Murajaah',
     };
+    final revealPendingWords = widget.mode == LiveRecitationMode.mutalaah;
+    final instruction = revealPendingWords
+        ? 'Baca dengan tenang. Warna perkataan akan berubah seiring bacaan.'
+        : 'Baca daripada ingatan. Ayat akan muncul seiring bacaan.';
     return Scaffold(
       backgroundColor: HifzuPalette.cream,
       appBar: AppBar(
@@ -83,6 +87,7 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
         title: Text(title),
         centerTitle: true,
         actions: [
+          HifzuHomeButton(onPressed: _exitToHome),
           Padding(
             padding: const EdgeInsets.only(right: HifzuSpacing.md),
             child: _LiveIndicator(session: session),
@@ -103,7 +108,9 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
               children: [
                 // ── Live word tracking ────────────────────────────────────
                 HifzuCard(
-                  padding: const EdgeInsets.all(HifzuSpacing.xl),
+                  padding: EdgeInsets.all(
+                    session.isCompleted ? HifzuSpacing.md : HifzuSpacing.xl,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -114,18 +121,23 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
                       ),
                       const SizedBox(height: HifzuSpacing.md),
                       Text(
-                        'Baca ayat ini. Warna perkataan akan berubah semasa bacaan.',
+                        instruction,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: HifzuTypography.titleSmall.copyWith(
                           color: HifzuPalette.muted,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: HifzuSpacing.lg),
+                      SizedBox(
+                        height: session.isCompleted
+                            ? HifzuSpacing.sm
+                            : HifzuSpacing.lg,
+                      ),
                       LiveWordDisplay(
                         words: _displayWords,
-                        matchResults: matchResults,
+                        matchResults: session.matchResults,
                         activePointer: session.wordPointer,
+                        revealPendingWords: revealPendingWords,
                       ),
                     ],
                   ),
@@ -152,11 +164,22 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
                   ),
                 ],
 
+                if (session.isListening) ...[
+                  _ActiveControlsCard(
+                    hasProgress: session.matchResults.any(
+                      (result) => !result.isPending,
+                    ),
+                    onFinish: _completeNow,
+                  ),
+                ],
+
                 if (session.isCompleted) ...[
                   _ResultCard(
                     session: session,
                     totalWords: _displayWords.length,
+                    showNext: widget.hasNextAyah,
                     onRetry: () => _controller.restart(widget.targetText),
+                    onNext: _finishAndContinue,
                     onDone: _finishResult,
                   ),
                 ],
@@ -185,33 +208,40 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
   Future<void> _exitToHome() async {
     await _stopLiveSession();
     if (!mounted) return;
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-      return;
-    }
-    context.go(AppRoutes.dashboard);
+    popOrGo(context, AppRoutes.dashboard);
   }
 
   Future<void> _finishResult() async {
     final session = ref.read(liveRecitationControllerProvider);
+    final accuracy = _accuracyFor(session);
     await _stopLiveSession();
     if (!mounted) return;
-    if (widget.mode == LiveRecitationMode.mutalaah &&
-        Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-      return;
-    }
-    if (widget.mode == LiveRecitationMode.murajaah &&
-        Navigator.of(context).canPop()) {
-      String? result;
-      if (session.isCompleted && _displayWords.isNotEmpty) {
-        final accuracy = session.correctWords * 100 ~/ _displayWords.length;
-        result = 'accuracy:$accuracy';
-      }
-      Navigator.of(context).pop(result);
-      return;
-    }
-    context.go(AppRoutes.dashboard);
+    popOrGo(context, AppRoutes.dashboard, result: _resultPayload(accuracy));
+  }
+
+  Future<void> _finishAndContinue() async {
+    final session = ref.read(liveRecitationControllerProvider);
+    final accuracy = _accuracyFor(session);
+    await _stopLiveSession();
+    if (!mounted) return;
+    popOrGo(
+      context,
+      AppRoutes.dashboard,
+      result: '${LiveRecitationPage.nextResultPrefix}$accuracy',
+    );
+  }
+
+  void _completeNow() {
+    unawaited(_controller.stop().catchError((_) {}));
+  }
+
+  int _accuracyFor(LiveRecitationSession session) {
+    if (_displayWords.isEmpty) return 0;
+    return session.correctWords * 100 ~/ _displayWords.length;
+  }
+
+  String? _resultPayload(int accuracy) {
+    return _flowContract.resultPayload(accuracy);
   }
 
   Future<void> _stopLiveSession() {
@@ -225,21 +255,11 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
 /// Splits [text] into display tokens aligned with the comparison engine.
 ///
 /// Keeps original Uthmani word strings (with harakat) for rendering via
-/// [QuranText], but filters tokens that [QuranArabicNormalizer.tokenize]
-/// would also discard, so [words.length == matchResults.length] holds for
-/// every ayah in the Quran. Filtered tokens include:
-///   - Unicode Quran marks U+06D6–U+06ED (ۖ ۚ ۗ ۛ ۞ ۩ …).
-///   - Named annotation tokens (ج م س قلى صلى).
+/// [QuranText]. Display-only waqaf/annotation tokens are preserved visually by
+/// attaching them to the nearest recited word, so [words.length] still matches
+/// [QuranArabicNormalizer.tokenize] for every ayah in the Quran.
 List<String> _displayTokens(String text) {
-  final result = <String>[];
-  for (final raw in text.split(RegExp(r'\s+'))) {
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty || QuranArabicNormalizer.isDisplayOnlyToken(trimmed)) {
-      continue;
-    }
-    result.addAll(QuranArabicNormalizer.displayExpansion(trimmed));
-  }
-  return List.unmodifiable(result);
+  return QuranArabicNormalizer.displayTokens(text);
 }
 
 // ── Live indicator ────────────────────────────────────────────────────────────
@@ -336,19 +356,61 @@ class _StatusCard extends StatelessWidget {
   }
 }
 
+class _ActiveControlsCard extends StatelessWidget {
+  const _ActiveControlsCard({
+    required this.hasProgress,
+    required this.onFinish,
+  });
+
+  final bool hasProgress;
+  final VoidCallback onFinish;
+
+  @override
+  Widget build(BuildContext context) {
+    return HifzuCard.soft(
+      padding: const EdgeInsets.all(HifzuSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            hasProgress
+                ? 'Selesai membaca? Semak sekarang untuk lihat keputusan.'
+                : 'Mikrofon aktif. Teruskan bacaan seperti biasa.',
+            textAlign: TextAlign.center,
+            style: HifzuTypography.bodySmall.copyWith(
+              color: HifzuPalette.muted,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: HifzuSpacing.sm),
+          HifzuButton.primary(
+            label: 'Semak sekarang',
+            icon: const Icon(Icons.check_circle_outline_rounded),
+            onPressed: onFinish,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // ── Result card ───────────────────────────────────────────────────────────────
 
 class _ResultCard extends StatelessWidget {
   const _ResultCard({
     required this.session,
     required this.totalWords,
+    required this.showNext,
     required this.onRetry,
+    required this.onNext,
     required this.onDone,
   });
 
   final LiveRecitationSession session;
   final int totalWords;
+  final bool showNext;
   final VoidCallback onRetry;
+  final VoidCallback onNext;
   final VoidCallback onDone;
 
   @override
@@ -358,14 +420,23 @@ class _ResultCard extends StatelessWidget {
     final accuracy = totalWords == 0 ? 0 : (correct * 100 ~/ totalWords);
     final duration = session.sessionDuration;
     final durationLabel = duration != null ? '${duration.inSeconds}s' : null;
+    final coach = _coachFor(accuracy, mistakes);
 
     return HifzuCard(
-      padding: const EdgeInsets.all(HifzuSpacing.xl),
+      padding: const EdgeInsets.all(HifzuSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const HifzuSectionHeader(title: 'Hasil Bacaan'),
-          const SizedBox(height: HifzuSpacing.lg),
+          Text(
+            'Hasil Bacaan',
+            style: HifzuTypography.titleSmall.copyWith(
+              color: HifzuPalette.ink,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: HifzuSpacing.sm),
+          _CoachBanner(coach: coach),
+          const SizedBox(height: HifzuSpacing.sm),
           Row(
             children: [
               Expanded(
@@ -403,11 +474,121 @@ class _ResultCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: HifzuSpacing.lg),
-          HifzuButton.primary(label: 'Ulang Bacaan', onPressed: onRetry),
           const SizedBox(height: HifzuSpacing.sm),
-          HifzuButton.outline(label: 'Selesai', onPressed: onDone),
+          if (showNext) ...[
+            HifzuButton.primary(
+              label: 'Ayat seterusnya',
+              icon: const Icon(Icons.arrow_forward_rounded),
+              onPressed: onNext,
+            ),
+            const SizedBox(height: HifzuSpacing.xs),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: HifzuButton.outline(
+                  label: 'Ulang Bacaan',
+                  icon: const Icon(Icons.replay_rounded),
+                  onPressed: onRetry,
+                ),
+              ),
+              const SizedBox(width: HifzuSpacing.sm),
+              Expanded(
+                child: showNext
+                    ? HifzuButton.ghost(label: 'Selesai', onPressed: onDone)
+                    : HifzuButton.primary(label: 'Selesai', onPressed: onDone),
+              ),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+
+  _CoachResult _coachFor(int accuracy, int mistakes) {
+    if (accuracy >= 90 && mistakes == 0) {
+      return const _CoachResult(
+        title: 'Mantap',
+        message: 'Bacaan sepadan. Teruskan momentum ayat berikutnya.',
+        color: HifzuPalette.tarteelCorrect,
+        icon: Icons.check_circle_rounded,
+      );
+    }
+    if (accuracy >= 75) {
+      return const _CoachResult(
+        title: 'Hampir tepat',
+        message: 'Ada sedikit bahagian perlu diulang sebelum teruskan.',
+        color: HifzuPalette.warning,
+        icon: Icons.tips_and_updates_rounded,
+      );
+    }
+    return const _CoachResult(
+      title: 'Ulang sekali lagi',
+      message: 'Ambil nafas, ulang bacaan dengan lebih perlahan.',
+      color: HifzuPalette.tarteelStuck,
+      icon: Icons.replay_circle_filled_rounded,
+    );
+  }
+}
+
+class _CoachResult {
+  const _CoachResult({
+    required this.title,
+    required this.message,
+    required this.color,
+    required this.icon,
+  });
+
+  final String title;
+  final String message;
+  final Color color;
+  final IconData icon;
+}
+
+class _CoachBanner extends StatelessWidget {
+  const _CoachBanner({required this.coach});
+
+  final _CoachResult coach;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: coach.color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(HifzuRadii.lg),
+        border: Border.all(color: coach.color.withValues(alpha: 0.22)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: HifzuSpacing.md,
+          vertical: HifzuSpacing.sm,
+        ),
+        child: Row(
+          children: [
+            Icon(coach.icon, color: coach.color, size: 22),
+            const SizedBox(width: HifzuSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    coach.title,
+                    style: HifzuTypography.titleSmall.copyWith(
+                      color: HifzuPalette.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    coach.message,
+                    style: HifzuTypography.bodySmall.copyWith(
+                      color: HifzuPalette.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -428,7 +609,7 @@ class _Stat extends StatelessWidget {
           value,
           style: TextStyle(
             color: color,
-            fontSize: 22,
+            fontSize: 18,
             fontWeight: FontWeight.w900,
             letterSpacing: -0.5,
             height: 1.1,

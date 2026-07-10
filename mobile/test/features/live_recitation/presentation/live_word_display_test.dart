@@ -23,20 +23,28 @@ void main() {
   }
 
   group('LiveWordDisplay', () {
-    test('asserts words and matchResults must have same length', () {
-      expect(
-        () => LiveWordDisplay(
-          words: const ['قل', 'هو'],
-          matchResults: [
-            WordMatchResult(
-              type: WordMatchType.match,
-              expectedWord: 'قل',
-              expectedIndex: 0,
-            ),
-          ],
+    testWidgets('pads stale short match results instead of crashing', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        app(
+          LiveWordDisplay(
+            words: const ['قل', 'هو'],
+            matchResults: const [
+              WordMatchResult(
+                type: WordMatchType.match,
+                expectedWord: 'قل',
+                expectedIndex: 0,
+              ),
+            ],
+          ),
         ),
-        throwsAssertionError,
       );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('قل'), findsOneWidget);
+      expect(find.text('هو'), findsOneWidget);
+      expect(textColor(tester, 'قل'), HifzuPalette.tarteelCorrect);
     });
 
     testWidgets('renders all words', (tester) async {
@@ -132,6 +140,41 @@ void main() {
       },
     );
 
+    testWidgets('can hide pending words until they are recited', (
+      tester,
+    ) async {
+      const words = ['قُلْ', 'هُوَ', 'ٱللَّهُ'];
+      await tester.pumpWidget(
+        app(
+          LiveWordDisplay(
+            words: words,
+            matchResults: results([
+              WordMatchType.match,
+              WordMatchType.pending,
+              WordMatchType.pending,
+            ], words),
+            activePointer: 1,
+            revealPendingWords: false,
+          ),
+        ),
+      );
+
+      expect(find.text('قُلْ'), findsOneWidget);
+      expect(find.text('هُوَ'), findsNothing);
+      expect(find.text('ٱللَّهُ'), findsNothing);
+      expect(find.byType(SizedBox), findsWidgets);
+
+      final currentContainer = tester.widget<AnimatedContainer>(
+        find.byWidgetPredicate((widget) {
+          if (widget is! AnimatedContainer) return false;
+          final decoration = widget.decoration as BoxDecoration?;
+          return decoration?.border != null;
+        }),
+      );
+      final decoration = currentContainer.decoration as BoxDecoration?;
+      expect(decoration?.border, isNotNull);
+    });
+
     testWidgets('renders without crash with all pending words', (tester) async {
       const words = ['قل', 'هو', 'الله'];
       await tester.pumpWidget(
@@ -147,6 +190,84 @@ void main() {
         ),
       );
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('renders waqaf marks as separate non-colliding visual parts', (
+      tester,
+    ) async {
+      const words = ['رَيْبَ ۛ', 'فِيهِ ۛ'];
+      await tester.pumpWidget(
+        app(
+          LiveWordDisplay(
+            words: words,
+            matchResults: results([
+              WordMatchType.match,
+              WordMatchType.pending,
+            ], words),
+          ),
+        ),
+      );
+
+      expect(find.text('رَيْبَ ۛ'), findsNothing);
+      expect(find.text('فِيهِ ۛ'), findsNothing);
+      expect(find.text('رَيْبَ'), findsOneWidget);
+      expect(find.text('فِيهِ'), findsOneWidget);
+      expect(find.text('ۛ'), findsNWidgets(2));
+      expect(textColor(tester, 'رَيْبَ'), HifzuPalette.tarteelCorrect);
+    });
+
+    testWidgets('preserves embedded Quran marks inside the original word', (
+      tester,
+    ) async {
+      const words = ['رَيْبَۛ', 'فِيهِۚ'];
+      await tester.pumpWidget(
+        app(
+          LiveWordDisplay(
+            words: words,
+            matchResults: results([
+              WordMatchType.match,
+              WordMatchType.mismatch,
+            ], words),
+          ),
+        ),
+      );
+
+      expect(find.text('رَيْبَۛ'), findsOneWidget);
+      expect(find.text('فِيهِۚ'), findsOneWidget);
+      expect(find.text('رَيْبَ'), findsNothing);
+      expect(find.text('فِيهِ'), findsNothing);
+      expect(find.text('ۛ'), findsNothing);
+      expect(find.text('ۚ'), findsNothing);
+      expect(textColor(tester, 'رَيْبَۛ'), HifzuPalette.tarteelCorrect);
+      expect(textColor(tester, 'فِيهِۚ'), HifzuPalette.tarteelStuck);
+    });
+
+    testWidgets('does not split real Arabic letters that match waqaf labels', (
+      tester,
+    ) async {
+      const words = ['ثُمَّ', 'أَحْسَنَ', 'سَمَوَاتٍ'];
+      await tester.pumpWidget(
+        app(
+          LiveWordDisplay(
+            words: words,
+            matchResults: results([
+              WordMatchType.match,
+              WordMatchType.match,
+              WordMatchType.match,
+            ], words),
+          ),
+        ),
+      );
+
+      for (final word in words) {
+        expect(find.text(word), findsOneWidget);
+      }
+      expect(find.text('ثُ'), findsNothing);
+      expect(find.text('أَحْ'), findsNothing);
+      expect(find.text('سَ'), findsNothing);
+      expect(find.text('م'), findsNothing);
+      expect(find.text('ج'), findsNothing);
+      expect(find.text('س'), findsNothing);
     });
 
     testWidgets('renders with empty word list', (tester) async {
@@ -172,6 +293,9 @@ void main() {
 
       final wrap = tester.widget<Wrap>(find.byType(Wrap).first);
       expect(wrap.textDirection, TextDirection.rtl);
+      expect(wrap.alignment, WrapAlignment.center);
+      expect(wrap.spacing, 18);
+      expect(wrap.runSpacing, 24);
     });
 
     testWidgets('active pointer word shows underline decoration', (

@@ -1,5 +1,6 @@
 import 'package:hifzu_mobile/features/live_recitation/domain/models/live_transcript_word.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/word_match_result.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/services/quran_arabic_normalizer.dart';
 
 /// Result event from [QuranWordSequencer.advance].
 ///
@@ -12,6 +13,7 @@ class WordMatchEvent {
     required this.sessionTime,
     required this.isDone,
     this.additionalResults = const [],
+    this.matchSource = 'exact',
   });
 
   final WordMatchResult result;
@@ -26,6 +28,7 @@ class WordMatchEvent {
 
   /// True when all expected words have been processed.
   final bool isDone;
+  final String matchSource;
 }
 
 /// Sequential word-level comparison engine.
@@ -42,17 +45,36 @@ class WordMatchEvent {
 class QuranWordSequencer {
   QuranWordSequencer({
     required List<String> expectedNormalized,
+    List<String>? expectedDisplay,
+    Set<int>? terminalWordIndexes,
     this.maxConsecutiveMismatches = 3,
     this.lookaheadWords = 2,
+    this.lookbehindWords = 48,
     DateTime? sessionStart,
   }) : _expected = List.unmodifiable(expectedNormalized),
+       _terminalWordIndexes = Set.unmodifiable(
+         terminalWordIndexes ??
+             (expectedNormalized.isEmpty
+                 ? const <int>{}
+                 : {expectedNormalized.length - 1}),
+       ),
+       _expectedDisplay = List.unmodifiable(
+         expectedDisplay != null &&
+                 expectedDisplay.length == expectedNormalized.length
+             ? expectedDisplay
+             : expectedNormalized,
+       ),
        _sessionStart = sessionStart ?? DateTime.now();
 
   /// Normalized expected words (comparison form, NOT display form).
   final List<String> _expected;
+  final List<String> _expectedDisplay;
+  final Set<int> _terminalWordIndexes;
 
   final int maxConsecutiveMismatches;
   final int lookaheadWords;
+  final int lookbehindWords;
+  static const int _immediateLookbehindWords = 8;
   final DateTime _sessionStart;
 
   int _pointer = 0;
@@ -65,16 +87,6 @@ class QuranWordSequencer {
   int get totalWords => _expected.length;
   bool get isDone => _pointer >= _expected.length;
   String? get currentExpected => isDone ? null : _expected[_pointer];
-
-  /// All expected words with their current match status.
-  /// Words before [pointer] have results; words at/after are pending.
-  List<WordMatchResult> buildPendingResults(List<WordMatchResult> soFar) {
-    final pending = <WordMatchResult>[];
-    for (var i = soFar.length; i < _expected.length; i++) {
-      pending.add(WordMatchResult.pending(_expected[i], i));
-    }
-    return [...soFar, ...pending];
-  }
 
   // ── Core method ───────────────────────────────────────────────────────────
 
@@ -99,8 +111,24 @@ class QuranWordSequencer {
     }
 
     if (receivedNorm == expectedNorm) {
+      if (_hasExplicitHarakatConflict(word, _pointer)) {
+        return _handleMismatch(word, now, matchSource: 'harakat');
+      }
       return _handleMatch(word, now);
+    } else if (_isTerminalWaqfMatch(receivedNorm, expectedNorm)) {
+      if (_hasExplicitHarakatConflict(word, _pointer)) {
+        return _handleMismatch(word, now, matchSource: 'harakat');
+      }
+      return _handleMatch(word, now, matchSource: 'terminal_waqf');
+    } else if (_lookbehindIndexFor(receivedNorm) case final index?) {
+      if (_hasExplicitHarakatConflict(word, index)) {
+        return _handleMismatch(word, now, matchSource: 'harakat');
+      }
+      return _handleLookbehindRepeat(word, now, index);
     } else if (_lookaheadIndexFor(receivedNorm) case final index?) {
+      if (_hasExplicitHarakatConflict(word, index)) {
+        return _handleMismatch(word, now, matchSource: 'harakat');
+      }
       return _handleLookaheadMatch(word, now, index);
     } else {
       return _handleMismatch(word, now);
@@ -147,7 +175,11 @@ class QuranWordSequencer {
 
   // ── Private ───────────────────────────────────────────────────────────────
 
-  WordMatchEvent _handleMatch(LiveTranscriptWord word, Duration sessionTime) {
+  WordMatchEvent _handleMatch(
+    LiveTranscriptWord word,
+    Duration sessionTime, {
+    String matchSource = 'exact',
+  }) {
     final matchedIndex = _pointer;
     final result = WordMatchResult(
       type: WordMatchType.match,
@@ -165,6 +197,7 @@ class QuranWordSequencer {
       pointer: _pointer,
       sessionTime: sessionTime,
       isDone: isDone,
+      matchSource: matchSource,
     );
   }
 
@@ -198,13 +231,45 @@ class QuranWordSequencer {
       sessionTime: sessionTime,
       isDone: isDone,
       additionalResults: skipped,
+      matchSource: 'lookahead',
+    );
+  }
+
+  WordMatchEvent _handleLookbehindRepeat(
+    LiveTranscriptWord word,
+    Duration sessionTime,
+    int repeatedIndex,
+  ) {
+    final result = WordMatchResult(
+      type: WordMatchType.match,
+      expectedWord: _expected[repeatedIndex],
+      expectedIndex: repeatedIndex,
+      receivedWord: word.text,
+      confidence: word.confidence,
+    );
+    final resetToPending = <WordMatchResult>[
+      for (var i = repeatedIndex + 1; i < _expected.length; i++)
+        WordMatchResult.pending(_expected[i], i),
+    ];
+    _pointer = repeatedIndex + 1;
+    _consecutiveMismatches = 0;
+    _clearSplitPhraseBuffer();
+
+    return WordMatchEvent(
+      result: result,
+      pointer: _pointer,
+      sessionTime: sessionTime,
+      isDone: isDone,
+      additionalResults: resetToPending,
+      matchSource: 'lookbehind_repeat',
     );
   }
 
   WordMatchEvent _handleMismatch(
     LiveTranscriptWord word,
-    Duration sessionTime,
-  ) {
+    Duration sessionTime, {
+    String matchSource = 'mismatch',
+  }) {
     _consecutiveMismatches++;
     final result = WordMatchResult(
       type: WordMatchType.mismatch,
@@ -227,7 +292,26 @@ class QuranWordSequencer {
       pointer: _pointer,
       sessionTime: sessionTime,
       isDone: isDone,
+      matchSource: matchSource,
     );
+  }
+
+  bool _hasExplicitHarakatConflict(LiveTranscriptWord word, int expectedIndex) {
+    if (!QuranArabicNormalizer.hasExplicitHarakat(word.text)) return false;
+    if (expectedIndex < 0 || expectedIndex >= _expectedDisplay.length) {
+      return false;
+    }
+
+    final expected = _expectedDisplay[expectedIndex];
+    if (!QuranArabicNormalizer.hasExplicitHarakat(expected)) return false;
+    if (!QuranArabicNormalizer.hasExplicitHarakat(word.text)) return false;
+    if (QuranArabicNormalizer.normalizeForComparison(expected) !=
+        word.normalizedText) {
+      return false;
+    }
+
+    return QuranArabicNormalizer.harakatSignature(expected) !=
+        QuranArabicNormalizer.harakatSignature(word.text);
   }
 
   int? _lookaheadIndexFor(String receivedNorm) {
@@ -237,6 +321,38 @@ class QuranWordSequencer {
       if (_expected[i] == receivedNorm) return i;
     }
     return null;
+  }
+
+  int? _lookbehindIndexFor(String receivedNorm) {
+    if (receivedNorm.isEmpty || lookbehindWords <= 0 || _pointer == 0) {
+      return null;
+    }
+    if (_pointer > lookbehindWords && _expected.first == receivedNorm) {
+      return 0;
+    }
+    final immediateMinIndex = (_pointer - _immediateLookbehindWords).clamp(
+      0,
+      _expected.length - 1,
+    );
+    for (var i = _pointer - 1; i >= immediateMinIndex; i--) {
+      if (_expected[i] == receivedNorm) return i;
+    }
+
+    final minIndex = (_pointer - lookbehindWords).clamp(
+      0,
+      _expected.length - 1,
+    );
+    for (var i = immediateMinIndex - 1; i >= minIndex; i--) {
+      if (_expected[i] == receivedNorm &&
+          _isSafeDeepRepeatAnchor(receivedNorm)) {
+        return i;
+      }
+    }
+    return null;
+  }
+
+  bool _isSafeDeepRepeatAnchor(String receivedNorm) {
+    return receivedNorm.length >= 4;
   }
 
   _SplitPhraseDecision _advanceSplitPhrase(
@@ -263,7 +379,7 @@ class QuranWordSequencer {
         final combinedWord = _combinedSplitPhraseWord();
         _clearSplitPhraseBuffer();
         return _SplitPhraseDecision.event(
-          _handleMatch(combinedWord, sessionTime),
+          _handleMatch(combinedWord, sessionTime, matchSource: 'split_phrase'),
         );
       }
 
@@ -283,6 +399,32 @@ class QuranWordSequencer {
     return candidate.isNotEmpty &&
         candidate.length < expected.length &&
         expected.startsWith(candidate);
+  }
+
+  bool _isTerminalWaqfMatch(String received, String expected) {
+    if (!_terminalWordIndexes.contains(_pointer)) return false;
+
+    for (final form in _terminalWaqfForms(expected)) {
+      if (received == form) return true;
+      if (_isTerminalVowelArtifact(received, form)) return true;
+    }
+    return false;
+  }
+
+  Set<String> _terminalWaqfForms(String expected) {
+    final forms = <String>{expected};
+    if (expected.startsWith('ال') && expected.length > 2) {
+      final bareExpected = expected.substring(2);
+      forms
+        ..add(bareExpected)
+        ..add('ل$bareExpected');
+    }
+    return forms;
+  }
+
+  bool _isTerminalVowelArtifact(String received, String expected) {
+    if (expected.length < 4 || expected.endsWith('ا')) return false;
+    return received == '$expectedا' || received == '$expectedه';
   }
 
   String _candidateWith(String receivedNorm) {

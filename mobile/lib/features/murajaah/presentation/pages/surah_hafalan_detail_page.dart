@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hifzu_mobile/app/router/app_routes.dart';
+import 'package:hifzu_mobile/core/navigation/hifzu_navigation.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
 import 'package:hifzu_mobile/core/widgets/async_value_view.dart';
@@ -8,9 +11,6 @@ import 'package:hifzu_mobile/core/widgets/hifzu_empty_state.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_page.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_status_pill.dart';
 import 'package:hifzu_mobile/core/widgets/quran_text.dart';
-import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_assessment.dart';
-import 'package:hifzu_mobile/features/ai_recitation/presentation/widgets/semak_bacaan_result.dart';
-import 'package:hifzu_mobile/features/ai_recitation/presentation/widgets/semak_bacaan_sheet.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/application/bank_hafazan_providers.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/bank_entry.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/surah_hafalan_group.dart';
@@ -18,6 +18,8 @@ import 'package:hifzu_mobile/features/child/application/child_providers.dart';
 import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
 import 'package:hifzu_mobile/features/hafazan/data/repositories/hafazan_repository_impl.dart';
 import 'package:hifzu_mobile/features/hafazan/domain/entities/quran.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_args.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
 import 'package:just_audio/just_audio.dart';
 
 class SurahHafalanDetailPage extends ConsumerWidget {
@@ -37,7 +39,10 @@ class SurahHafalanDetailPage extends ConsumerWidget {
 
     final childId = ref.watch(selectedChildProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Hafalan Surah')),
+      appBar: AppBar(
+        title: const Text('Hafalan Surah'),
+        actions: const [HifzuHomeButton()],
+      ),
       body: childId == null
           ? const Center(child: Text('Pilih pelajar dahulu.'))
           : AsyncValueView(
@@ -69,7 +74,7 @@ class _DetailScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(group.name)),
+    appBar: AppBar(title: Text(group.name), actions: const [HifzuHomeButton()]),
     body: _DetailBody(group: group),
   );
 }
@@ -117,9 +122,9 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
       );
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal memuatkan audio.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Gagal memuatkan audio.')));
       }
       return;
     }
@@ -150,41 +155,17 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
     if (mounted) setState(() => _isPlaying = false);
   }
 
-  void _openRecitationCheck() {
+  Future<void> _openRecitationCheck() async {
     final group = widget.group;
-    final targetText = group.entries.map((e) => e.ayahText).join(' ');
-    final targetAyahs = group.entries
-        .map((e) => RecitationTargetAyah(ayah: e.ayahNumber, text: e.ayahText))
-        .toList();
+    final targetText = group.entries.map((e) => e.ayahText).join('\n');
 
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => SemakBacaanSheet(
-        contextCard: HifzuCard(
-          color: HifzuPalette.surfaceAlt,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                group.name,
-                style: const TextStyle(
-                  color: HifzuPalette.ink,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                group.rangeLabel,
-                style: const TextStyle(color: HifzuPalette.muted),
-              ),
-            ],
-          ),
-        ),
+    await context.push<String>(
+      AppRoutes.liveRecitation,
+      extra: LiveRecitationArgs(
         targetText: targetText,
-        targetAyahs: targetAyahs,
-        resultBuilder: (a) =>
-            SemakBacaanResult(assessment: a, showAyahBreakdown: true),
+        surahName: group.name,
+        ayahNumber: group.entries.firstOrNull?.ayahNumber,
+        mode: LiveRecitationMode.murajaah,
       ),
     );
   }

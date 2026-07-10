@@ -7,6 +7,8 @@ import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
 import 'package:hifzu_mobile/features/hafazan/domain/entities/quran.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_args.dart';
+import 'package:hifzu_mobile/features/live_recitation/presentation/pages/live_recitation_page.dart';
 import 'package:hifzu_mobile/features/mutalaah/presentation/pages/mutalaah_page.dart';
 import 'package:hifzu_mobile/features/mutalaah/presentation/pages/mutalaah_read_page.dart';
 
@@ -68,11 +70,7 @@ void main() {
           ),
         ],
         child: const MaterialApp(
-          home: MutalaahReadPage(
-            surahId: 'surah-112',
-            surah: _ikhlas,
-            liveRecitationEnabled: false,
-          ),
+          home: MutalaahReadPage(surahId: 'surah-112', surah: _ikhlas),
         ),
       ),
     );
@@ -81,10 +79,10 @@ void main() {
     expect(find.byType(QuranText), findsWidgets);
     expect(find.text('Say, He is Allah, One'), findsNothing);
     expect(find.text('Pilih Sasaran Hafazan'), findsOneWidget);
-    expect(find.text('Baca Dengan AI'), findsNothing);
+    expect(find.text('Baca dengan AI'), findsOneWidget);
   });
 
-  testWidgets('Mutalaah AI CTA appears only when feature flag is true', (
+  testWidgets('Mutalaah AI CTA uses the standard button component', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -101,12 +99,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Baca Dengan AI'), findsOneWidget);
-    expect(find.widgetWithText(HifzuButton, 'Baca Dengan AI'), findsNothing);
-    final compactAction = find
-        .ancestor(of: find.text('Baca Dengan AI'), matching: find.byType(Ink))
-        .first;
-    expect(tester.getSize(compactAction).height, 36);
+    expect(find.text('Baca dengan AI'), findsOneWidget);
+    expect(find.widgetWithText(HifzuButton, 'Baca dengan AI'), findsOneWidget);
   });
 
   testWidgets('Mutalaah passes target ayah data to LiveRecitationPage', (
@@ -126,7 +120,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Baca Dengan AI'));
+    await tester.tap(find.text('Baca dengan AI'));
     await tester.pumpAndSettle();
 
     expect(find.text('Live Recitation Route'), findsOneWidget);
@@ -134,6 +128,67 @@ void main() {
     expect(find.text('Al-Ikhlas'), findsOneWidget);
     expect(find.text('Ayah 1'), findsOneWidget);
     expect(find.text('mutalaah'), findsOneWidget);
+    expect(find.text('Has next false'), findsOneWidget);
+  });
+
+  testWidgets('Mutalaah live next result opens the next ayah', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          surahAyahsProvider.overrideWith(
+            (ref, surah) async => const [
+              Ayah(id: 'ayah-1', number: 1, text: 'قُلْ هُوَ ٱللَّهُ أَحَدٌ'),
+              Ayah(id: 'ayah-2', number: 2, text: 'ٱللَّهُ ٱلصَّمَدُ'),
+            ],
+          ),
+        ],
+        child: MaterialApp.router(
+          routerConfig: _mutalaahLiveRouter(
+            livePopsWithResults: ['${LiveRecitationPage.nextResultPrefix}94'],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Baca dengan AI').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Live Recitation Route'), findsOneWidget);
+    expect(find.text('ٱللَّهُ ٱلصَّمَدُ'), findsOneWidget);
+    expect(find.text('Ayah 2'), findsOneWidget);
+    expect(find.text('Has next false'), findsOneWidget);
+  });
+
+  testWidgets('Mutalaah AI CTA opens the tapped ayah', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          surahAyahsProvider.overrideWith(
+            (ref, surah) async => const [
+              Ayah(id: 'ayah-1', number: 1, text: 'قُلْ هُوَ ٱللَّهُ أَحَدٌ'),
+              Ayah(id: 'ayah-2', number: 2, text: 'ٱللَّهُ ٱلصَّمَدُ'),
+            ],
+          ),
+        ],
+        child: MaterialApp.router(routerConfig: _mutalaahLiveRouter()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('mutalaah-ai-ayah-2')),
+      find.byType(Scrollable).first,
+      const Offset(0, -360),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mutalaah-ai-ayah-2')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Live Recitation Route'), findsOneWidget);
+    expect(find.text('ٱللَّهُ ٱلصَّمَدُ'), findsOneWidget);
+    expect(find.text('Ayah 2'), findsOneWidget);
+    expect(find.text('Has next false'), findsOneWidget);
   });
 
   testWidgets('Mutalaah reader close exits directly to Home', (tester) async {
@@ -151,38 +206,95 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Kembali ke Home'));
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
 
     expect(find.text('Dashboard Home'), findsOneWidget);
     expect(find.byType(MutalaahReadPage), findsNothing);
   });
+
+  testWidgets('Mutalaah reader close returns to previous page when pushed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          surahAyahsProvider.overrideWith(
+            (ref, surah) async => const [
+              Ayah(id: 'ayah-1', number: 1, text: 'قُلْ هُوَ ٱللَّهُ أَحَدٌ'),
+            ],
+          ),
+        ],
+        child: MaterialApp.router(
+          routerConfig: _mutalaahLiveRouter(initialLocation: '/parent'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Mutalaah'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mutalaah Parent'), findsOneWidget);
+    expect(find.byType(MutalaahReadPage), findsNothing);
+    expect(find.text('Dashboard Home'), findsNothing);
+  });
 }
 
-GoRouter _mutalaahLiveRouter() {
+GoRouter _mutalaahLiveRouter({
+  String initialLocation = '/',
+  List<String>? livePopsWithResults,
+}) {
+  final queuedResults = [...?livePopsWithResults];
   return GoRouter(
-    initialLocation: '/',
+    initialLocation: initialLocation,
     routes: [
       GoRoute(
-        path: '/',
-        builder: (_, _) => const MutalaahReadPage(
-          surahId: 'surah-112',
-          surah: _ikhlas,
-          liveRecitationEnabled: true,
+        path: '/parent',
+        builder: (context, _) => Scaffold(
+          body: Column(
+            children: [
+              const Text('Mutalaah Parent'),
+              ElevatedButton(
+                onPressed: () => context.push('/read'),
+                child: const Text('Open Mutalaah'),
+              ),
+            ],
+          ),
         ),
       ),
       GoRoute(
+        path: '/',
+        builder: (_, _) =>
+            const MutalaahReadPage(surahId: 'surah-112', surah: _ikhlas),
+      ),
+      GoRoute(
+        path: '/read',
+        builder: (_, _) =>
+            const MutalaahReadPage(surahId: 'surah-112', surah: _ikhlas),
+      ),
+      GoRoute(
         path: AppRoutes.liveRecitation,
-        builder: (_, state) {
-          final extra = state.extra as Map<String, dynamic>;
+        builder: (context, state) {
+          if (queuedResults.isNotEmpty) {
+            final result = queuedResults.removeAt(0);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted) context.pop(result);
+            });
+            return const SizedBox.shrink();
+          }
+          final extra = LiveRecitationArgs.fromExtra(state.extra);
           return Scaffold(
             body: Column(
               children: [
                 const Text('Live Recitation Route'),
-                Text(extra['targetText'] as String),
-                Text(extra['surahName'] as String),
-                Text('Ayah ${extra['ayahNumber']}'),
-                Text(extra['mode'] as String),
+                Text(extra.targetText),
+                Text(extra.surahName ?? ''),
+                Text('Ayah ${extra.ayahNumber}'),
+                Text(extra.mode.name),
+                Text('Has next ${extra.hasNextAyah}'),
               ],
             ),
           );

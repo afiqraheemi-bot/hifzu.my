@@ -1,13 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_haptics.dart';
 import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_metrics.dart';
-import 'package:hifzu_mobile/features/live_recitation/application/speech_audio_streamer.dart';
-import 'package:hifzu_mobile/features/live_recitation/data/datasources/live_stt_remote_data_source.dart';
-import 'package:hifzu_mobile/features/live_recitation/data/datasources/live_stt_socket.dart';
+import 'package:hifzu_mobile/features/live_recitation/application/live_stt_session_manager.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/live_transcript_word.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/word_match_result.dart';
@@ -23,22 +20,20 @@ import 'package:hifzu_mobile/features/live_recitation/domain/services/quran_word
 class LiveRecitationController extends Notifier<LiveRecitationSession> {
   // ── Collaborators ─────────────────────────────────────────────────────────
 
-  late LiveSttRemoteDataSource _dataSource;
-  late SpeechAudioStreamer _streamer;
-  late LiveSttSocketConnector _socketConnector;
+  late LiveSttSessionManager _sttSessionManager;
   late LiveRecitationHaptics _haptics;
 
   // ── Internal state ────────────────────────────────────────────────────────
 
-  LiveSttSocketConnection? _ws;
+  LiveSttSessionHandle? _sttHandle;
   StreamSubscription<dynamic>? _wsSub;
-  StreamSubscription<Uint8List>? _audioSub;
   QuranWordSequencer? _sequencer;
   List<WordMatchResult> _matchResults = [];
-  List<String> _expectedDisplay = [];
+  List<String> _expectedWords = [];
   final _metrics = LiveRecitationMetrics();
   final _processedProviderWordKeys = <String>{};
   int _lastProcessedWordEndMs = -1;
+  int _sessionGeneration = 0;
   int _connectionGeneration = 0;
   int _activeConnectionGeneration = 0;
 
@@ -46,16 +41,13 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
 
   int _reconnectAttempts = 0;
   static const _maxReconnects = 3;
-  static const _keepAliveInterval = Duration(seconds: 5);
   Timer? _reconnectTimer;
-  Timer? _keepAliveTimer;
   Future<void>? _cleanupInFlight;
+  Future<void>? _completedCleanupInFlight;
 
   @override
   LiveRecitationSession build() {
-    _dataSource = ref.read(liveSttRemoteDataSourceProvider);
-    _streamer = ref.read(speechAudioStreamerProvider);
-    _socketConnector = ref.read(liveSttSocketConnectorProvider);
+    _sttSessionManager = ref.read(liveSttSessionManagerProvider);
     _haptics = ref.read(liveRecitationHapticsProvider);
 
     ref.onDispose(() {
@@ -76,21 +68,25 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   Future<void> start(String targetText) async {
     if (state.isActive) return;
 
+    final sessionGeneration = ++_sessionGeneration;
     _reset();
     _reconnectAttempts = 0;
-    _expectedDisplay = QuranArabicNormalizer.tokenize(targetText);
-    final expectedNorm = _expectedDisplay
-        .map(QuranArabicNormalizer.normalizeForComparison)
-        .toList();
+    _expectedWords = QuranArabicNormalizer.tokenize(targetText);
+    final expectedDisplayWords = QuranArabicNormalizer.displayTokens(
+      targetText,
+    );
+    final terminalWordIndexes = _terminalWordIndexesFor(targetText);
 
     _sequencer = QuranWordSequencer(
-      expectedNormalized: expectedNorm,
+      expectedNormalized: _expectedWords,
+      expectedDisplay: expectedDisplayWords,
+      terminalWordIndexes: terminalWordIndexes,
       sessionStart: DateTime.now(),
     );
 
     _matchResults = List.generate(
-      expectedNorm.length,
-      (i) => WordMatchResult.pending(_expectedDisplay[i], i),
+      _expectedWords.length,
+      (i) => WordMatchResult.pending(_expectedWords[i], i),
     );
 
     state = LiveRecitationSession(
@@ -100,7 +96,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
       connectedAt: DateTime.now(),
     );
 
-    await _openConnection();
+    await _openConnection(sessionGeneration);
   }
 
   /// Restart the current live session with the same target.
@@ -109,43 +105,47 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   /// microphone/WebSocket cleanup to finish before opening a fresh stream.
   Future<void> restart(String targetText) async {
     _reconnectTimer?.cancel();
-    await _runCleanup();
+    _sessionGeneration++;
+    final wasActive = state.isActive;
+    if (wasActive) {
+      await _runCleanup();
+    } else {
+      await (_completedCleanupInFlight ?? Future<void>.value());
+      await _cleanup();
+    }
     state = state.copyWith(status: LiveRecitationStatus.idle);
     await start(targetText);
   }
 
   /// Stop the session manually (called on page dispose / navigation back).
-  Future<void> stop() async {
+  Future<void> stop({bool complete = true}) async {
     if (!state.isActive) return;
+    _sessionGeneration++;
     _reconnectTimer?.cancel();
+    if (complete) {
+      state = state.copyWith(
+        status: LiveRecitationStatus.completed,
+        completedAt: DateTime.now(),
+      );
+    }
     await _runCleanup();
-    state = state.copyWith(
-      status: LiveRecitationStatus.completed,
-      completedAt: DateTime.now(),
-    );
   }
 
   // ── Connection ────────────────────────────────────────────────────────────
 
-  Future<void> _openConnection() async {
+  Future<void> _openConnection(int sessionGeneration) async {
     _metrics.recordConnectStart();
 
     try {
-      final preferredSampleRate = SpeechAudioStreamer.preferredSampleRate();
-      final credential = await _dataSource.createSession(
-        sampleRate: preferredSampleRate,
-        channels: SpeechAudioStreamer.channels,
-        encoding: 'linear16',
-      );
-      if (credential.isExpired) {
-        throw const LiveRecitationStartException(
-          'Live STT credential has expired.',
-        );
-      }
-
       final connectionGeneration = ++_connectionGeneration;
       _activeConnectionGeneration = connectionGeneration;
-      _ws = _socketConnector.connect(credential);
+      final handle = await _sttSessionManager.open(onAudioError: _onAudioError);
+      if (sessionGeneration != _sessionGeneration || !state.isActive) {
+        await _sttSessionManager.close(handle);
+        return;
+      }
+      _sttHandle = handle;
+      _sttSessionManager.startKeepAlive(handle);
       _metrics.recordConnected();
 
       state = state.copyWith(
@@ -153,17 +153,13 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
         connectedAt: DateTime.now(),
       );
 
-      _wsSub = _ws!.stream.listen(
+      _wsSub = _sttHandle!.stream.listen(
         (raw) => _onWsMessage(raw, connectionGeneration),
         onError: (Object error, StackTrace stack) =>
             _onWsError(error, stack, connectionGeneration),
         onDone: () => _onWsDone(connectionGeneration),
         cancelOnError: false,
       );
-      _startKeepAlive();
-
-      final audioStream = await _streamer.start();
-      _audioSub = audioStream.listen(_onAudioChunk, onError: _onAudioError);
     } on LiveRecitationStartException catch (e) {
       // Permanent failure (e.g. expired credential) — do not retry.
       await _runCleanup();
@@ -206,27 +202,18 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   Future<void> _doReconnect() async {
     if (!state.isReconnecting) return;
 
-    _keepAliveTimer?.cancel();
-    _keepAliveTimer = null;
-
-    // Tear down old connection without transitioning state
-    try {
-      _ws?.sendCloseStream();
-    } catch (_) {}
+    // Tear down old connection without transitioning state.
     await _wsSub?.cancel();
     _wsSub = null;
-    await _ws?.close();
-    _ws = null;
-    await _audioSub?.cancel();
-    _audioSub = null;
-    await _streamer.stop();
+    await _sttSessionManager.close(_sttHandle);
+    _sttHandle = null;
     _lastProcessedWordEndMs = -1;
     _processedProviderWordKeys.clear();
     _sequencer?.resetTransientState();
 
     // Reconnect preserving pointer and match results; transient state is reset
     // above so accumulated mismatches do not carry over to the new connection.
-    await _openConnection();
+    await _openConnection(_sessionGeneration);
   }
 
   // ── WebSocket events ─────────────────────────────────────────────────────
@@ -295,7 +282,9 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   bool _hasProcessedProviderWord(LiveTranscriptWord word) {
     // Key check must come first: words with null timestamps share the key
     // '-1:-1:<text>' and must be deduped by the set, not by the timestamp fence.
-    if (_processedProviderWordKeys.contains(_providerWordKey(word))) return true;
+    if (_processedProviderWordKeys.contains(_providerWordKey(word))) {
+      return true;
+    }
     final endMs = word.endMs;
     if (endMs == null) return false;
     return endMs < _lastProcessedWordEndMs;
@@ -335,6 +324,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
       isSkip: event.result.type == WordMatchType.skip,
       latencyMs: null,
     );
+    _metrics.recordSpecialRuleMatch(event.matchSource);
 
     state = state.copyWith(
       wordPointer: event.pointer,
@@ -352,18 +342,31 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     }
   }
 
+  Set<int> _terminalWordIndexesFor(String targetText) {
+    final segments = targetText
+        .split(RegExp(r'[\r\n]+'))
+        .map((segment) => segment.trim())
+        .where((segment) => segment.isNotEmpty);
+    final indexes = <int>{};
+    var cursor = 0;
+
+    for (final segment in segments) {
+      final count = QuranArabicNormalizer.tokenize(segment).length;
+      if (count == 0) continue;
+      cursor += count;
+      indexes.add(cursor - 1);
+    }
+
+    if (indexes.isEmpty && _expectedWords.isNotEmpty) {
+      indexes.add(_expectedWords.length - 1);
+    }
+    return indexes;
+  }
+
   void _setMatchResult(WordMatchResult result) {
     final resultIndex = result.expectedIndex;
     if (resultIndex >= 0 && resultIndex < _matchResults.length) {
       _matchResults[resultIndex] = result;
-    }
-  }
-
-  void _onAudioChunk(Uint8List chunk) {
-    try {
-      _ws?.sendAudio(chunk);
-    } catch (_) {
-      // WebSocket closed — reconnect will handle it
     }
   }
 
@@ -400,57 +403,44 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   }
 
   Future<void> _cleanup() async {
-    _keepAliveTimer?.cancel();
-    _keepAliveTimer = null;
-
-    await _audioSub?.cancel();
-    _audioSub = null;
-    await _streamer.stop();
-
-    try {
-      _ws?.sendCloseStream();
-    } catch (_) {}
-
-    await _wsSub?.cancel();
+    final handle = _sttHandle;
+    final wsSub = _wsSub;
+    _sttHandle = null;
     _wsSub = null;
-    await _ws?.close();
-    _ws = null;
+
+    handle?.keepAliveTimer?.cancel();
+    handle?.keepAliveTimer = null;
+
+    await wsSub?.cancel();
+    await _sttSessionManager.close(handle);
   }
 
   void _cleanupCompletedConnection() {
-    _keepAliveTimer?.cancel();
-    _keepAliveTimer = null;
-
-    unawaited(_audioSub?.cancel() ?? Future<void>.value());
-    _audioSub = null;
-    unawaited(_streamer.stop());
-
-    try {
-      _ws?.sendCloseStream();
-    } catch (_) {}
-
-    final ws = _ws;
+    final handle = _sttHandle;
     final wsSub = _wsSub;
-    _ws = null;
+    _sttHandle = null;
     _wsSub = null;
-    unawaited(wsSub?.cancel() ?? Future<void>.value());
-    unawaited(ws?.close() ?? Future<void>.value());
-  }
 
-  void _startKeepAlive() {
-    _keepAliveTimer?.cancel();
-    _keepAliveTimer = Timer.periodic(_keepAliveInterval, (_) {
-      if (!state.isActive) return;
-      try {
-        _ws?.sendKeepAlive();
-      } catch (_) {}
-    });
+    handle?.keepAliveTimer?.cancel();
+    handle?.keepAliveTimer = null;
+
+    final audioCleanup = _sttSessionManager.stopAudioOnly(handle).whenComplete(
+      () {
+        _completedCleanupInFlight = null;
+      },
+    );
+    _completedCleanupInFlight = audioCleanup;
+    unawaited(audioCleanup.catchError((_) {}));
+    unawaited(wsSub?.cancel() ?? Future<void>.value());
+    unawaited(
+      _sttSessionManager.closeConnectionOnly(handle).catchError((_) {}),
+    );
   }
 
   void _reset() {
     _sequencer = null;
     _matchResults = [];
-    _expectedDisplay = [];
+    _expectedWords = [];
     _lastProcessedWordEndMs = -1;
     _processedProviderWordKeys.clear();
     _metrics.reset();

@@ -7,17 +7,18 @@
 ///  1. Remove Quran-specific annotations (U+06D6–U+06ED), digits.
 ///  2. Remove standalone annotation tokens (قلى، صلى، ج، م، س).
 ///  3. Remove tatweel / kashida (U+0640).
-///  4. Convert superscript alif (U+0670) to plain alif.
-///  5. Strip harakat (U+064B–U+065F).
-///  6. Unify alif variants (أ إ آ ٱ → ا).
-///  7. Unify waw/ya hamza forms (ؤ → و, ئ → ي).
-///  8. Unify ya-maqsurah (ى → ي).
-///  9. Normalize ta-marbuta (ة → ه).
-/// 10. Remove standalone hamza (ء → ''): Deepgram Nova-3 omits ء; Uthmani
+///  4. Normalize contextual superscript alif (ىٰ → ى, وٰ → ا, يٰ → يا).
+///  5. Convert remaining superscript alif (U+0670) to plain alif.
+///  6. Strip harakat (U+064B–U+065F).
+///  7. Unify alif variants (أ إ آ ٱ → ا).
+///  8. Unify waw/ya hamza forms (ؤ → و, ئ → ي).
+///  9. Unify ya-maqsurah (ى → ي).
+/// 10. Normalize ta-marbuta (ة → ه).
+/// 11. Remove standalone hamza (ء → ''): Deepgram Nova-3 omits ء; Uthmani
 ///     script uses it extensively (interrogative constructs, ءَامَنُوا, etc.).
 ///     Applied after step 6 so that ءأ patterns first become ءا, then ءا→ا.
-/// 11. Remove non-Arabic characters.
-/// 12. Collapse whitespace.
+/// 12. Remove non-Arabic characters.
+/// 13. Collapse whitespace.
 abstract final class QuranArabicNormalizer {
   // ── Unicode ranges as RegExp character classes ───────────────────────────
 
@@ -33,6 +34,10 @@ abstract final class QuranArabicNormalizer {
 
   // Superscript / dagger alif U+0670.
   static final _daggerAlif = RegExp(r'ٰ');
+
+  static final _maqsurahDaggerAlif = RegExp(r'ى[ً-ٟ]*ٰ');
+  static final _wawDaggerAlif = RegExp(r'و[ً-ٟ]*ٰ');
+  static final _yaDaggerAlif = RegExp(r'ي[ً-ٟ]*ٰ');
 
   // Tatweel U+0640
   static final _tatweel = RegExp(r'ـ');
@@ -58,7 +63,7 @@ abstract final class QuranArabicNormalizer {
     w = w.replaceAll(_arabicDigits, ' ');
     w = w.replaceAll(RegExp(r'[0-9]'), ' ');
     w = w.replaceAll(_tatweel, '');
-    w = w.replaceAll(_daggerAlif, 'ا');
+    w = _normalizeDaggerAlifOrthography(w);
     w = w.replaceAll(_harakat, '');
     w = _unifyLetterVariants(w);
     w = _normalizeKnownUthmaniOrthography(w);
@@ -113,6 +118,64 @@ abstract final class QuranArabicNormalizer {
     return spoken ?? [rawToken];
   }
 
+  /// Splits [text] into Uthmani display tokens aligned with [tokenize].
+  ///
+  /// Recited words keep their original Quran text. Display-only waqaf and
+  /// annotation tokens are attached to the nearest recited word so UI word
+  /// count stays aligned with the comparison engine.
+  static List<String> displayTokens(String text) {
+    final result = <String>[];
+    var pendingPrefix = '';
+
+    for (final raw in text.split(RegExp(r'\s+'))) {
+      final trimmed = raw.trim();
+      if (trimmed.isEmpty) continue;
+
+      if (isDisplayOnlyToken(trimmed)) {
+        if (result.isEmpty) {
+          pendingPrefix = _joinDisplayTokens(pendingPrefix, trimmed);
+        } else {
+          result[result.length - 1] = _joinDisplayTokens(result.last, trimmed);
+        }
+        continue;
+      }
+
+      final expanded = displayExpansion(trimmed);
+      if (expanded.isEmpty) continue;
+
+      final first = pendingPrefix.isEmpty
+          ? expanded.first
+          : _joinDisplayTokens(pendingPrefix, expanded.first);
+      result.addAll([first, ...expanded.skip(1)]);
+      pendingPrefix = '';
+    }
+
+    return List.unmodifiable(result);
+  }
+
+  /// Returns true when [word] contains explicit short-vowel marks supplied by
+  /// the recognizer or a manual transcript.
+  static bool hasExplicitHarakat(String word) => _harakat.hasMatch(word);
+
+  /// Normalized short-vowel signature used for conservative harakat checking.
+  ///
+  /// This intentionally keeps base Arabic letters plus U+064B–U+065F marks and
+  /// drops Quran annotation marks. It is only used after skeleton equality has
+  /// already been established by [normalizeForComparison].
+  static String harakatSignature(String word) {
+    var w = word;
+    w = w.replaceAll(_quranMarks, '');
+    w = w.replaceAll(_arabicDigits, ' ');
+    w = w.replaceAll(RegExp(r'[0-9]'), ' ');
+    w = w.replaceAll(_tatweel, '');
+    w = w.replaceAll(_daggerAlif, '');
+    w = _unifyLetterVariants(w);
+    w = _normalizeKnownUthmaniOrthography(w);
+    w = w.replaceAll(_presentationForms, ' ');
+    w = w.replaceAll(RegExp(r'[^؀-ۿً-ٟ]'), '');
+    return w;
+  }
+
   /// Returns true when [token] is a standalone Quran annotation token
   /// (ج م لا قلى …) with no actual recitation content.
   static bool isAnnotationToken(String token) => _isAnnotationToken(token);
@@ -139,20 +202,20 @@ abstract final class QuranArabicNormalizer {
   // so e.g. الٓمٓ → الم after normalizeForComparison.
   // Surah 42 has two muqattaʿat ayahs: 42:1 "حمٓ" → حم, 42:2 "عٓسٓقٓ" → عسق.
   static const Map<String, List<String>> _muqattaatSpokenForms = {
-    'الم':   ['الف', 'لام', 'ميم'],
-    'المص':  ['الف', 'لام', 'ميم', 'صاد'],
-    'الر':   ['الف', 'لام', 'را'],
-    'المر':  ['الف', 'لام', 'ميم', 'را'],
+    'الم': ['الف', 'لام', 'ميم'],
+    'المص': ['الف', 'لام', 'ميم', 'صاد'],
+    'الر': ['الف', 'لام', 'را'],
+    'المر': ['الف', 'لام', 'ميم', 'را'],
     'كهيعص': ['كاف', 'ها', 'يا', 'عين', 'صاد'],
-    'طه':    ['طا', 'ها'],
-    'طسم':   ['طا', 'سين', 'ميم'],
-    'طس':    ['طا', 'سين'],
-    'يس':    ['يا', 'سين'],
-    'ص':     ['صاد'],
-    'حم':    ['حا', 'ميم'],
-    'عسق':   ['عين', 'سين', 'قاف'],
-    'ق':     ['قاف'],
-    'ن':     ['نون'],
+    'طه': ['طا', 'ها'],
+    'طسم': ['طا', 'سين', 'ميم'],
+    'طس': ['طا', 'سين'],
+    'يس': ['يا', 'سين'],
+    'ص': ['صاد'],
+    'حم': ['حا', 'ميم'],
+    'عسق': ['عين', 'سين', 'قاف'],
+    'ق': ['قاف'],
+    'ن': ['نون'],
   };
 
   // ── Private helpers ───────────────────────────────────────────────────────
@@ -175,7 +238,19 @@ abstract final class QuranArabicNormalizer {
   }
 
   static String _normalizeKnownUthmaniOrthography(String word) {
-    return word.replaceAll('رحمان', 'رحمن');
+    return word
+        .replaceAll('رحمان', 'رحمن')
+        .replaceAll('ذالكم', 'ذلكم')
+        .replaceAll('ذالك', 'ذلك')
+        .replaceAll('سماات', 'سماوات');
+  }
+
+  static String _normalizeDaggerAlifOrthography(String word) {
+    return word
+        .replaceAll(_maqsurahDaggerAlif, 'ى')
+        .replaceAll(_wawDaggerAlif, 'ا')
+        .replaceAll(_yaDaggerAlif, 'يا')
+        .replaceAll(_daggerAlif, 'ا');
   }
 
   static bool _isAnnotationToken(String token) {
@@ -184,7 +259,7 @@ abstract final class QuranArabicNormalizer {
     arabicOnly = arabicOnly.replaceAll(_arabicDigits, '');
     arabicOnly = arabicOnly.replaceAll(RegExp(r'[0-9]'), '');
     arabicOnly = arabicOnly.replaceAll(_tatweel, '');
-    arabicOnly = arabicOnly.replaceAll(_daggerAlif, 'ا');
+    arabicOnly = _normalizeDaggerAlifOrthography(arabicOnly);
     arabicOnly = arabicOnly.replaceAll(_harakat, '');
     arabicOnly = _unifyLetterVariants(arabicOnly);
     arabicOnly = _normalizeKnownUthmaniOrthography(arabicOnly);
@@ -192,5 +267,11 @@ abstract final class QuranArabicNormalizer {
     arabicOnly = arabicOnly.replaceAll(_nonArabic, '');
 
     return RegExp(r'^(?:قلي|صلي|[جمس])$').hasMatch(arabicOnly);
+  }
+
+  static String _joinDisplayTokens(String first, String second) {
+    if (first.isEmpty) return second;
+    if (second.isEmpty) return first;
+    return '$first $second';
   }
 }

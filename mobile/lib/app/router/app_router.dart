@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/app/router/app_shell.dart';
-import 'package:hifzu_mobile/core/feature_flags.dart';
 import 'package:hifzu_mobile/features/auth/application/auth_controller.dart';
 import 'package:hifzu_mobile/features/auth/presentation/pages/login_page.dart';
 import 'package:hifzu_mobile/features/auth/presentation/pages/onboarding_page.dart';
@@ -17,7 +16,7 @@ import 'package:hifzu_mobile/features/hafazan/domain/entities/quran.dart';
 import 'package:hifzu_mobile/features/hafazan/presentation/pages/hafazan_page.dart';
 import 'package:hifzu_mobile/features/hafazan/presentation/pages/quran_browser_page.dart';
 import 'package:hifzu_mobile/features/hafazan/presentation/pages/surah_detail_page.dart';
-import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_args.dart';
 import 'package:hifzu_mobile/features/live_recitation/presentation/pages/live_recitation_page.dart';
 import 'package:hifzu_mobile/features/mission/presentation/pages/mission_create_page.dart';
 import 'package:hifzu_mobile/features/mission/presentation/pages/mission_page.dart';
@@ -62,9 +61,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 });
 
 @visibleForTesting
-List<RouteBase> buildAppRoutes({
-  bool liveRecitationEnabled = FeatureFlags.liveRecitation,
-}) {
+List<RouteBase> buildAppRoutes() {
   return [
     GoRoute(
       path: AppRoutes.splash,
@@ -175,20 +172,18 @@ List<RouteBase> buildAppRoutes({
       path: AppRoutes.senaraiHafalan,
       redirect: (context, state) => AppRoutes.murajaah,
     ),
-    if (liveRecitationEnabled)
-      GoRoute(
-        path: AppRoutes.liveRecitation,
-        builder: (context, state) {
-          final extra = state.extra as Map<String, dynamic>? ?? {};
-          return LiveRecitationPage(
-            targetText: extra['targetText'] as String? ?? '',
-            surahName: extra['surahName'] as String?,
-            ayahNumber: extra['ayahNumber'] as int?,
-            mode: extra['mode'] is LiveRecitationMode
-                ? extra['mode'] as LiveRecitationMode
-                : liveRecitationModeFromName(extra['mode'] as String?),
-          );
-        },
-      ),
+    GoRoute(
+      path: AppRoutes.liveRecitation,
+      builder: (context, state) {
+        final args = LiveRecitationArgs.fromExtra(state.extra);
+        return LiveRecitationPage(
+          targetText: args.targetText,
+          surahName: args.surahName,
+          ayahNumber: args.ayahNumber,
+          hasNextAyah: args.hasNextAyah,
+          mode: args.mode,
+        );
+      },
+    ),
   ];
 }

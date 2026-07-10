@@ -5,16 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/widgets/quran_text.dart';
-import 'package:hifzu_mobile/features/ai_recitation/application/arabic_speech_recognizer.dart';
-import 'package:hifzu_mobile/features/ai_recitation/application/recitation_audio_recorder.dart';
-import 'package:hifzu_mobile/features/ai_recitation/application/recitation_haptics.dart';
-import 'package:hifzu_mobile/features/ai_recitation/data/repositories/recitation_assessment_repository_impl.dart';
-import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_assessment.dart';
-import 'package:hifzu_mobile/features/ai_recitation/domain/repositories/recitation_assessment_repository.dart';
 import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
 import 'package:hifzu_mobile/features/hafazan/domain/entities/hafazan_session.dart';
 import 'package:hifzu_mobile/features/hafazan/domain/entities/quran.dart';
 import 'package:hifzu_mobile/features/hafazan/presentation/pages/hafazan_page.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_args.dart';
+import 'package:hifzu_mobile/features/live_recitation/presentation/pages/live_recitation_page.dart';
 import 'package:hifzu_mobile/features/mission/domain/entities/mission.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -109,122 +105,6 @@ class _FakeFlowController extends HafazanFlowController {
   Future<HafazanFlowState> build() async => _initial;
 }
 
-class _FakeSpeechRecognizer implements ArabicSpeechRecognizer {
-  _FakeSpeechRecognizer(this.transcript, {this.lastMetadata});
-
-  final String transcript;
-  @override
-  final RecitationSpeechMetadata? lastMetadata;
-  int listenCount = 0;
-  int stopCount = 0;
-
-  @override
-  Future<void> cancel() async {}
-
-  @override
-  Future<String> listen() async {
-    listenCount++;
-    return transcript;
-  }
-
-  @override
-  Future<void> stop() async => stopCount++;
-}
-
-class _FakeRecitationAssessmentRepository
-    implements RecitationAssessmentRepository {
-  _FakeRecitationAssessmentRepository({this.assessment});
-
-  final RecitationAssessment? assessment;
-  String? lastTargetText;
-  String? lastTranscript;
-  int? lastSurahNumber;
-  int? lastAyahNumber;
-  RecitationSpeechMetadata? lastSpeechMetadata;
-  List<RecitationTargetAyah> lastTargetAyahs = const [];
-
-  @override
-  Future<RecitationAssessment> assess({
-    required String targetText,
-    required String transcript,
-    List<RecitationTargetAyah> targetAyahs = const [],
-    int? surahNumber,
-    int? ayahNumber,
-    String? ayahId,
-    RecitationSpeechMetadata? speechMetadata,
-  }) async {
-    lastTargetText = targetText;
-    lastTranscript = transcript;
-    lastSurahNumber = surahNumber;
-    lastAyahNumber = ayahNumber;
-    lastSpeechMetadata = speechMetadata;
-    lastTargetAyahs = targetAyahs;
-    return assessment ??
-        RecitationAssessment(
-          targetText: targetText,
-          transcript: transcript,
-          accuracyScore: 100,
-          words: [
-            RecitationWordAssessment(
-              index: 0,
-              ayah: ayahNumber,
-              target: targetText,
-              spoken: transcript,
-              isCorrect: true,
-            ),
-          ],
-          errors: const [],
-          ayahs: [
-            RecitationAyahAssessment(
-              ayah: ayahNumber ?? 1,
-              targetText: targetText,
-              spokenText: transcript,
-              status: 'correct',
-              confidence: 1,
-              words: [
-                RecitationWordAssessment(
-                  index: 0,
-                  ayah: ayahNumber,
-                  target: targetText,
-                  spoken: transcript,
-                  isCorrect: true,
-                ),
-              ],
-              errors: const [],
-            ),
-          ],
-        );
-  }
-
-  @override
-  Future<RecitationAssessment> assessAudio({
-    required String targetText,
-    required RecordedRecitationAudio audio,
-    List<RecitationTargetAyah> targetAyahs = const [],
-    int? surahNumber,
-    int? ayahNumber,
-    String? ayahId,
-  }) => assess(
-    targetText: targetText,
-    transcript: 'backend transcript',
-    targetAyahs: targetAyahs,
-    surahNumber: surahNumber,
-    ayahNumber: ayahNumber,
-    ayahId: ayahId,
-  );
-}
-
-class _FakeRecitationHaptics implements RecitationHaptics {
-  int assessmentCount = 0;
-  RecitationAssessment? lastAssessment;
-
-  @override
-  Future<void> notifyAssessment(RecitationAssessment assessment) async {
-    assessmentCount++;
-    lastAssessment = assessment;
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -232,65 +112,68 @@ class _FakeRecitationHaptics implements RecitationHaptics {
 Widget _buildPage(
   _FakeAudioPlayer fakePlayer,
   HafazanFlowState initialState, {
-  ArabicSpeechRecognizer? speechRecognizer,
-  RecitationAssessmentRepository? assessmentRepository,
-  RecitationHaptics? haptics,
-  bool liveRecitationEnabled = false,
+  String initialLocation = '/',
+  String? livePopsWithResult,
 }) {
   final overrides = [
     hafazanFlowControllerProvider.overrideWith(
       () => _FakeFlowController(initialState),
     ),
     hafazanAudioPlayerProvider.overrideWithValue(fakePlayer),
-    if (speechRecognizer != null)
-      arabicSpeechRecognizerProvider.overrideWithValue(speechRecognizer),
-    if (assessmentRepository != null)
-      recitationAssessmentRepositoryProvider.overrideWithValue(
-        assessmentRepository,
-      ),
-    if (haptics != null) recitationHapticsProvider.overrideWithValue(haptics),
   ];
 
-  if (liveRecitationEnabled) {
-    final router = GoRouter(
-      initialLocation: '/',
-      routes: [
-        GoRoute(
-          path: '/',
-          builder: (_, _) => const HafazanPage(liveRecitationEnabled: true),
-        ),
-        GoRoute(
-          path: AppRoutes.liveRecitation,
-          builder: (_, state) {
-            final extra = state.extra as Map<String, dynamic>;
-            return Scaffold(
-              body: Column(
-                children: [
-                  const Text('Live Recitation Route'),
-                  Text(extra['targetText'] as String),
-                  Text(extra['surahName'] as String),
-                  Text('Ayah ${extra['ayahNumber']}'),
-                  Text(extra['mode'] as String),
-                ],
+  final router = GoRouter(
+    initialLocation: initialLocation,
+    routes: [
+      GoRoute(
+        path: '/parent',
+        builder: (context, _) => Scaffold(
+          body: Column(
+            children: [
+              const Text('Hafazan Parent'),
+              ElevatedButton(
+                onPressed: () => context.push('/hafazan-session'),
+                child: const Text('Open Hafazan'),
               ),
-            );
-          },
+            ],
+          ),
         ),
-        GoRoute(
-          path: AppRoutes.dashboard,
-          builder: (_, _) => const Scaffold(body: Text('Dashboard Home')),
-        ),
-      ],
-    );
-    return ProviderScope(
-      overrides: overrides,
-      child: MaterialApp.router(routerConfig: router),
-    );
-  }
-
+      ),
+      GoRoute(path: '/', builder: (_, _) => const HafazanPage()),
+      GoRoute(path: '/hafazan-session', builder: (_, _) => const HafazanPage()),
+      GoRoute(
+        path: AppRoutes.liveRecitation,
+        builder: (context, state) {
+          if (livePopsWithResult != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted) context.pop(livePopsWithResult);
+            });
+            return const SizedBox.shrink();
+          }
+          final extra = LiveRecitationArgs.fromExtra(state.extra);
+          return Scaffold(
+            body: Column(
+              children: [
+                const Text('Live Recitation Route'),
+                Text(extra.targetText),
+                Text(extra.surahName ?? ''),
+                Text('Ayah ${extra.ayahNumber}'),
+                Text(extra.mode.name),
+                Text('Has next ${extra.hasNextAyah}'),
+              ],
+            ),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.dashboard,
+        builder: (_, _) => const Scaffold(body: Text('Dashboard Home')),
+      ),
+    ],
+  );
   return ProviderScope(
     overrides: overrides,
-    child: MaterialApp(home: HafazanPage(liveRecitationEnabled: liveRecitationEnabled)),
+    child: MaterialApp.router(routerConfig: router),
   );
 }
 
@@ -299,15 +182,6 @@ Widget _buildPage(
 // ---------------------------------------------------------------------------
 
 void main() {
-  Future<void> openAndSubmitAssessment(WidgetTester tester) async {
-    await tester.tap(find.text('Semak Bacaan'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Mula Rakam'));
-    await tester.pump();
-    await tester.tap(find.text('Henti & Semak'));
-    await tester.pumpAndSettle();
-  }
-
   testWidgets(
     'Hafazan primary actions stack vertically above secondary actions',
     (tester) async {
@@ -330,7 +204,7 @@ void main() {
         find.widgetWithText(HifzuButton, 'Semak Bacaan'),
       );
       expect(dengarButton.variant, HifzuButtonVariant.outline);
-      expect(semakButton.variant, HifzuButtonVariant.outline);
+      expect(semakButton.variant, HifzuButtonVariant.primary);
 
       // Secondary actions use ghost HIFZU buttons (reduced visual weight).
       final ulangButton = tester.widget<HifzuButton>(
@@ -338,14 +212,14 @@ void main() {
       );
       expect(ulangButton.variant, HifzuButtonVariant.ghost);
 
-      // Semak Bacaan appears below Dengar.
+      // Semak Bacaan is the main action and appears above Dengar.
       final dengarTop = tester
           .getTopLeft(find.widgetWithText(HifzuButton, 'Dengar'))
           .dy;
       final semakTop = tester
           .getTopLeft(find.widgetWithText(HifzuButton, 'Semak Bacaan'))
           .dy;
-      expect(semakTop, greaterThan(dengarTop));
+      expect(semakTop, lessThan(dengarTop));
 
       // Secondary controls appear below the primary actions.
       final ulangTop = tester
@@ -374,37 +248,7 @@ void main() {
     expect(find.text('Semak Bacaan'), findsOneWidget);
   });
 
-  testWidgets('Semak Bacaan targets the current ayah only', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2600);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final fakePlayer = _FakeAudioPlayer();
-    final recognizer = _FakeSpeechRecognizer(_ayah1.text);
-    final assessmentRepository = _FakeRecitationAssessmentRepository();
-    await tester.pumpWidget(
-      _buildPage(
-        fakePlayer,
-        _twoAyahState,
-        speechRecognizer: recognizer,
-        assessmentRepository: assessmentRepository,
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await openAndSubmitAssessment(tester);
-
-    expect(assessmentRepository.lastTargetText, _ayah1.text);
-    expect(assessmentRepository.lastAyahNumber, isNull);
-    expect(assessmentRepository.lastTargetAyahs, hasLength(1));
-    expect(assessmentRepository.lastTargetAyahs.single.ayah, 1);
-    expect(assessmentRepository.lastTargetAyahs.single.text, _ayah1.text);
-    expect(find.text('100%'), findsOneWidget);
-    expect(find.text('Ketepatan hafazan · Mantap'), findsOneWidget);
-  });
-
-  testWidgets('Semak Bacaan routes to Live Recitation when flag is true', (
+  testWidgets('Semak Bacaan opens Live Recitation for the current ayah', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1080, 2600);
@@ -413,9 +257,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final fakePlayer = _FakeAudioPlayer();
-    await tester.pumpWidget(
-      _buildPage(fakePlayer, _twoAyahState, liveRecitationEnabled: true),
-    );
+    await tester.pumpWidget(_buildPage(fakePlayer, _twoAyahState));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Semak Bacaan'));
@@ -426,52 +268,11 @@ void main() {
     expect(find.text('Al-Fatihah'), findsOneWidget);
     expect(find.text('Ayah 1'), findsOneWidget);
     expect(find.text('hafazan'), findsOneWidget);
+    expect(find.text('Has next true'), findsOneWidget);
     expect(find.text('Mula Rakam'), findsNothing);
   });
 
-  testWidgets('Semak Bacaan forwards STT confidence metadata', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2600);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final fakePlayer = _FakeAudioPlayer();
-    const metadata = RecitationSpeechMetadata(
-      transcriptConfidence: 0.91,
-      alternatives: [
-        RecitationTranscriptAlternative(
-          transcript: 'بسم الله',
-          confidence: 0.91,
-        ),
-      ],
-      duration: Duration(milliseconds: 1400),
-    );
-    final recognizer = _FakeSpeechRecognizer(
-      _ayah1.text,
-      lastMetadata: metadata,
-    );
-    final assessmentRepository = _FakeRecitationAssessmentRepository();
-    await tester.pumpWidget(
-      _buildPage(
-        fakePlayer,
-        _twoAyahState,
-        speechRecognizer: recognizer,
-        assessmentRepository: assessmentRepository,
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await openAndSubmitAssessment(tester);
-
-    expect(assessmentRepository.lastSpeechMetadata?.transcriptConfidence, 0.91);
-    expect(
-      assessmentRepository.lastSpeechMetadata?.alternatives.single.transcript,
-      'بسم الله',
-    );
-    expect(assessmentRepository.lastSpeechMetadata?.hasTimestamps, isFalse);
-  });
-
-  testWidgets('Semak Bacaan notifies haptics for critical mistakes', (
+  testWidgets('Live Recitation next result advances Hafazan to next ayah', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1080, 2600);
@@ -480,51 +281,24 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final fakePlayer = _FakeAudioPlayer();
-    final recognizer = _FakeSpeechRecognizer('بِسۡمِ');
-    final haptics = _FakeRecitationHaptics();
-    final assessmentRepository = _FakeRecitationAssessmentRepository(
-      assessment: const RecitationAssessment(
-        targetText: 'بِسۡمِ ٱللَّهِ',
-        transcript: 'بِسۡمِ',
-        accuracyScore: 50,
-        words: [
-          RecitationWordAssessment(
-            index: 1,
-            target: 'ٱللَّهِ',
-            isCorrect: false,
-            errorType: 'missing_word',
-            severity: 'critical',
-          ),
-        ],
-        errors: [
-          RecitationErrorLocation(
-            index: 1,
-            target: 'ٱللَّهِ',
-            errorType: 'missing_word',
-            severity: 'critical',
-          ),
-        ],
-      ),
-    );
-
     await tester.pumpWidget(
       _buildPage(
         fakePlayer,
         _twoAyahState,
-        speechRecognizer: recognizer,
-        assessmentRepository: assessmentRepository,
-        haptics: haptics,
+        livePopsWithResult: '${LiveRecitationPage.nextResultPrefix}82',
       ),
     );
     await tester.pumpAndSettle();
 
-    await openAndSubmitAssessment(tester);
+    await tester.tap(find.text('Semak Bacaan'));
+    await tester.pumpAndSettle();
 
-    expect(haptics.assessmentCount, 1);
-    expect(haptics.lastAssessment?.errors.single.errorType, 'missing_word');
+    expect(find.text(_ayah2.text), findsOneWidget);
+    expect(find.text('Test Mission'), findsOneWidget);
+    expect(find.text('Ayat 2 daripada 2'), findsOneWidget);
   });
 
-  testWidgets('Moving to next ayah changes Semak Bacaan target', (
+  testWidgets('Live Recitation accuracy result marks Hafazan without leaving', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1080, 2600);
@@ -533,28 +307,51 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final fakePlayer = _FakeAudioPlayer();
-    final recognizer = _FakeSpeechRecognizer(_ayah2.text);
-    final assessmentRepository = _FakeRecitationAssessmentRepository();
     await tester.pumpWidget(
-      _buildPage(
-        fakePlayer,
-        _twoAyahState,
-        speechRecognizer: recognizer,
-        assessmentRepository: assessmentRepository,
-      ),
+      _buildPage(fakePlayer, _twoAyahState, livePopsWithResult: 'accuracy:82'),
     );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Semak Bacaan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Live Recitation Route'), findsNothing);
+    expect(find.text(_ayah1.text), findsOneWidget);
+    expect(find.text('Test Mission'), findsOneWidget);
+    expect(find.text('Ayat 1 daripada 2'), findsOneWidget);
+
+    await tester.tap(find.text('Ayat seterusnya'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(_ayah2.text), findsOneWidget);
+    expect(find.text('Test Mission'), findsOneWidget);
+    expect(find.text('Ayat 2 daripada 2'), findsOneWidget);
+  });
+
+  testWidgets('Moving to next ayah changes Live Recitation target', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final fakePlayer = _FakeAudioPlayer();
+    await tester.pumpWidget(_buildPage(fakePlayer, _twoAyahState));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Saya ingat'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ayat seterusnya'));
     await tester.pumpAndSettle();
-    await openAndSubmitAssessment(tester);
+    await tester.tap(find.text('Semak Bacaan'));
+    await tester.pumpAndSettle();
 
-    expect(assessmentRepository.lastTargetText, _ayah2.text);
-    expect(assessmentRepository.lastAyahNumber, isNull);
-    expect(assessmentRepository.lastTargetAyahs.single.ayah, 2);
-    expect(assessmentRepository.lastTargetAyahs.single.text, _ayah2.text);
+    expect(find.text('Live Recitation Route'), findsOneWidget);
+    expect(find.text(_ayah2.text), findsOneWidget);
+    expect(find.text('Al-Fatihah'), findsOneWidget);
+    expect(find.text('Ayah 2'), findsOneWidget);
+    expect(find.text('hafazan'), findsOneWidget);
   });
 
   testWidgets('Repeat count updates correctly in the action grid', (
@@ -761,9 +558,7 @@ void main() {
 
   testWidgets('close exits Hafazan session directly to Home', (tester) async {
     final fakePlayer = _FakeAudioPlayer();
-    await tester.pumpWidget(
-      _buildPage(fakePlayer, _twoAyahState, liveRecitationEnabled: true),
-    );
+    await tester.pumpWidget(_buildPage(fakePlayer, _twoAyahState));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Keluar'));
@@ -774,5 +569,26 @@ void main() {
 
     expect(find.text('Dashboard Home'), findsOneWidget);
     expect(find.byType(HafazanPage), findsNothing);
+  });
+
+  testWidgets('close returns Hafazan session to previous page when pushed', (
+    tester,
+  ) async {
+    final fakePlayer = _FakeAudioPlayer();
+    await tester.pumpWidget(
+      _buildPage(fakePlayer, _twoAyahState, initialLocation: '/parent'),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Hafazan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Keluar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keluar').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hafazan Parent'), findsOneWidget);
+    expect(find.byType(HafazanPage), findsNothing);
+    expect(find.text('Dashboard Home'), findsNothing);
   });
 }

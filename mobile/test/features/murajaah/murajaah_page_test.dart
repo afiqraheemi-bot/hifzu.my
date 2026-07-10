@@ -37,6 +37,11 @@ void main() {
   });
 
   testWidgets('tapping a surah opens ordered detail', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final container = _container();
     addTearDown(container.dispose);
     final router = GoRouter(

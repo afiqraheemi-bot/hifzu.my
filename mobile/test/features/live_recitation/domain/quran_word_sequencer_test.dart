@@ -14,6 +14,15 @@ LiveTranscriptWord _word(String text, {double? confidence}) {
   );
 }
 
+LiveTranscriptWord _spokenWord(String text, {double? confidence}) {
+  return LiveTranscriptWord(
+    text: text,
+    normalizedText: QuranArabicNormalizer.normalizeForComparison(text),
+    confidence: confidence,
+    isFinal: true,
+  );
+}
+
 void main() {
   group('QuranWordSequencer — basic matching', () {
     test('exact match advances pointer and returns match type', () {
@@ -141,6 +150,35 @@ void main() {
       expect(seq.isDone, isTrue);
     });
 
+    test('marks explicit wrong harakat as mismatch when skeleton matches', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: QuranArabicNormalizer.tokenize('عَلِمَ'),
+        expectedDisplay: QuranArabicNormalizer.displayTokens('عَلِمَ'),
+      );
+
+      final event = seq.advance(_spokenWord('عَلَمَ'));
+
+      expect(event, isNotNull);
+      expect(event!.result.type, WordMatchType.mismatch);
+      expect(event.matchSource, 'harakat');
+      expect(event.result.receivedWord, 'عَلَمَ');
+      expect(seq.pointer, 0);
+    });
+
+    test('does not guess harakat errors when STT omits baris', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: QuranArabicNormalizer.tokenize('عَلِمَ'),
+        expectedDisplay: QuranArabicNormalizer.displayTokens('عَلِمَ'),
+      );
+
+      final event = seq.advance(_spokenWord('علم'));
+
+      expect(event, isNotNull);
+      expect(event!.result.type, WordMatchType.match);
+      expect(event.matchSource, 'exact');
+      expect(seq.isDone, isTrue);
+    });
+
     test('Al-Fatihah ayah 3 completes with Deepgram-style tokens', () {
       final seq = QuranWordSequencer(
         expectedNormalized: QuranArabicNormalizer.tokenize(
@@ -158,6 +196,175 @@ void main() {
         WordMatchType.match,
       ]);
       expect(seq.isDone, isTrue);
+    });
+
+    test('Al-Mulk ayah 1 matches spoken forms with small dagger alif', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: QuranArabicNormalizer.tokenize(
+          'تَبَـٰرَكَ ٱلَّذِي بِيَدِهِ ٱلْمُلْكُ وَهُوَ عَلَىٰ كُلِّ '
+          'شَيْءٍ قَدِيرٌ ٱلَّذِي خَلَقَ ٱلْمَوْتَ وَٱلْحَيَوٰةَ',
+        ),
+      );
+
+      final spokenWords = [
+        'تبارك',
+        'الذي',
+        'بيده',
+        'الملك',
+        'وهو',
+        'على',
+        'كل',
+        'شيء',
+        'قدير',
+        'الذي',
+        'خلق',
+        'الموت',
+        'والحياة',
+      ];
+
+      for (final word in spokenWords) {
+        final event = seq.advance(_spokenWord(word));
+        expect(event, isNotNull, reason: 'word=$word');
+        expect(event!.result.type, WordMatchType.match, reason: 'word=$word');
+      }
+      expect(seq.isDone, isTrue);
+    });
+
+    test(
+      'accepts waqf form when final wasl article is attached to prior word',
+      () {
+        final seq = QuranWordSequencer(
+          expectedNormalized: QuranArabicNormalizer.tokenize(
+            'إِنَّ شَانِئَكَ هُوَ ٱلْأَبْتَرُ',
+          ),
+        );
+
+        for (final word in ['ان', 'شانيك', 'هو']) {
+          expect(
+            seq.advance(_spokenWord(word))?.result.type,
+            WordMatchType.match,
+          );
+        }
+
+        final finalWord = seq.advance(_spokenWord('ابتر'));
+
+        expect(finalWord, isNotNull);
+        expect(finalWord!.result.type, WordMatchType.match);
+        expect(finalWord.result.expectedWord, 'الابتر');
+        expect(seq.isDone, isTrue);
+      },
+    );
+
+    test('accepts final word when STT keeps only lam from wasl article', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: QuranArabicNormalizer.tokenize(
+          'إِنَّ شَانِئَكَ هُوَ ٱلْأَبْتَرُ',
+        ),
+      );
+
+      for (final word in ['ان', 'شانيك', 'هو']) {
+        expect(
+          seq.advance(_spokenWord(word))?.result.type,
+          WordMatchType.match,
+        );
+      }
+
+      final finalWord = seq.advance(_spokenWord('لابتر'));
+
+      expect(finalWord, isNotNull);
+      expect(finalWord!.result.type, WordMatchType.match);
+      expect(seq.isDone, isTrue);
+    });
+
+    test('accepts Al-Kawthar final waqf without final fathah sound', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: QuranArabicNormalizer.tokenize(
+          'إِنَّا أَعْطَيْنَـٰكَ ٱلْكَوْثَرَ',
+        ),
+      );
+
+      for (final word in ['انا', 'اعطيناك']) {
+        expect(
+          seq.advance(_spokenWord(word))?.result.type,
+          WordMatchType.match,
+        );
+      }
+
+      final finalWord = seq.advance(_spokenWord('كوثر'));
+
+      expect(finalWord, isNotNull);
+      expect(finalWord!.result.type, WordMatchType.match);
+      expect(finalWord.result.expectedWord, 'الكوثر');
+      expect(seq.isDone, isTrue);
+    });
+
+    test('accepts terminal STT vowel artifact for Al-Kawthar', () {
+      for (final variant in ['الكوثرا', 'كوثرا', 'كوثره']) {
+        final seq = QuranWordSequencer(
+          expectedNormalized: QuranArabicNormalizer.tokenize(
+            'إِنَّا أَعْطَيْنَـٰكَ ٱلْكَوْثَرَ',
+          ),
+        );
+
+        for (final word in ['انا', 'اعطيناك']) {
+          expect(
+            seq.advance(_spokenWord(word))?.result.type,
+            WordMatchType.match,
+            reason: 'variant=$variant word=$word',
+          );
+        }
+
+        final finalWord = seq.advance(_spokenWord(variant));
+
+        expect(finalWord, isNotNull, reason: 'variant=$variant');
+        expect(
+          finalWord!.result.type,
+          WordMatchType.match,
+          reason: 'variant=$variant',
+        );
+        expect(seq.isDone, isTrue, reason: 'variant=$variant');
+      }
+    });
+
+    test('accepts waqf article form at configured ayah boundaries', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: QuranArabicNormalizer.tokenize(
+          'إِنَّ شَانِئَكَ هُوَ ٱلْأَبْتَرُ قُلْ هُوَ ٱللَّهُ أَحَدٌ',
+        ),
+        terminalWordIndexes: {3, 7},
+      );
+
+      for (final word in ['ان', 'شانيك', 'هو']) {
+        expect(
+          seq.advance(_spokenWord(word))?.result.type,
+          WordMatchType.match,
+        );
+      }
+      expect(
+        seq.advance(_spokenWord('ابتر'))?.result.type,
+        WordMatchType.match,
+      );
+      for (final word in ['قل', 'هو', 'الله', 'احد']) {
+        expect(
+          seq.advance(_spokenWord(word))?.result.type,
+          WordMatchType.match,
+        );
+      }
+      expect(seq.isDone, isTrue);
+    });
+
+    test('does not drop alif-lam article from non-final words', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: QuranArabicNormalizer.tokenize(
+          'ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
+        ),
+      );
+
+      final event = seq.advance(_spokenWord('رحمن'));
+
+      expect(event, isNotNull);
+      expect(event!.result.type, WordMatchType.mismatch);
+      expect(seq.pointer, 0);
     });
   });
 
@@ -262,6 +469,202 @@ void main() {
       // not yet at 3 — pointer still at 1
       expect(seq.pointer, 1);
     });
+  });
+
+  group('QuranWordSequencer — repeated recitation recovery', () {
+    test('rewinds when user repeats a previously matched word', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: ['قل', 'هو', 'الله', 'احد'],
+      );
+
+      expect(seq.advance(_word('قل'))?.result.type, WordMatchType.match);
+      expect(seq.advance(_word('هو'))?.result.type, WordMatchType.match);
+      expect(seq.pointer, 2);
+
+      final repeated = seq.advance(_word('قل'));
+
+      expect(repeated, isNotNull);
+      expect(repeated!.result.type, WordMatchType.match);
+      expect(repeated.result.expectedIndex, 0);
+      expect(repeated.pointer, 1);
+      expect(
+        repeated.additionalResults.map((result) => result.type),
+        everyElement(WordMatchType.pending),
+      );
+      expect(repeated.additionalResults.map((result) => result.expectedIndex), [
+        1,
+        2,
+        3,
+      ]);
+
+      expect(seq.advance(_word('هو'))?.pointer, 2);
+      expect(seq.advance(_word('الله'))?.pointer, 3);
+      expect(seq.advance(_word('احد'))?.isDone, isTrue);
+    });
+
+    test('repeat of the immediate previous word does not become mismatch', () {
+      final seq = QuranWordSequencer(expectedNormalized: ['قل', 'هو', 'الله']);
+
+      expect(seq.advance(_word('قل'))?.result.type, WordMatchType.match);
+      final repeated = seq.advance(_word('قل'));
+
+      expect(repeated, isNotNull);
+      expect(repeated!.result.type, WordMatchType.match);
+      expect(repeated.result.expectedIndex, 0);
+      expect(repeated.pointer, 1);
+      expect(seq.advance(_word('هو'))?.pointer, 2);
+    });
+
+    test(
+      'does not deep rewind short common words outside immediate window',
+      () {
+        final seq = QuranWordSequencer(
+          expectedNormalized: [
+            'الف',
+            'من',
+            'تاء',
+            'ثاء',
+            'جيم',
+            'حاء',
+            'خاء',
+            'دال',
+            'ذال',
+            'راء',
+            'زاي',
+          ],
+        );
+
+        for (final word in [
+          'الف',
+          'من',
+          'تاء',
+          'ثاء',
+          'جيم',
+          'حاء',
+          'خاء',
+          'دال',
+          'ذال',
+          'راء',
+        ]) {
+          expect(seq.advance(_word(word))?.result.type, WordMatchType.match);
+        }
+        expect(seq.pointer, 10);
+
+        final oldRepeat = seq.advance(_word('من'));
+
+        expect(oldRepeat, isNotNull);
+        expect(oldRepeat!.result.type, WordMatchType.mismatch);
+        expect(oldRepeat.pointer, 10);
+      },
+    );
+
+    test('deep rewinds on distinctive repeated line anchor', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: [
+          'فارجع',
+          'البصر',
+          'هل',
+          'تري',
+          'من',
+          'فطور',
+          'ثم',
+          'ارجع',
+          'البصر',
+          'كرتين',
+          'ينقلب',
+          'اليك',
+          'البصر',
+          'خاسيا',
+          'وهو',
+          'حسير',
+          'ولقد',
+          'زينا',
+          'السماء',
+        ],
+      );
+
+      for (final word in [
+        'فارجع',
+        'البصر',
+        'هل',
+        'تري',
+        'من',
+        'فطور',
+        'ثم',
+        'ارجع',
+        'البصر',
+        'كرتين',
+        'ينقلب',
+        'اليك',
+        'البصر',
+        'خاسيا',
+        'وهو',
+        'حسير',
+      ]) {
+        expect(seq.advance(_word(word))?.result.type, WordMatchType.match);
+      }
+      expect(seq.pointer, 16);
+
+      final repeated = seq.advance(_word('فارجع'));
+
+      expect(repeated, isNotNull);
+      expect(repeated!.result.type, WordMatchType.match);
+      expect(repeated.result.expectedIndex, 0);
+      expect(repeated.pointer, 1);
+      expect(
+        repeated.additionalResults.map((result) => result.type),
+        everyElement(WordMatchType.pending),
+      );
+    });
+
+    test(
+      'detects full ayah restart from first word outside lookbehind window',
+      () {
+        final seq = QuranWordSequencer(
+          expectedNormalized: [
+            'تبارك',
+            'الذي',
+            'بيده',
+            'الملك',
+            'وهو',
+            'علي',
+            'كل',
+            'شيء',
+            'قدير',
+            'الذي',
+          ],
+          lookbehindWords: 3,
+        );
+
+        for (final word in [
+          'تبارك',
+          'الذي',
+          'بيده',
+          'الملك',
+          'وهو',
+          'علي',
+          'كل',
+        ]) {
+          expect(seq.advance(_word(word))?.result.type, WordMatchType.match);
+        }
+        expect(seq.pointer, 7);
+
+        final restart = seq.advance(_word('تبارك'));
+
+        expect(restart, isNotNull);
+        expect(restart!.result.type, WordMatchType.match);
+        expect(restart.result.expectedIndex, 0);
+        expect(restart.pointer, 1);
+        expect(
+          restart.additionalResults.map((result) => result.expectedIndex),
+          [1, 2, 3, 4, 5, 6, 7, 8, 9],
+        );
+        expect(
+          restart.additionalResults.map((result) => result.type),
+          everyElement(WordMatchType.pending),
+        );
+      },
+    );
   });
 
   group('QuranWordSequencer — skip', () {
@@ -408,30 +811,6 @@ void main() {
         2,
       ]);
       expect(event.isDone, isTrue);
-    });
-  });
-
-  group('QuranWordSequencer — buildPendingResults', () {
-    test('returns pending entries for all unprocessed words', () {
-      final seq = QuranWordSequencer(
-        expectedNormalized: ['قل', 'هو', 'الله', 'احد'],
-      );
-      seq.advance(_word('قل')); // 1 match result
-
-      final results = seq.buildPendingResults([
-        WordMatchResult(
-          type: WordMatchType.match,
-          expectedWord: 'قل',
-          expectedIndex: 0,
-          receivedWord: 'قل',
-        ),
-      ]);
-
-      expect(results.length, 4);
-      expect(results[0].type, WordMatchType.match);
-      expect(results[1].type, WordMatchType.pending);
-      expect(results[2].type, WordMatchType.pending);
-      expect(results[3].type, WordMatchType.pending);
     });
   });
 

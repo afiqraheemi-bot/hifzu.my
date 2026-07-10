@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/core/widgets/quran_text.dart';
-import 'package:hifzu_mobile/features/ai_recitation/application/arabic_speech_recognizer.dart';
-import 'package:hifzu_mobile/features/ai_recitation/application/recitation_audio_recorder.dart';
-import 'package:hifzu_mobile/features/ai_recitation/data/repositories/recitation_assessment_repository_impl.dart';
-import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_assessment.dart';
-import 'package:hifzu_mobile/features/ai_recitation/domain/repositories/recitation_assessment_repository.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/bank_entry.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/domain/entities/surah_hafalan_group.dart';
 import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
@@ -14,6 +11,7 @@ import 'package:hifzu_mobile/features/hafazan/data/repositories/hafazan_reposito
 import 'package:hifzu_mobile/features/hafazan/domain/entities/hafazan_session.dart';
 import 'package:hifzu_mobile/features/hafazan/domain/entities/quran.dart';
 import 'package:hifzu_mobile/features/hafazan/domain/repositories/hafazan_repository.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_args.dart';
 import 'package:hifzu_mobile/features/murajaah/presentation/pages/surah_hafalan_detail_page.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -90,168 +88,6 @@ class _FakeHafazanRepository implements HafazanRepository {
     required int durationSeconds,
     required List<Map<String, dynamic>> attempts,
   }) => throw UnimplementedError();
-}
-
-class _FakeSpeechRecognizer implements ArabicSpeechRecognizer {
-  _FakeSpeechRecognizer(List<String> transcripts)
-    : _transcripts = List.of(transcripts);
-
-  final List<String> _transcripts;
-  @override
-  RecitationSpeechMetadata? get lastMetadata => null;
-  int listenCount = 0;
-  int stopCount = 0;
-  int cancelCount = 0;
-
-  @override
-  Future<void> cancel() async => cancelCount++;
-
-  @override
-  Future<String> listen() async {
-    final index = listenCount;
-    listenCount++;
-    if (_transcripts.isEmpty) return '';
-    if (index >= _transcripts.length) return _transcripts.last;
-    return _transcripts[index];
-  }
-
-  @override
-  Future<void> stop() async => stopCount++;
-}
-
-class _FakeRecitationAssessmentRepository
-    implements RecitationAssessmentRepository {
-  String? lastTargetText;
-  String? lastTranscript;
-  RecitationSpeechMetadata? lastSpeechMetadata;
-  List<RecitationTargetAyah> lastTargetAyahs = const [];
-
-  @override
-  Future<RecitationAssessment> assess({
-    required String targetText,
-    required String transcript,
-    List<RecitationTargetAyah> targetAyahs = const [],
-    int? surahNumber,
-    int? ayahNumber,
-    String? ayahId,
-    RecitationSpeechMetadata? speechMetadata,
-  }) async {
-    lastTargetText = targetText;
-    lastTranscript = transcript;
-    lastSpeechMetadata = speechMetadata;
-    lastTargetAyahs = targetAyahs;
-    return const RecitationAssessment(
-      targetText: 'قل هو الله أحد',
-      transcript: 'قل هو الرحمن أحد',
-      accuracyScore: 75,
-      words: [
-        RecitationWordAssessment(
-          index: 0,
-          target: 'قل',
-          spoken: 'قل',
-          isCorrect: true,
-        ),
-        RecitationWordAssessment(
-          index: 1,
-          target: 'هو',
-          spoken: 'هو',
-          isCorrect: true,
-        ),
-        RecitationWordAssessment(
-          index: 2,
-          target: 'الله',
-          spoken: 'الرحمن',
-          isCorrect: false,
-        ),
-        RecitationWordAssessment(
-          index: 3,
-          target: 'أحد',
-          spoken: 'أحد',
-          isCorrect: true,
-        ),
-      ],
-      errors: [
-        RecitationErrorLocation(
-          index: 2,
-          ayah: 1,
-          target: 'الله',
-          spoken: 'الرحمن',
-          errorType: 'incorrect_word',
-          severity: 'critical',
-          confidence: 0.9,
-        ),
-      ],
-      ayahs: [
-        RecitationAyahAssessment(
-          ayah: 1,
-          targetText: 'قل هو الله أحد',
-          spokenText: 'قل هو الرحمن أحد',
-          status: 'incorrect',
-          confidence: 0.75,
-          words: [
-            RecitationWordAssessment(
-              index: 0,
-              ayah: 1,
-              target: 'قل',
-              spoken: 'قل',
-              isCorrect: true,
-            ),
-            RecitationWordAssessment(
-              index: 1,
-              ayah: 1,
-              target: 'هو',
-              spoken: 'هو',
-              isCorrect: true,
-            ),
-            RecitationWordAssessment(
-              index: 2,
-              ayah: 1,
-              target: 'الله',
-              spoken: 'الرحمن',
-              isCorrect: false,
-              errorType: 'incorrect_word',
-              severity: 'critical',
-            ),
-            RecitationWordAssessment(
-              index: 3,
-              ayah: 1,
-              target: 'أحد',
-              spoken: 'أحد',
-              isCorrect: true,
-            ),
-          ],
-          errors: [
-            RecitationErrorLocation(
-              index: 2,
-              ayah: 1,
-              target: 'الله',
-              spoken: 'الرحمن',
-              errorType: 'incorrect_word',
-              severity: 'critical',
-              confidence: 0.9,
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  @override
-  Future<RecitationAssessment> assessAudio({
-    required String targetText,
-    required RecordedRecitationAudio audio,
-    List<RecitationTargetAyah> targetAyahs = const [],
-    int? surahNumber,
-    int? ayahNumber,
-    String? ayahId,
-  }) => assess(
-    targetText: targetText,
-    transcript: 'backend transcript',
-    targetAyahs: targetAyahs,
-    surahNumber: surahNumber,
-    ayahNumber: ayahNumber,
-    ayahId: ayahId,
-  );
 }
 
 // ---------------------------------------------------------------------------
@@ -342,23 +178,41 @@ Widget _buildPage({
   required _FakeAudioPlayer player,
   required _FakeHafazanRepository repo,
   required SurahHafalanGroup group,
-  ArabicSpeechRecognizer? speechRecognizer,
-  RecitationAssessmentRepository? assessmentRepository,
 }) {
+  final router = GoRouter(
+    initialLocation: '/',
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (_, _) =>
+            SurahHafalanDetailPage(surahId: _surahId, initialGroup: group),
+      ),
+      GoRoute(
+        path: AppRoutes.liveRecitation,
+        builder: (_, state) {
+          final extra = LiveRecitationArgs.fromExtra(state.extra);
+          return Scaffold(
+            body: Column(
+              children: [
+                const Text('Live Recitation Route'),
+                Text(extra.targetText),
+                Text(extra.surahName ?? ''),
+                Text('Ayah ${extra.ayahNumber}'),
+                Text(extra.mode.name),
+              ],
+            ),
+          );
+        },
+      ),
+    ],
+  );
+
   return ProviderScope(
     overrides: [
       qariAudioPlayerProvider.overrideWithValue(player),
       hafazanRepositoryProvider.overrideWithValue(repo),
-      if (speechRecognizer != null)
-        arabicSpeechRecognizerProvider.overrideWithValue(speechRecognizer),
-      if (assessmentRepository != null)
-        recitationAssessmentRepositoryProvider.overrideWithValue(
-          assessmentRepository,
-        ),
     ],
-    child: MaterialApp(
-      home: SurahHafalanDetailPage(surahId: _surahId, initialGroup: group),
-    ),
+    child: MaterialApp.router(routerConfig: router),
   );
 }
 
@@ -413,6 +267,11 @@ void main() {
   testWidgets(
     'only memorised ayahs are played — non-memorised range is excluded',
     (tester) async {
+      tester.view.physicalSize = const Size(1080, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final fakePlayer = _FakeAudioPlayer();
       // Repo returns all 3 ayahs in range, but the group only has entries for 1 and 3.
       await tester.pumpWidget(
@@ -424,6 +283,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.text('Dengar Bacaan Qari'));
       await tester.tap(find.text('Dengar Bacaan Qari'));
       await tester.pumpAndSettle();
 
@@ -463,7 +323,7 @@ void main() {
     );
   });
 
-  testWidgets('Semak Bacaan opens recording check screen without early error', (
+  testWidgets('Semak Bacaan opens Live Recitation for the memorised group', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1080, 2600);
@@ -475,7 +335,6 @@ void main() {
       _buildPage(
         player: _FakeAudioPlayer(),
         repo: const _FakeHafazanRepository(ayahs: [_ayah1]),
-        speechRecognizer: _FakeSpeechRecognizer(['']),
         group: const SurahHafalanGroup(
           number: 112,
           name: 'Al-Ikhlas',
@@ -488,114 +347,11 @@ void main() {
     await tester.tap(find.text('Semak Bacaan'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Mula Rakam'), findsOneWidget);
-    expect(find.text('Al-Ikhlas'), findsWidgets);
-    expect(find.text('Ayah 1'), findsWidgets);
-    expect(find.text('Tiada bacaan dikesan. Sila cuba semula.'), findsNothing);
+    expect(find.text('Live Recitation Route'), findsOneWidget);
+    expect(find.text('قُلۡ هُوَ ٱللَّهُ أَحَدٌ'), findsOneWidget);
+    expect(find.text('Al-Ikhlas'), findsOneWidget);
+    expect(find.text('Ayah 1'), findsOneWidget);
+    expect(find.text('murajaah'), findsOneWidget);
+    expect(find.text('Mula Rakam'), findsNothing);
   });
-
-  testWidgets('Semak Bacaan shows no-recitation message only after recording', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1080, 2600);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final recognizer = _FakeSpeechRecognizer(['']);
-
-    await tester.pumpWidget(
-      _buildPage(
-        player: _FakeAudioPlayer(),
-        repo: const _FakeHafazanRepository(ayahs: [_ayah1]),
-        speechRecognizer: recognizer,
-        group: const SurahHafalanGroup(
-          number: 112,
-          name: 'Al-Ikhlas',
-          entries: [_entry1],
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Semak Bacaan'));
-    await tester.pumpAndSettle();
-    expect(find.text('Tiada bacaan dikesan. Sila cuba semula.'), findsNothing);
-
-    await tester.tap(find.text('Mula Rakam'));
-    await tester.pump();
-
-    expect(find.text('Sedang merakam...'), findsOneWidget);
-    expect(find.text('00:00'), findsOneWidget);
-    expect(find.text('Henti & Semak'), findsOneWidget);
-    expect(find.text('Tiada bacaan dikesan. Sila cuba semula.'), findsNothing);
-
-    await tester.tap(find.text('Henti & Semak'));
-    await tester.pumpAndSettle();
-
-    expect(recognizer.listenCount, 1);
-    expect(recognizer.stopCount, 1);
-    expect(
-      find.text('Tiada bacaan dikesan. Sila cuba semula.'),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets(
-    'Semak Bacaan retry clears empty-audio message and checks again',
-    (tester) async {
-      tester.view.physicalSize = const Size(1080, 2600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final recognizer = _FakeSpeechRecognizer(['', 'قل هو الرحمن أحد']);
-      final assessmentRepository = _FakeRecitationAssessmentRepository();
-
-      await tester.pumpWidget(
-        _buildPage(
-          player: _FakeAudioPlayer(),
-          repo: const _FakeHafazanRepository(ayahs: [_ayah1]),
-          speechRecognizer: recognizer,
-          assessmentRepository: assessmentRepository,
-          group: const SurahHafalanGroup(
-            number: 112,
-            name: 'Al-Ikhlas',
-            entries: [_entry1],
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Semak Bacaan'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Mula Rakam'));
-      await tester.pump();
-      await tester.tap(find.text('Henti & Semak'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Tiada bacaan dikesan. Sila cuba semula.'),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.text('Mula Rakam'));
-      await tester.pump();
-      expect(find.text('Sedang merakam...'), findsOneWidget);
-      expect(
-        find.text('Tiada bacaan dikesan. Sila cuba semula.'),
-        findsNothing,
-      );
-
-      await tester.tap(find.text('Henti & Semak'));
-      await tester.pumpAndSettle();
-
-      expect(recognizer.listenCount, 2);
-      expect(recognizer.stopCount, 2);
-      expect(assessmentRepository.lastTranscript, 'قل هو الرحمن أحد');
-      expect(assessmentRepository.lastTargetText, 'قُلۡ هُوَ ٱللَّهُ أَحَدٌ');
-      expect(assessmentRepository.lastTargetAyahs.single.ayah, 1);
-      expect(find.text('75%'), findsOneWidget);
-      expect(find.text('Ayah 1'), findsWidgets);
-      expect(find.text('Lafaz tidak sepadan'), findsOneWidget);
-      expect(find.text('Butiran ayah'), findsOneWidget);
-    },
-  );
 }

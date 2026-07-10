@@ -87,6 +87,8 @@ class _DashboardContent extends ConsumerWidget {
               ],
               _DashboardGreeting(studentName: studentName),
               const SizedBox(height: HifzuSpacing.xxl),
+              _ResumeSummaryRow(mission: mission),
+              const SizedBox(height: HifzuSpacing.xxl),
               const _DashboardSectionLabel(
                 title: 'Mod pembelajaran',
                 subtitle: 'Pilih cara belajar yang sesuai untuk hari ini.',
@@ -373,13 +375,16 @@ class _EngineCardState extends State<_EngineCard> {
   Widget build(BuildContext context) {
     final highlighted = _highlighted;
     final titleColor = highlighted ? HifzuPalette.deepPurple : HifzuPalette.ink;
-    final subtitleColor =
-        highlighted ? HifzuPalette.deepPurple : HifzuPalette.muted;
-    final iconColor =
-        highlighted ? HifzuPalette.deepPurple : HifzuPalette.muted;
+    final subtitleColor = highlighted
+        ? HifzuPalette.deepPurple
+        : HifzuPalette.muted;
+    final iconColor = highlighted
+        ? HifzuPalette.deepPurple
+        : HifzuPalette.muted;
     // softPurple (brand-tinted) at rest; lavender (deeper tint) when active
-    final iconBackground =
-        highlighted ? HifzuPalette.lavender : HifzuPalette.softPurple;
+    final iconBackground = highlighted
+        ? HifzuPalette.lavender
+        : HifzuPalette.softPurple;
     final radius = BorderRadius.circular(HifzuRadii.lg);
 
     // Decoration lives outside Material so boxShadow is not clipped by the
@@ -522,8 +527,6 @@ class _SecondaryInfoSection extends StatelessWidget {
       children: [
         const _DashboardSectionLabel(title: 'Ringkasan', secondary: true),
         const SizedBox(height: HifzuSpacing.md),
-        _ResumeSummaryRow(mission: mission),
-        const SizedBox(height: HifzuSpacing.xs),
         _SummaryMetrics(
           metrics: [
             _InfoMetric(label: 'Sasaran', value: targetText, primary: true),
@@ -572,9 +575,7 @@ class _SummaryMetrics extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (var index = 0; index < metrics.length; index++) ...[
-                  Expanded(
-                    child: _InfoMetricTile(metric: metrics[index]),
-                  ),
+                  Expanded(child: _InfoMetricTile(metric: metrics[index])),
                   if (index != metrics.length - 1)
                     const SizedBox(width: HifzuSpacing.sm),
                 ],

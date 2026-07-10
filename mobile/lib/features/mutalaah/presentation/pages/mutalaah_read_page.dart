@@ -2,26 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
-import 'package:hifzu_mobile/core/feature_flags.dart';
+import 'package:hifzu_mobile/core/navigation/hifzu_navigation.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
 import 'package:hifzu_mobile/core/widgets/quran_text.dart';
 import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
 import 'package:hifzu_mobile/features/hafazan/domain/entities/quran.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_args.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
+import 'package:hifzu_mobile/features/live_recitation/presentation/pages/live_recitation_page.dart';
 
 class MutalaahReadPage extends ConsumerWidget {
-  const MutalaahReadPage({
-    required this.surahId,
-    this.surah,
-    this.liveRecitationEnabled = FeatureFlags.liveRecitation,
-    super.key,
-  });
+  const MutalaahReadPage({required this.surahId, this.surah, super.key});
 
   final String surahId;
   final Surah? surah;
-  final bool liveRecitationEnabled;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,9 +29,9 @@ class MutalaahReadPage extends ConsumerWidget {
         backgroundColor: HifzuPalette.cream,
         elevation: 0,
         leading: IconButton(
-          tooltip: 'Kembali ke Home',
+          tooltip: 'Kembali',
           icon: const Icon(Icons.close_rounded),
-          onPressed: () => context.go(AppRoutes.dashboard),
+          onPressed: () => popOrGo(context, AppRoutes.dashboard),
         ),
         title: resolvedSurah == null
             ? const Text('Al-Quran')
@@ -45,31 +41,22 @@ class MutalaahReadPage extends ConsumerWidget {
                 textAlign: TextAlign.center,
               ),
         centerTitle: true,
+        actions: const [HifzuHomeButton()],
       ),
       body: SafeArea(
         top: false,
         child: resolvedSurah == null
-            ? _ResolvedSurahBody(
-                surahId: surahId,
-                liveRecitationEnabled: liveRecitationEnabled,
-              )
-            : _AyahBody(
-                surah: resolvedSurah,
-                liveRecitationEnabled: liveRecitationEnabled,
-              ),
+            ? _ResolvedSurahBody(surahId: surahId)
+            : _AyahBody(surah: resolvedSurah),
       ),
     );
   }
 }
 
 class _ResolvedSurahBody extends ConsumerWidget {
-  const _ResolvedSurahBody({
-    required this.surahId,
-    required this.liveRecitationEnabled,
-  });
+  const _ResolvedSurahBody({required this.surahId});
 
   final String surahId;
-  final bool liveRecitationEnabled;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -93,20 +80,16 @@ class _ResolvedSurahBody extends ConsumerWidget {
                 body: 'Sila kembali dan pilih surah semula.',
               );
             }
-            return _AyahBody(
-              surah: surah,
-              liveRecitationEnabled: liveRecitationEnabled,
-            );
+            return _AyahBody(surah: surah);
           },
         );
   }
 }
 
 class _AyahBody extends ConsumerWidget {
-  const _AyahBody({required this.surah, required this.liveRecitationEnabled});
+  const _AyahBody({required this.surah});
 
   final Surah surah;
-  final bool liveRecitationEnabled;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -127,25 +110,16 @@ class _AyahBody extends ConsumerWidget {
                   title: 'Tiada ayat ditemui',
                   body: 'Kandungan surah belum tersedia.',
                 )
-              : _AyahReader(
-                  surah: surah,
-                  ayahs: ayahs,
-                  liveRecitationEnabled: liveRecitationEnabled,
-                ),
+              : _AyahReader(surah: surah, ayahs: ayahs),
         );
   }
 }
 
 class _AyahReader extends StatelessWidget {
-  const _AyahReader({
-    required this.surah,
-    required this.ayahs,
-    required this.liveRecitationEnabled,
-  });
+  const _AyahReader({required this.surah, required this.ayahs});
 
   final Surah surah;
   final List<Ayah> ayahs;
-  final bool liveRecitationEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -168,11 +142,8 @@ class _AyahReader extends StatelessWidget {
                   itemCount: ayahs.length,
                   separatorBuilder: (_, _) =>
                       const SizedBox(height: HifzuSpacing.sm),
-                  itemBuilder: (context, index) => _AyahCard(
-                    surah: surah,
-                    ayah: ayahs[index],
-                    liveRecitationEnabled: liveRecitationEnabled,
-                  ),
+                  itemBuilder: (context, index) =>
+                      _AyahCard(surah: surah, ayahs: ayahs, index: index),
                 ),
               ),
             ],
@@ -252,13 +223,15 @@ class _BasmalaCard extends StatelessWidget {
 class _AyahCard extends StatelessWidget {
   const _AyahCard({
     required this.surah,
-    required this.ayah,
-    required this.liveRecitationEnabled,
+    required this.ayahs,
+    required this.index,
   });
 
   final Surah surah;
-  final Ayah ayah;
-  final bool liveRecitationEnabled;
+  final List<Ayah> ayahs;
+  final int index;
+
+  Ayah get ayah => ayahs[index];
 
   @override
   Widget build(BuildContext context) {
@@ -280,79 +253,44 @@ class _AyahCard extends StatelessWidget {
             label: 'Ayat ${ayah.number}',
             child: QuranText(ayah.text, textAlign: TextAlign.right),
           ),
-          if (liveRecitationEnabled) ...[
-            const SizedBox(height: HifzuSpacing.md),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: _CompactAiAction(
-                onPressed: () => context.push(
-                  AppRoutes.liveRecitation,
-                  extra: <String, dynamic>{
-                    'targetText': ayah.text,
-                    'surahName': surah.name,
-                    'ayahNumber': ayah.number,
-                    'mode': LiveRecitationMode.mutalaah.name,
-                  },
-                ),
-              ),
+          const SizedBox(height: HifzuSpacing.md),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: HifzuButton.secondary(
+              key: ValueKey('mutalaah-ai-${ayah.id}'),
+              label: 'Baca dengan AI',
+              semanticLabel: 'Baca ayat ${ayah.number} dengan AI',
+              icon: const Icon(Icons.mic_none_rounded),
+              onPressed: () => _openLiveSequence(context),
             ),
-          ],
+          ),
         ],
       ),
     );
   }
-}
 
-class _CompactAiAction extends StatelessWidget {
-  const _CompactAiAction({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Baca Dengan AI',
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(HifzuRadii.pill),
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(HifzuRadii.pill),
-          child: Ink(
-            height: 36,
-            padding: const EdgeInsetsDirectional.only(
-              start: HifzuSpacing.sm,
-              end: HifzuSpacing.md,
-            ),
-            decoration: BoxDecoration(
-              color: HifzuPalette.surfaceAlt,
-              borderRadius: BorderRadius.circular(HifzuRadii.pill),
-              border: Border.all(color: HifzuPalette.border),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.mic_none_rounded,
-                  size: 16,
-                  color: HifzuPalette.deepPurple,
-                ),
-                const SizedBox(width: HifzuSpacing.xs),
-                Text(
-                  'Baca Dengan AI',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: HifzuPalette.deepPurple,
-                    fontWeight: FontWeight.w500,
-                    height: 1,
-                  ),
-                ),
-              ],
-            ),
-          ),
+  Future<void> _openLiveSequence(BuildContext context) async {
+    var currentIndex = index;
+    while (context.mounted && currentIndex < ayahs.length) {
+      final currentAyah = ayahs[currentIndex];
+      final hasNext = currentIndex < ayahs.length - 1;
+      final result = await context.push<String>(
+        AppRoutes.liveRecitation,
+        extra: LiveRecitationArgs(
+          targetText: currentAyah.text,
+          surahName: surah.name,
+          ayahNumber: currentAyah.number,
+          hasNextAyah: hasNext,
+          mode: LiveRecitationMode.mutalaah,
         ),
-      ),
-    );
+      );
+      if (result == null ||
+          !result.startsWith(LiveRecitationPage.nextResultPrefix) ||
+          !hasNext) {
+        return;
+      }
+      currentIndex += 1;
+    }
   }
 }
 

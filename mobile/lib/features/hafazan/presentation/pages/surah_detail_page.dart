@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hifzu_mobile/core/navigation/hifzu_navigation.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
@@ -26,6 +27,7 @@ class SurahDetailPage extends ConsumerWidget {
                 size: QuranTextSize.preview,
                 textAlign: TextAlign.center,
               ),
+        actions: const [HifzuHomeButton()],
       ),
       body: AuthBackground(
         child: SafeArea(

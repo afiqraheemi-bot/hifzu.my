@@ -33,6 +33,23 @@ void main() {
       },
     );
 
+    test('matches contextual dagger alif above maqsurah and waw', () {
+      final cases = <String, String>{
+        'عَلَىٰ': 'على',
+        'تَرَىٰ': 'ترى',
+        'وَٱلْحَيَوٰةَ': 'والحياة',
+        'ٱلصَّلَوٰةَ': 'الصلاة',
+      };
+
+      for (final entry in cases.entries) {
+        expect(
+          QuranArabicNormalizer.normalizeForComparison(entry.key),
+          QuranArabicNormalizer.normalizeForComparison(entry.value),
+          reason: '${entry.key} should match ${entry.value}',
+        );
+      }
+    });
+
     test('unifies Alef Wasla (ٱ) to ا', () {
       final withWasla = QuranArabicNormalizer.normalizeForComparison('ٱللَّهِ');
       final withAlef = QuranArabicNormalizer.normalizeForComparison('اللَّهِ');
@@ -186,6 +203,24 @@ void main() {
     });
   });
 
+  group('QuranArabicNormalizer harakat helpers', () {
+    test('detects explicit harakat in manual or provider transcript', () {
+      expect(QuranArabicNormalizer.hasExplicitHarakat('عَلَمَ'), isTrue);
+      expect(QuranArabicNormalizer.hasExplicitHarakat('علم'), isFalse);
+    });
+
+    test('keeps short-vowel differences in harakat signature', () {
+      expect(
+        QuranArabicNormalizer.harakatSignature('عَلِمَ'),
+        isNot(QuranArabicNormalizer.harakatSignature('عَلَمَ')),
+      );
+      expect(
+        QuranArabicNormalizer.normalizeForComparison('عَلِمَ'),
+        QuranArabicNormalizer.normalizeForComparison('عَلَمَ'),
+      );
+    });
+  });
+
   group('QuranArabicNormalizer.tokenize', () {
     test('splits Al-Ikhlas ayah 1 into 4 tokens', () {
       const text = 'قُلۡ هُوَ ٱللَّهُ أَحَدٌ';
@@ -312,11 +347,38 @@ void main() {
     // Verifies that splitting on whitespace + isDisplayOnlyToken filter produces
     // the same word COUNT as QuranArabicNormalizer.tokenize for real ayah texts.
 
+    String joinDisplayTokens(String first, String second) {
+      if (first.isEmpty) return second;
+      if (second.isEmpty) return first;
+      return '$first $second';
+    }
+
     List<String> displayTokens(String text) {
-      return text.split(RegExp(r'\s+')).where((w) {
-        final t = w.trim();
-        return t.isNotEmpty && !QuranArabicNormalizer.isDisplayOnlyToken(t);
-      }).toList();
+      final result = <String>[];
+      var pendingPrefix = '';
+
+      for (final raw in text.split(RegExp(r'\s+'))) {
+        final trimmed = raw.trim();
+        if (trimmed.isEmpty) continue;
+        if (QuranArabicNormalizer.isDisplayOnlyToken(trimmed)) {
+          if (result.isEmpty) {
+            pendingPrefix = joinDisplayTokens(pendingPrefix, trimmed);
+          } else {
+            result[result.length - 1] = joinDisplayTokens(result.last, trimmed);
+          }
+          continue;
+        }
+
+        final expanded = QuranArabicNormalizer.displayExpansion(trimmed);
+        if (expanded.isEmpty) continue;
+        final first = pendingPrefix.isEmpty
+            ? expanded.first
+            : joinDisplayTokens(pendingPrefix, expanded.first);
+        result.addAll([first, ...expanded.skip(1)]);
+        pendingPrefix = '';
+      }
+
+      return List.unmodifiable(result);
     }
 
     void expectAligned(String label, String text) {
@@ -371,8 +433,8 @@ void main() {
       const text = 'بِسْمِ ٱللَّهِ ۚ ٱلرَّحْمَٰنِ';
       final tokens = displayTokens(text);
       expect(tokens, contains('بِسْمِ')); // harakat preserved
-      expect(tokens, contains('ٱللَّهِ')); // Alef wasla preserved
-      expect(tokens, isNot(contains('ۚ'))); // mark filtered
+      expect(tokens, contains('ٱللَّهِ ۚ')); // Alef wasla + mark preserved
+      expect(tokens.length, QuranArabicNormalizer.tokenize(text).length);
     });
   });
 
@@ -381,38 +443,29 @@ void main() {
     // and is stripped by normalizeForComparison, so الٓمٓ → الم → ['الف','لام','ميم'].
 
     test('tokenize الٓمٓ (2:1 Al-Baqara) → 3 spoken tokens', () {
-      expect(
-        QuranArabicNormalizer.tokenize('الٓمٓ'),
-        ['الف', 'لام', 'ميم'],
-      );
+      expect(QuranArabicNormalizer.tokenize('الٓمٓ'), ['الف', 'لام', 'ميم']);
     });
 
     test('tokenize يسٓ (36:1 Ya-Sin) → 2 spoken tokens', () {
-      expect(
-        QuranArabicNormalizer.tokenize('يسٓ'),
-        ['يا', 'سين'],
-      );
+      expect(QuranArabicNormalizer.tokenize('يسٓ'), ['يا', 'سين']);
     });
 
     test('tokenize كٓهيعٓصٓ (19:1 Maryam) → 5 spoken tokens', () {
-      expect(
-        QuranArabicNormalizer.tokenize('كٓهيعٓصٓ'),
-        ['كاف', 'ها', 'يا', 'عين', 'صاد'],
-      );
+      expect(QuranArabicNormalizer.tokenize('كٓهيعٓصٓ'), [
+        'كاف',
+        'ها',
+        'يا',
+        'عين',
+        'صاد',
+      ]);
     });
 
     test('tokenize حمٓ (40:1 Ghafir) → 2 spoken tokens', () {
-      expect(
-        QuranArabicNormalizer.tokenize('حمٓ'),
-        ['حا', 'ميم'],
-      );
+      expect(QuranArabicNormalizer.tokenize('حمٓ'), ['حا', 'ميم']);
     });
 
     test('tokenize عٓسٓقٓ (42:2 Ash-Shura) → 3 spoken tokens', () {
-      expect(
-        QuranArabicNormalizer.tokenize('عٓسٓقٓ'),
-        ['عين', 'سين', 'قاف'],
-      );
+      expect(QuranArabicNormalizer.tokenize('عٓسٓقٓ'), ['عين', 'سين', 'قاف']);
     });
 
     test('tokenize قٓ (50:1 Qaf) → single token قاف', () {
@@ -424,16 +477,20 @@ void main() {
     });
 
     test('displayExpansion الٓمٓ returns spoken letter list', () {
-      expect(
-        QuranArabicNormalizer.displayExpansion('الٓمٓ'),
-        ['الف', 'لام', 'ميم'],
-      );
+      expect(QuranArabicNormalizer.displayExpansion('الٓمٓ'), [
+        'الف',
+        'لام',
+        'ميم',
+      ]);
     });
 
-    test('displayExpansion on regular word returns singleton list with original token', () {
-      const word = 'قُلْ';
-      expect(QuranArabicNormalizer.displayExpansion(word), [word]);
-    });
+    test(
+      'displayExpansion on regular word returns singleton list with original token',
+      () {
+        const word = 'قُلْ';
+        expect(QuranArabicNormalizer.displayExpansion(word), [word]);
+      },
+    );
   });
 
   group('Al-Kawthar Ayah 1 — normalization regression (108:1)', () {
@@ -442,10 +499,7 @@ void main() {
     // normalize to the same form as its Deepgram-style equivalent.
 
     test('إِنَّا normalizes to انا', () {
-      expect(
-        QuranArabicNormalizer.normalizeForComparison('إِنَّا'),
-        'انا',
-      );
+      expect(QuranArabicNormalizer.normalizeForComparison('إِنَّا'), 'انا');
     });
 
     test('أَعْطَيْنَـٰكَ with tatweel + dagger-alif normalizes to اعطيناك', () {

@@ -2,29 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
-import 'package:hifzu_mobile/core/feature_flags.dart';
+import 'package:hifzu_mobile/core/navigation/hifzu_navigation.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_page.dart';
 import 'package:hifzu_mobile/core/widgets/hifzu_result_stat.dart';
+import 'package:hifzu_mobile/core/widgets/learning_session_header.dart';
 import 'package:hifzu_mobile/core/widgets/quran_text.dart';
-import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_assessment.dart';
-import 'package:hifzu_mobile/features/ai_recitation/presentation/widgets/semak_bacaan_result.dart';
-import 'package:hifzu_mobile/features/ai_recitation/presentation/widgets/semak_bacaan_sheet.dart';
 import 'package:hifzu_mobile/features/hafazan/application/hafazan_providers.dart';
-import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_args.dart';
 import 'package:hifzu_mobile/features/live_recitation/presentation/pages/live_recitation_page.dart';
 import 'package:hifzu_mobile/features/mission/application/mission_providers.dart';
 import 'package:just_audio/just_audio.dart';
 
 class HafazanPage extends ConsumerStatefulWidget {
-  const HafazanPage({
-    this.liveRecitationEnabled = FeatureFlags.liveRecitation,
-    super.key,
-  });
-
-  final bool liveRecitationEnabled;
+  const HafazanPage({super.key});
 
   @override
   ConsumerState<HafazanPage> createState() => _HafazanPageState();
@@ -32,69 +25,41 @@ class HafazanPage extends ConsumerStatefulWidget {
 
 class _HafazanPageState extends ConsumerState<HafazanPage> {
   bool _audioLoading = false;
+  bool _allowPop = false;
   AudioPlayer? _audioPlayer;
 
   Future<void> _openCurrentAyahCheck(HafazanFlowState value) async {
-    if (widget.liveRecitationEnabled) {
-      final target = value.mission.surahs.isEmpty
-          ? null
-          : value.mission.surahs.first;
-      final ayah = value.current.ayah;
-      final result = await context.push<String>(
-        AppRoutes.liveRecitation,
-        extra: <String, dynamic>{
-          'targetText': ayah.text,
-          'surahName': target?.name ?? 'Surah',
-          'ayahNumber': ayah.number,
-          'mode': LiveRecitationMode.hafazan.name,
-        },
-      );
-      if (result == LiveRecitationPage.batchFallbackResult && mounted) {
-        _openBatchCurrentAyahCheck(value);
-      }
-      return;
-    }
-
-    _openBatchCurrentAyahCheck(value);
-  }
-
-  void _openBatchCurrentAyahCheck(HafazanFlowState value) {
     final target = value.mission.surahs.isEmpty
         ? null
         : value.mission.surahs.first;
     final ayah = value.current.ayah;
-    final surahName = target?.name ?? 'Surah';
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => SemakBacaanSheet(
-        title: 'Semak Bacaan Ayat Ini',
-        contextCard: HifzuCard.soft(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                surahName,
-                style: const TextStyle(
-                  color: HifzuPalette.ink,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                'Ayah ${ayah.number}',
-                style: const TextStyle(color: HifzuPalette.muted),
-              ),
-              const SizedBox(height: HifzuSpacing.md),
-              QuranText(ayah.text, size: QuranTextSize.preview),
-            ],
-          ),
-        ),
+    final result = await context.push<String>(
+      AppRoutes.liveRecitation,
+      extra: LiveRecitationArgs(
         targetText: ayah.text,
-        targetAyahs: [RecitationTargetAyah(ayah: ayah.number, text: ayah.text)],
-        resultBuilder: (a) => SemakBacaanResult(assessment: a),
+        surahName: target?.name ?? 'Surah',
+        ayahNumber: ayah.number,
+        hasNextAyah: !value.isLast,
       ),
     );
+    if (!mounted || result == null) {
+      return;
+    }
+
+    final notifier = ref.read(hafazanFlowControllerProvider.notifier);
+    if (result.startsWith(LiveRecitationPage.nextResultPrefix)) {
+      final accuracy = int.tryParse(
+        result.substring(LiveRecitationPage.nextResultPrefix.length),
+      );
+      notifier.markRecall((accuracy ?? 0) >= 75);
+      notifier.next();
+      return;
+    }
+
+    if (result.startsWith('accuracy:')) {
+      final accuracy = int.tryParse(result.substring('accuracy:'.length));
+      notifier.markRecall((accuracy ?? 0) >= 75);
+    }
   }
 
   Future<void> _listen(String? url) async {
@@ -151,7 +116,7 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
     });
 
     return PopScope(
-      canPop: false,
+      canPop: _allowPop,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _confirmExit(context);
       },
@@ -163,6 +128,7 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
             onPressed: () => _confirmExit(context),
             icon: const Icon(Icons.close),
           ),
+          actions: [HifzuHomeButton(onPressed: () => _confirmExit(context))],
         ),
         body: SafeArea(
           child: flow.when(
@@ -203,26 +169,14 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(HifzuRadii.pill),
-                        child: LinearProgressIndicator(
-                          value:
-                              (value.currentIndex + 1) / value.attempts.length,
-                          minHeight: 8,
-                          backgroundColor: HifzuPalette.softPurple,
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                            HifzuPalette.purple,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: HifzuSpacing.md),
-                      Text(
-                        '${value.mission.title} · ${value.currentIndex + 1}/${value.attempts.length}',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: HifzuPalette.muted,
-                        ),
+                      LearningSessionHeader(
+                        mode: 'Hafazan',
+                        title: value.mission.title,
+                        subtitle:
+                            'Ayat ${value.currentIndex + 1} daripada ${value.attempts.length}',
+                        progress:
+                            (value.currentIndex + 1) / value.attempts.length,
+                        icon: Icons.auto_stories_rounded,
                       ),
                       const SizedBox(height: HifzuSpacing.lg),
                       Expanded(
@@ -268,24 +222,26 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
                         ),
                       ),
                       const SizedBox(height: HifzuSpacing.lg),
-                      HifzuButton.outline(
-                        label: 'Dengar',
-                        icon: _audioLoading
-                            ? const HifzuLoadingIndicator(size: 18)
-                            : const Icon(Icons.volume_up_rounded),
-                        onPressed: _audioLoading
-                            ? null
-                            : () => _listen(attempt.ayah.audioUrl),
-                      ),
-                      const SizedBox(height: HifzuSpacing.sm),
-                      HifzuButton.outline(
+                      HifzuButton.primary(
                         label: 'Semak Bacaan',
                         icon: const Icon(Icons.mic_none_rounded),
                         onPressed: () => _openCurrentAyahCheck(value),
                       ),
-                      const SizedBox(height: HifzuSpacing.xs),
+                      const SizedBox(height: HifzuSpacing.sm),
                       Row(
                         children: [
+                          Expanded(
+                            child: HifzuButton.outline(
+                              label: 'Dengar',
+                              icon: _audioLoading
+                                  ? const HifzuLoadingIndicator(size: 18)
+                                  : const Icon(Icons.volume_up_rounded),
+                              onPressed: _audioLoading
+                                  ? null
+                                  : () => _listen(attempt.ayah.audioUrl),
+                            ),
+                          ),
+                          const SizedBox(width: HifzuSpacing.sm),
                           Expanded(
                             child: HifzuButton.ghost(
                               label: 'Ulang · ${attempt.repetitions}',
@@ -300,22 +256,21 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
                               },
                             ),
                           ),
-                          Expanded(
-                            child: HifzuButton.ghost(
-                              label: value.hideText
-                                  ? 'Tunjukkan ayat'
-                                  : 'Sembunyikan ayat',
-                              icon: Icon(
-                                value.hideText
-                                    ? Icons.visibility
-                                    : Icons.visibility_off,
-                              ),
-                              onPressed: () => ref
-                                  .read(hafazanFlowControllerProvider.notifier)
-                                  .toggleText(),
-                            ),
-                          ),
                         ],
+                      ),
+                      const SizedBox(height: HifzuSpacing.sm),
+                      HifzuButton.ghost(
+                        label: value.hideText
+                            ? 'Tunjukkan ayat'
+                            : 'Sembunyikan ayat',
+                        icon: Icon(
+                          value.hideText
+                              ? Icons.visibility
+                              : Icons.visibility_off,
+                        ),
+                        onPressed: () => ref
+                            .read(hafazanFlowControllerProvider.notifier)
+                            .toggleText(),
                       ),
                       const SizedBox(height: HifzuSpacing.xl),
                       const Center(
@@ -403,8 +358,11 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
     );
     if (leave == true && context.mounted) {
       ref.read(selectedMissionProvider.notifier).clear();
-      context.go(AppRoutes.dashboard);
       ref.invalidate(hafazanFlowControllerProvider);
+      setState(() => _allowPop = true);
+      await Future<void>.delayed(Duration.zero);
+      if (!context.mounted) return;
+      popOrGo(context, AppRoutes.dashboard);
     }
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
+import 'package:hifzu_mobile/core/navigation/hifzu_navigation.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
 import 'package:hifzu_mobile/features/bank_hafazan/presentation/pages/bank_hafazan_page.dart';
@@ -44,6 +45,7 @@ class MurajaahPage extends ConsumerWidget {
                 label: Text('${summary.dueMurajaah} perlu disemak'),
               ),
             ),
+          const HifzuHomeButton(),
         ],
       ),
       body: const BankHafazanContent(),

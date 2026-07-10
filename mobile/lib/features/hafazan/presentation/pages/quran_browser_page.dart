@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
+import 'package:hifzu_mobile/core/navigation/hifzu_navigation.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 import 'package:hifzu_mobile/core/theme/hifzu_spacing.dart';
@@ -19,17 +20,11 @@ class QuranBrowserPage extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Al-Quran'),
         leading: IconButton(
-          tooltip: 'Kembali ke Home',
-          onPressed: () {
-            final navigator = Navigator.of(context);
-            if (navigator.canPop()) {
-              navigator.pop();
-            } else {
-              context.go(AppRoutes.dashboard);
-            }
-          },
+          tooltip: 'Kembali',
+          onPressed: () => popOrGo(context, AppRoutes.dashboard),
           icon: const Icon(Icons.arrow_back_rounded),
         ),
+        actions: const [HifzuHomeButton()],
       ),
       body: ref
           .watch(surahsProvider)

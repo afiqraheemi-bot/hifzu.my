@@ -88,11 +88,7 @@ void main() {
     testWidgets('Basmala is shown for a non-At-Tawbah surah', (tester) async {
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            surahAyahsProvider.overrideWith(
-              (ref, _) async => ayahs,
-            ),
-          ],
+          overrides: [surahAyahsProvider.overrideWith((ref, _) async => ayahs)],
           child: const MaterialApp(
             home: SurahDetailPage(surahId: 'surah-1', surah: surah),
           ),
@@ -113,11 +109,7 @@ void main() {
     testWidgets('Basmala is rendered via QuranText widget', (tester) async {
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            surahAyahsProvider.overrideWith(
-              (ref, _) async => ayahs,
-            ),
-          ],
+          overrides: [surahAyahsProvider.overrideWith((ref, _) async => ayahs)],
           child: const MaterialApp(
             home: SurahDetailPage(surahId: 'surah-1', surah: surah),
           ),
@@ -125,7 +117,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Must use QuranText (Amiri Quran, letterSpacing 0.0, RTL) — not a plain
+      // Must use QuranText (Scheherazade New, letterSpacing 0.0, RTL) — not a plain
       // Text widget — so Poppins theme letter spacing cannot bleed through.
       expect(
         find.byWidgetPredicate(
@@ -135,9 +127,7 @@ void main() {
         reason: 'Basmala must be a QuranText, not a plain Text widget',
       );
       final textWidget = tester.widget<Text>(
-        find.byWidgetPredicate(
-          (w) => w is Text && w.data == _uthmaniBasmala,
-        ),
+        find.byWidgetPredicate((w) => w is Text && w.data == _uthmaniBasmala),
       );
       expect(textWidget.textDirection, TextDirection.rtl);
     });
@@ -161,9 +151,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            surahAyahsProvider.overrideWith(
-              (ref, _) async => tawbahAyahs,
-            ),
+            surahAyahsProvider.overrideWith((ref, _) async => tawbahAyahs),
           ],
           child: const MaterialApp(
             home: SurahDetailPage(surahId: 'surah-9', surah: tawbah),
@@ -180,10 +168,7 @@ void main() {
         reason: 'Basmala must be suppressed before Surah At-Tawbah (9)',
       );
       // Surah 9 first ayah must still render.
-      expect(
-        find.text('بَرَاءَةٌ مِّنَ اللَّهِ وَرَسُولِهِ'),
-        findsOneWidget,
-      );
+      expect(find.text('بَرَاءَةٌ مِّنَ اللَّهِ وَرَسُولِهِ'), findsOneWidget);
     });
   });
 }
