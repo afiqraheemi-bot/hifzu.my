@@ -151,7 +151,7 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
                   repetitions: completed.repetitions,
                   onDone: () {
                     ref.read(selectedMissionProvider.notifier).clear();
-                    context.go(AppRoutes.dashboard);
+                    goHome(context);
                   },
                 );
               }

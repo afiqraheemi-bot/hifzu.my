@@ -114,7 +114,7 @@ class _MurajaahSessionPageState extends ConsumerState<MurajaahSessionPage> {
                   repetitions: value.totalRepetitions,
                   onDone: () {
                     ref.invalidate(murajaahFlowControllerProvider);
-                    context.go(AppRoutes.dashboard);
+                    goHome(context);
                   },
                 );
               }
