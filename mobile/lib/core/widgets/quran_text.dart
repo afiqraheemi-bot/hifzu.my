@@ -4,7 +4,7 @@ import 'package:hifzu_mobile/core/theme/hifzu_typography.dart';
 
 enum QuranTextSize { ayah, preview }
 
-/// Renders Arabic Quran text using the bundled Amiri Quran font.
+/// Renders Arabic Quran text using the bundled Scheherazade New font.
 ///
 /// The primary Quran font is registered in pubspec.yaml, so rendering does not
 /// depend on Google Fonts runtime fetching, browser cache, or network access.

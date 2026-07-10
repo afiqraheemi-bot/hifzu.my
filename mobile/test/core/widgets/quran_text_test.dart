@@ -10,7 +10,7 @@ import 'package:hifzu_mobile/core/widgets/quran_typography_test_fixture.dart';
 
 // Samples chosen for combined-mark density: each contains superscript alif
 // (U+0670), maddah (U+0653), or multiple stacked harakāt that exercise the
-// GPOS mark-positioning paths in Amiri Quran.
+// GPOS mark-positioning paths in Scheherazade New.
 const _alKafirun1 = 'قُلْ يَـٰٓأَيُّهَا ٱلْكَـٰفِرُونَ';
 const _alKafirun1Cto = 'قُلْ يَـٰٓأَيُّهَا ٱلْكَـٰفِرُونَ';
 const _ulaika = 'أُولَـٰئِكَ عَلَىٰ هُدًى';
@@ -44,17 +44,19 @@ void main() {
   // ── Font family & fallback ───────────────────────────────────────────────
 
   group('QuranText — font family', () {
-    testWidgets('uses local AmiriQuran as primary font family', (tester) async {
+    testWidgets('uses local ScheherazadeNew as primary font family', (
+      tester,
+    ) async {
       final t = await _pumpText(tester, 'test', QuranText.style());
       expect(
         t.style?.fontFamily,
-        equals('AmiriQuran'),
+        equals('ScheherazadeNew'),
         reason:
-            'Primary font must be Amiri Quran, not a Poppins or system fallback',
+            'Primary font must be Scheherazade New, not a Poppins or system fallback',
       );
     });
 
-    testWidgets('preview size also uses Amiri Quran font family', (
+    testWidgets('preview size also uses Scheherazade New font family', (
       tester,
     ) async {
       final t = await _pumpText(
@@ -62,17 +64,17 @@ void main() {
         'test',
         QuranText.style(size: QuranTextSize.preview),
       );
-      expect(t.style?.fontFamily, equals('AmiriQuran'));
+      expect(t.style?.fontFamily, equals('ScheherazadeNew'));
     });
 
-    testWidgets('surahTitle uses Amiri Quran font family', (tester) async {
+    testWidgets('surahTitle uses Scheherazade New font family', (tester) async {
       final t = await _pumpText(tester, 'سورة', HifzuTypography.surahTitle());
-      expect(t.style?.fontFamily, equals('AmiriQuran'));
+      expect(t.style?.fontFamily, equals('ScheherazadeNew'));
     });
 
-    testWidgets('ayahInline uses Amiri Quran font family', (tester) async {
+    testWidgets('ayahInline uses Scheherazade New font family', (tester) async {
       final t = await _pumpText(tester, 'بسم', HifzuTypography.ayahInline());
-      expect(t.style?.fontFamily, equals('AmiriQuran'));
+      expect(t.style?.fontFamily, equals('ScheherazadeNew'));
     });
 
     testWidgets('Quran styles do not use GoogleFonts generated family names', (
@@ -91,7 +93,7 @@ void main() {
         t.style?.fontFamilyFallback,
         isNull,
         reason:
-            'QuranText must use the bundled AmiriQuran font only; fallback fonts can reshape Uthmani marks differently.',
+            'QuranText must use the bundled ScheherazadeNew font only; fallback fonts can reshape Uthmani marks differently.',
       );
     });
 
@@ -165,10 +167,12 @@ void main() {
 
     testWidgets('ayah style has height >= 1.8', (tester) async {
       final t = await _pumpText(tester, 'test', QuranText.style());
+      expect(t.style?.fontSize, equals(34));
       expect(
         t.style?.height,
-        greaterThanOrEqualTo(1.8),
-        reason: 'Stacked Uthmani marks need ≥ 1.8× line height',
+        equals(2.05),
+        reason:
+            'Global QuranText should keep the spacious mushaf-style line height',
       );
     });
 
@@ -178,7 +182,8 @@ void main() {
         'test',
         QuranText.style(size: QuranTextSize.preview),
       );
-      expect(t.style?.height, greaterThanOrEqualTo(1.8));
+      expect(t.style?.fontSize, equals(27));
+      expect(t.style?.height, equals(2.0));
     });
 
     testWidgets(
@@ -202,7 +207,7 @@ void main() {
       await tester.pump();
 
       final textWidget = tester.widget<Text>(find.byType(Text));
-      expect(textWidget.strutStyle?.fontFamily, equals('AmiriQuran'));
+      expect(textWidget.strutStyle?.fontFamily, equals('ScheherazadeNew'));
       expect(textWidget.strutStyle?.fontFamilyFallback, isNull);
       expect(textWidget.strutStyle?.height, greaterThanOrEqualTo(1.9));
       expect(textWidget.strutStyle?.forceStrutHeight, isTrue);
@@ -345,7 +350,6 @@ void main() {
       final source = read(
         'lib/features/hafazan/presentation/pages/hafazan_page.dart',
       );
-      expect(source, contains('QuranText(ayah.text'));
       expect(
         source,
         contains(
@@ -358,7 +362,12 @@ void main() {
       final source = read(
         'lib/features/murajaah/presentation/pages/murajaah_session_page.dart',
       );
-      expect(source, contains('QuranText(entry.ayahText'));
+      expect(
+        source,
+        contains(
+          'QuranText(\n                                          entry.ayahText',
+        ),
+      );
     });
 
     test('Surah detail displays ayah text via QuranText', () {
@@ -366,6 +375,28 @@ void main() {
         'lib/features/hafazan/presentation/pages/surah_detail_page.dart',
       );
       expect(source, contains('QuranText(ayah.text'));
+    });
+
+    test('Mutalaah reader displays ayah text via QuranText', () {
+      final source = read(
+        'lib/features/mutalaah/presentation/pages/mutalaah_read_page.dart',
+      );
+      expect(source, contains('QuranText(ayah.text'));
+    });
+
+    test('Murajaah surah detail displays ayah text via QuranText', () {
+      final source = read(
+        'lib/features/murajaah/presentation/pages/surah_hafalan_detail_page.dart',
+      );
+      expect(source, contains('QuranText(entry.ayahText'));
+    });
+
+    test('Live Recitation word display renders Quran words via QuranText', () {
+      final source = read(
+        'lib/features/live_recitation/presentation/widgets/live_word_display.dart',
+      );
+      expect(source, contains('QuranText(parts.single.text'));
+      expect(source, contains('QuranText(part.text'));
     });
 
     test('Semak Bacaan sheet and result display Quran target via QuranText', () {

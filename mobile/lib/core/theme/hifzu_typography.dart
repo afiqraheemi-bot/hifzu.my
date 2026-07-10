@@ -10,8 +10,8 @@ import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 ///   — Friendly geometric sans; rounds mirror the logo.
 ///   — Used for all non-Arabic interface text.
 ///
-/// ARABIC QURAN FONT: Amiri Quran
-///   — Uthmani Mushaf script; correct contextual forms; accurate harakat.
+/// ARABIC QURAN FONT: Scheherazade New
+///   — Tall naskh Quran style; clear harakat; generous reading rhythm.
 ///   — Used exclusively for Quran verse content.
 ///   — Never used for transliterations or UI Arabic labels.
 ///   — Line height 2.0–2.1 to breathe between harakāt.
@@ -24,9 +24,9 @@ import 'package:hifzu_mobile/core/theme/hifzu_palette.dart';
 ///   Label   (11–13px)  — metadata, pills, eyebrows.
 ///   Caption (11px)     — timestamps, fine print.
 ///
-///   Quran Ayah   (30px, lh 2.05) — primary recitation display.
-///   Quran Preview(23px, lh 2.0)  — preview cards, Murajaah due rows.
-///   Quran Header (22px, lh 1.4)  — surah name in AppBar / compact areas.
+///   Quran Ayah   (34px, lh 2.05) — primary recitation display.
+///   Quran Preview(27px, lh 2.0)  — preview cards, Murajaah due rows.
+///   Quran Header (24px, lh 1.85) — surah name in AppBar / compact areas.
 abstract final class HifzuTypography {
   // ── Arabic font fallback chain ───────────────────────────────────────────
   //
@@ -34,9 +34,10 @@ abstract final class HifzuTypography {
   // if the engine falls through to another Arabic font, Uthmani mark
   // positioning can differ and recreate the overlap bug we are preventing.
   static const List<String> quranFontFallback = [
+    'ScheherazadeNew',
+    'Scheherazade New',
     'AmiriQuran',
     'Amiri',
-    'Scheherazade New',
     'Noto Naskh Arabic',
     'Arial',
     'Times New Roman',
@@ -91,7 +92,7 @@ abstract final class HifzuTypography {
   // metrics returned by the OS font engine, which can vary across platforms.
   // forceStrutHeight: true makes this the authoritative value — the same
   // height is guaranteed on Android, iOS, and Web regardless of what
-  // the shaping engine reports for Amiri Quran's ascent/descent boxes.
+  // the shaping engine reports for Scheherazade New's ascent/descent boxes.
   // This eliminates the class of bug where a line with only a single
   // superscript alif or maddah character renders at a collapsed height.
   static StrutStyle quranStrut({
@@ -99,7 +100,7 @@ abstract final class HifzuTypography {
     required double height,
   }) {
     return StrutStyle(
-      fontFamily: 'AmiriQuran',
+      fontFamily: 'ScheherazadeNew',
       fontSize: fontSize,
       height: height,
       leading: 0,
@@ -107,12 +108,12 @@ abstract final class HifzuTypography {
     );
   }
 
-  /// 30px · lh 2.05 · ls 0 · ws 0 · Amiri Quran
+  /// 34px · lh 2.05 · ls 0 · ws 0 · Scheherazade New
   /// Primary recitation text — Hafazan, Murajaah session cards.
   /// Never place on a coloured or gradient background.
-  static TextStyle ayah({Color color = HifzuPalette.ink, double size = 30}) {
+  static TextStyle ayah({Color color = HifzuPalette.ink, double size = 34}) {
     return TextStyle(
-      fontFamily: 'AmiriQuran',
+      fontFamily: 'ScheherazadeNew',
       color: color,
       fontSize: size,
       height: 2.05,
@@ -123,13 +124,13 @@ abstract final class HifzuTypography {
     );
   }
 
-  /// 23px · lh 2.0 · ls 0 · ws 0 · Amiri Quran
+  /// 27px · lh 2.0 · ls 0 · ws 0 · Scheherazade New
   /// Preview contexts — due-queue rows, Semak Bacaan contextCard, bank list.
   static TextStyle ayahPreview({Color color = HifzuPalette.ink}) {
     return TextStyle(
-      fontFamily: 'AmiriQuran',
+      fontFamily: 'ScheherazadeNew',
       color: color,
-      fontSize: 23,
+      fontSize: 27,
       height: 2.0,
       fontWeight: FontWeight.w400,
       letterSpacing: 0.0,
@@ -138,31 +139,31 @@ abstract final class HifzuTypography {
     );
   }
 
-  /// 22px · lh 1.9 · ls 0 · ws 0 · Amiri Quran
+  /// 24px · lh 1.85 · ls 0 · ws 0 · Scheherazade New
   /// Surah Arabic name in AppBar or compact header tiles.
-  /// lh raised from 1.4 → 1.9: the old value clipped stacked Uthmani marks.
+  /// lh stays generous: tight values clip stacked Uthmani marks.
   static TextStyle surahTitle({Color color = HifzuPalette.ink}) {
     return TextStyle(
-      fontFamily: 'AmiriQuran',
+      fontFamily: 'ScheherazadeNew',
       color: color,
-      fontSize: 22,
+      fontSize: 24,
       fontWeight: FontWeight.w400,
-      height: 1.9,
+      height: 1.85,
       letterSpacing: 0.0,
       wordSpacing: 0.0,
       fontFeatures: quranFontFeatures,
     );
   }
 
-  /// 18px · lh 2.0 · ls 0 · ws 0 · Amiri Quran
+  /// 22px · lh 1.95 · ls 0 · ws 0 · Scheherazade New
   /// Basmala, short Quranic phrases embedded in UI cards.
-  /// lh raised from 1.5 → 2.0: the old value clipped stacked Uthmani marks.
+  /// lh stays generous: tight values clip stacked Uthmani marks.
   static TextStyle ayahInline({Color color = HifzuPalette.ink}) {
     return TextStyle(
-      fontFamily: 'AmiriQuran',
+      fontFamily: 'ScheherazadeNew',
       color: color,
-      fontSize: 18,
-      height: 2.0,
+      fontSize: 22,
+      height: 1.95,
       fontWeight: FontWeight.w400,
       letterSpacing: 0.0,
       wordSpacing: 0.0,
