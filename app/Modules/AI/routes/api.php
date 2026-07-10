@@ -16,8 +16,8 @@ Route::middleware(['auth:sanctum', 'throttle:ai'])->prefix('api/v1/ai')->name('a
     Route::post('stt/live-session', [LiveSttController::class, 'createSession'])->name('stt.live-session');
 });
 
-// Internal reviewer API (auth:sanctum + role=internal enforced in controller)
-Route::middleware(['auth:sanctum'])->prefix('internal/validation')->name('internal.validation.')->group(function (): void {
+// Internal reviewer API (auth:sanctum + internal role middleware, with controller guard as defense-in-depth)
+Route::middleware(['auth:sanctum', 'internal'])->prefix('internal/validation')->name('internal.validation.')->group(function (): void {
     Route::get('queue', [ValidationController::class, 'queue'])->name('queue');
     Route::get('{id}', [ValidationController::class, 'show'])->name('show');
     Route::post('{id}/review', [ValidationController::class, 'review'])->name('review');
