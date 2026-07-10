@@ -11,6 +11,7 @@ use App\Modules\Hafazan\Providers\HafazanServiceProvider;
 use App\Modules\Mission\Providers\MissionServiceProvider;
 use App\Modules\Murajaah\Providers\MurajaahServiceProvider;
 use App\Modules\Pilot\Providers\PilotServiceProvider;
+use App\Modules\Subscription\Providers\SubscriptionServiceProvider;
 use Illuminate\Support\AggregateServiceProvider;
 
 class ModulesServiceProvider extends AggregateServiceProvider
@@ -25,5 +26,6 @@ class ModulesServiceProvider extends AggregateServiceProvider
         MurajaahServiceProvider::class,
         DashboardServiceProvider::class,
         PilotServiceProvider::class,
+        SubscriptionServiceProvider::class,
     ];
 }
