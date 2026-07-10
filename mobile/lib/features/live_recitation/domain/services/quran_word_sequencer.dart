@@ -304,7 +304,6 @@ class QuranWordSequencer {
 
     final expected = _expectedDisplay[expectedIndex];
     if (!QuranArabicNormalizer.hasExplicitHarakat(expected)) return false;
-    if (!QuranArabicNormalizer.hasExplicitHarakat(word.text)) return false;
     if (QuranArabicNormalizer.normalizeForComparison(expected) !=
         word.normalizedText) {
       return false;
@@ -327,7 +326,9 @@ class QuranWordSequencer {
     if (receivedNorm.isEmpty || lookbehindWords <= 0 || _pointer == 0) {
       return null;
     }
-    if (_pointer > lookbehindWords && _expected.first == receivedNorm) {
+    if (_pointer > lookbehindWords &&
+        _expected.first == receivedNorm &&
+        _isSafeDeepRepeatAnchor(receivedNorm)) {
       return 0;
     }
     final immediateMinIndex = (_pointer - _immediateLookbehindWords).clamp(
