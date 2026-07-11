@@ -17,6 +17,7 @@ import 'package:hifzu_mobile/features/live_recitation/presentation/widgets/live_
 class LiveRecitationPage extends ConsumerStatefulWidget {
   const LiveRecitationPage({
     required this.targetText,
+    this.surahNumber,
     this.surahName,
     this.ayahNumber,
     this.mode = LiveRecitationMode.hafazan,
@@ -27,6 +28,7 @@ class LiveRecitationPage extends ConsumerStatefulWidget {
   static const nextResultPrefix = 'next:';
 
   final String targetText;
+  final int? surahNumber;
   final String? surahName;
   final int? ayahNumber;
   final LiveRecitationMode mode;
@@ -44,12 +46,21 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
   @override
   void initState() {
     super.initState();
-    _displayWords = _displayTokens(widget.targetText);
+    _displayWords = _displayTokens(
+      widget.targetText,
+      surahNumber: widget.surahNumber,
+      ayahNumber: widget.ayahNumber,
+    );
     _flowContract = LearningFlowContract.forMode(widget.mode);
     _controller = ref.read(liveRecitationControllerProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _controller.start(widget.targetText, mode: widget.mode);
+        _controller.start(
+          widget.targetText,
+          mode: widget.mode,
+          surahNumber: widget.surahNumber,
+          ayahNumber: widget.ayahNumber,
+        );
       }
     });
   }
@@ -183,6 +194,8 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
                     onRetry: () => _controller.restart(
                       widget.targetText,
                       mode: widget.mode,
+                      surahNumber: widget.surahNumber,
+                      ayahNumber: widget.ayahNumber,
                     ),
                     onNext: _finishAndContinue,
                     onDone: _finishResult,
@@ -200,6 +213,8 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
                       onCtaPressed: () => _controller.restart(
                         widget.targetText,
                         mode: widget.mode,
+                        surahNumber: widget.surahNumber,
+                        ayahNumber: widget.ayahNumber,
                       ),
                     ),
                   ),
@@ -265,8 +280,12 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
 /// [QuranText]. Display-only waqaf/annotation tokens are preserved visually by
 /// attaching them to the nearest recited word, so [words.length] still matches
 /// [QuranArabicNormalizer.tokenize] for every ayah in the Quran.
-List<String> _displayTokens(String text) {
-  return QuranArabicNormalizer.displayTokens(text);
+List<String> _displayTokens(String text, {int? surahNumber, int? ayahNumber}) {
+  return QuranArabicNormalizer.displayTokens(
+    text,
+    surahNumber: surahNumber,
+    ayahNumber: ayahNumber,
+  );
 }
 
 // ── Live indicator ────────────────────────────────────────────────────────────

@@ -31,9 +31,11 @@ class MissionSurah {
     required this.startAyah,
     required this.endAyah,
     required this.name,
+    this.surahNumber,
   });
 
   final String surahId;
+  final int? surahNumber;
   final int startAyah;
   final int endAyah;
   final String name;
@@ -45,6 +47,7 @@ class MissionSurah {
       startAyah: json['start_ayah'] as int,
       endAyah: json['end_ayah'] as int,
       name: surah['name_transliteration'] as String? ?? 'Surah',
+      surahNumber: surah['surah_number'] as int?,
     );
   }
 }

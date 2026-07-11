@@ -51,8 +51,10 @@ class QuranWordSequencer {
     this.lookaheadWords = 2,
     this.lookbehindWords = 48,
     this.vowelConfidenceFloor = 0.82,
+    Set<int>? nonSkippableIndexes,
     DateTime? sessionStart,
   }) : _expected = List.unmodifiable(expectedNormalized),
+       _nonSkippableIndexes = Set.unmodifiable(nonSkippableIndexes ?? const {}),
        _terminalWordIndexes = Set.unmodifiable(
          terminalWordIndexes ??
              (expectedNormalized.isEmpty
@@ -70,6 +72,7 @@ class QuranWordSequencer {
   /// Normalized expected words (comparison form, NOT display form).
   final List<String> _expected;
   final List<String> _expectedDisplay;
+  final Set<int> _nonSkippableIndexes;
   final Set<int> _terminalWordIndexes;
 
   final int maxConsecutiveMismatches;
@@ -211,6 +214,10 @@ class QuranWordSequencer {
     Duration sessionTime,
     int matchedIndex,
   ) {
+    if (_hasNonSkippableGap(matchedIndex)) {
+      return _handleMismatch(word, sessionTime);
+    }
+
     final skipped = <WordMatchResult>[
       for (var i = _pointer; i < matchedIndex; i++)
         WordMatchResult(
@@ -286,7 +293,8 @@ class QuranWordSequencer {
 
     // Auto-advance after threshold to prevent the sequencer from getting
     // permanently stuck on a single word the user cannot pronounce.
-    if (_consecutiveMismatches >= maxConsecutiveMismatches) {
+    if (_consecutiveMismatches >= maxConsecutiveMismatches &&
+        !_nonSkippableIndexes.contains(_pointer)) {
       _pointer++;
       _consecutiveMismatches = 0;
       _clearSplitPhraseBuffer();
@@ -316,6 +324,13 @@ class QuranWordSequencer {
 
     return QuranArabicNormalizer.harakatSignature(expected) !=
         QuranArabicNormalizer.harakatSignature(word.text);
+  }
+
+  bool _hasNonSkippableGap(int matchedIndex) {
+    for (var i = _pointer; i < matchedIndex; i++) {
+      if (_nonSkippableIndexes.contains(i)) return true;
+    }
+    return false;
   }
 
   bool _hasWeakVowelEvidence(LiveTranscriptWord word, int expectedIndex) {

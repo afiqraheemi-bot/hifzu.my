@@ -3,6 +3,7 @@ class MurajaahDueEntry {
     required this.id,
     required this.ayahId,
     required this.surahId,
+    required this.surahNumber,
     required this.ayahNumber,
     required this.ayahText,
     required this.surahName,
@@ -16,6 +17,7 @@ class MurajaahDueEntry {
   final String id;
   final String ayahId;
   final String surahId;
+  final int surahNumber;
   final int ayahNumber;
   final String ayahText;
   final String surahName;
@@ -34,6 +36,7 @@ class MurajaahDueEntry {
       id: json['id'] as String,
       ayahId: json['ayah_id'] as String,
       surahId: surah['id'] as String,
+      surahNumber: surah['surah_number'] as int,
       ayahNumber: ayah['ayah_number'] as int,
       ayahText: ayah['text_uthmani'] as String,
       translation: ayah['text_translation'] as String?,

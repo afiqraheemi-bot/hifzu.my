@@ -3,6 +3,7 @@ import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitat
 class LiveRecitationArgs {
   const LiveRecitationArgs({
     required this.targetText,
+    this.surahNumber,
     this.surahName,
     this.ayahNumber,
     this.mode = LiveRecitationMode.hafazan,
@@ -14,6 +15,7 @@ class LiveRecitationArgs {
     if (extra is Map<String, dynamic>) {
       return LiveRecitationArgs(
         targetText: extra['targetText'] as String? ?? '',
+        surahNumber: extra['surahNumber'] as int?,
         surahName: extra['surahName'] as String?,
         ayahNumber: extra['ayahNumber'] as int?,
         hasNextAyah: extra['hasNextAyah'] as bool? ?? false,
@@ -26,6 +28,7 @@ class LiveRecitationArgs {
   }
 
   final String targetText;
+  final int? surahNumber;
   final String? surahName;
   final int? ayahNumber;
   final LiveRecitationMode mode;

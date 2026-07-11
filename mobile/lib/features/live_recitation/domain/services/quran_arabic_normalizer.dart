@@ -7,7 +7,7 @@
 ///  1. Remove Quran-specific annotations (U+06D6–U+06ED), digits.
 ///  2. Remove standalone annotation tokens (قلى، صلى، ج، م، س).
 ///  3. Remove tatweel / kashida (U+0640).
-///  4. Normalize contextual superscript alif (ىٰ → ى, وٰ → ا, يٰ → يا).
+///  4. Normalize contextual superscript alif (ىٰ → ى, يٰ → يا).
 ///  5. Convert remaining superscript alif (U+0670) to plain alif.
 ///  6. Strip harakat (U+064B–U+065F).
 ///  7. Unify alif variants (أ إ آ ٱ → ا).
@@ -36,7 +36,6 @@ abstract final class QuranArabicNormalizer {
   static final _daggerAlif = RegExp(r'ٰ');
 
   static final _maqsurahDaggerAlif = RegExp(r'ى[ً-ٟ]*ٰ');
-  static final _wawDaggerAlif = RegExp(r'و[ً-ٟ]*ٰ');
   static final _yaDaggerAlif = RegExp(r'ي[ً-ٟ]*ٰ');
 
   // Tatweel U+0640
@@ -93,24 +92,104 @@ abstract final class QuranArabicNormalizer {
   /// (الف لام ميم, يا سين, …) so the sequential matcher can compare them
   /// against STT output word-by-word.
   /// Returns an empty list for blank input.
-  static List<String> tokenize(String text) {
+  static List<String> tokenize(
+    String text, {
+    int? surahNumber,
+    int? ayahNumber,
+  }) {
     if (text.trim().isEmpty) return const [];
 
-    final t = normalizeForComparison(text);
-
-    if (t.isEmpty) return const [];
-
     final result = <String>[];
-    for (final token in t.split(' ')) {
-      if (token.isEmpty) continue;
-      final spoken = _muqattaatSpokenForms[token];
-      if (spoken != null) {
-        result.addAll(spoken);
-      } else {
-        result.add(token);
+
+    var ayahOffset = 0;
+    for (final segment in text.split(RegExp(r'[\r\n]+'))) {
+      final currentAyahNumber = ayahNumber == null
+          ? null
+          : ayahNumber + ayahOffset;
+      var tokenIndex = 0;
+
+      for (final raw in segment.split(RegExp(r'\s+'))) {
+        final trimmed = raw.trim();
+        if (trimmed.isEmpty) continue;
+        tokenIndex++;
+
+        final normalized = normalizeForComparison(trimmed);
+        if (normalized.isEmpty) continue;
+
+        final spoken = _muqattaatExpansionFor(
+          rawToken: trimmed,
+          normalizedToken: normalized,
+          surahNumber: surahNumber,
+          ayahNumber: currentAyahNumber,
+          tokenIndex: tokenIndex,
+        );
+        if (spoken != null) {
+          result.addAll(spoken);
+        } else {
+          result.addAll(
+            normalized.split(' ').where((token) => token.isNotEmpty),
+          );
+        }
       }
+
+      if (segment.trim().isNotEmpty) ayahOffset++;
     }
-    return result;
+
+    return List.unmodifiable(result);
+  }
+
+  /// Returns token indexes created by contextual huruf muqattaʿat expansion.
+  ///
+  /// These indexes are recited letter-by-letter and must remain sequential in
+  /// the live matcher; lookahead skip recovery must not jump over them.
+  static Set<int> muqattaatTokenIndexes(
+    String text, {
+    int? surahNumber,
+    int? ayahNumber,
+  }) {
+    final indexes = <int>{};
+    var outputIndex = 0;
+    var ayahOffset = 0;
+
+    for (final segment in text.split(RegExp(r'[\r\n]+'))) {
+      final currentAyahNumber = ayahNumber == null
+          ? null
+          : ayahNumber + ayahOffset;
+      var tokenIndex = 0;
+
+      for (final raw in segment.split(RegExp(r'\s+'))) {
+        final trimmed = raw.trim();
+        if (trimmed.isEmpty) continue;
+        tokenIndex++;
+
+        final normalized = normalizeForComparison(trimmed);
+        if (normalized.isEmpty) continue;
+
+        final spoken = _muqattaatExpansionFor(
+          rawToken: trimmed,
+          normalizedToken: normalized,
+          surahNumber: surahNumber,
+          ayahNumber: currentAyahNumber,
+          tokenIndex: tokenIndex,
+        );
+
+        if (spoken != null) {
+          for (var i = 0; i < spoken.length; i++) {
+            indexes.add(outputIndex + i);
+          }
+          outputIndex += spoken.length;
+        } else {
+          outputIndex += normalized
+              .split(' ')
+              .where((token) => token.isNotEmpty)
+              .length;
+        }
+      }
+
+      if (segment.trim().isNotEmpty) ayahOffset++;
+    }
+
+    return Set.unmodifiable(indexes);
   }
 
   /// Returns the display form(s) of a single raw Uthmani token.
@@ -119,9 +198,22 @@ abstract final class QuranArabicNormalizer {
   /// letter names ['الف','لام','ميم'] so that [_displayTokens] in
   /// LiveRecitationPage stays count-aligned with [tokenize].
   /// For all other tokens returns a list containing [rawToken] unchanged.
-  static List<String> displayExpansion(String rawToken) {
+  static List<String> displayExpansion(
+    String rawToken, {
+    int? surahNumber,
+    int? ayahNumber,
+    int? tokenIndex,
+  }) {
     final normalized = normalizeForComparison(rawToken);
-    final spoken = _muqattaatSpokenForms[normalized];
+    final spoken = tokenIndex == null
+        ? null
+        : _muqattaatExpansionFor(
+            rawToken: rawToken,
+            normalizedToken: normalized,
+            surahNumber: surahNumber,
+            ayahNumber: ayahNumber,
+            tokenIndex: tokenIndex,
+          );
     return spoken ?? [rawToken];
   }
 
@@ -130,31 +222,54 @@ abstract final class QuranArabicNormalizer {
   /// Recited words keep their original Quran text. Display-only waqaf and
   /// annotation tokens are attached to the nearest recited word so UI word
   /// count stays aligned with the comparison engine.
-  static List<String> displayTokens(String text) {
+  static List<String> displayTokens(
+    String text, {
+    int? surahNumber,
+    int? ayahNumber,
+  }) {
     final result = <String>[];
     var pendingPrefix = '';
 
-    for (final raw in text.split(RegExp(r'\s+'))) {
-      final trimmed = raw.trim();
-      if (trimmed.isEmpty) continue;
+    var ayahOffset = 0;
+    for (final segment in text.split(RegExp(r'[\r\n]+'))) {
+      final currentAyahNumber = ayahNumber == null
+          ? null
+          : ayahNumber + ayahOffset;
+      var tokenIndex = 0;
 
-      if (isDisplayOnlyToken(trimmed)) {
-        if (result.isEmpty) {
-          pendingPrefix = _joinDisplayTokens(pendingPrefix, trimmed);
-        } else {
-          result[result.length - 1] = _joinDisplayTokens(result.last, trimmed);
+      for (final raw in segment.split(RegExp(r'\s+'))) {
+        final trimmed = raw.trim();
+        if (trimmed.isEmpty) continue;
+        tokenIndex++;
+
+        if (isDisplayOnlyToken(trimmed)) {
+          if (result.isEmpty) {
+            pendingPrefix = _joinDisplayTokens(pendingPrefix, trimmed);
+          } else {
+            result[result.length - 1] = _joinDisplayTokens(
+              result.last,
+              trimmed,
+            );
+          }
+          continue;
         }
-        continue;
+
+        final expanded = displayExpansion(
+          trimmed,
+          surahNumber: surahNumber,
+          ayahNumber: currentAyahNumber,
+          tokenIndex: tokenIndex,
+        );
+        if (expanded.isEmpty) continue;
+
+        final first = pendingPrefix.isEmpty
+            ? expanded.first
+            : _joinDisplayTokens(pendingPrefix, expanded.first);
+        result.addAll([first, ...expanded.skip(1)]);
+        pendingPrefix = '';
       }
 
-      final expanded = displayExpansion(trimmed);
-      if (expanded.isEmpty) continue;
-
-      final first = pendingPrefix.isEmpty
-          ? expanded.first
-          : _joinDisplayTokens(pendingPrefix, expanded.first);
-      result.addAll([first, ...expanded.skip(1)]);
-      pendingPrefix = '';
+      if (segment.trim().isNotEmpty) ayahOffset++;
     }
 
     return List.unmodifiable(result);
@@ -220,25 +335,42 @@ abstract final class QuranArabicNormalizer {
     return t.isNotEmpty && normalizeForComparison(t).isEmpty;
   }
 
-  // Huruf muqattaʿat: normalized compact form → spoken letter-name tokens.
-  // Normalization strips U+0653 (maddah, in harakat range U+064B–U+065F),
-  // so e.g. الٓمٓ → الم after normalizeForComparison.
-  // Surah 42 has two muqattaʿat ayahs: 42:1 "حمٓ" → حم, 42:2 "عٓسٓقٓ" → عسق.
-  static const Map<String, List<String>> _muqattaatSpokenForms = {
-    'الم': ['الف', 'لام', 'ميم'],
-    'المص': ['الف', 'لام', 'ميم', 'صاد'],
-    'الر': ['الف', 'لام', 'را'],
-    'المر': ['الف', 'لام', 'ميم', 'را'],
-    'كهيعص': ['كاف', 'ها', 'يا', 'عين', 'صاد'],
-    'طه': ['طا', 'ها'],
-    'طسم': ['طا', 'سين', 'ميم'],
-    'طس': ['طا', 'سين'],
-    'يس': ['يا', 'سين'],
-    'ص': ['صاد'],
-    'حم': ['حا', 'ميم'],
-    'عسق': ['عين', 'سين', 'قاف'],
-    'ق': ['قاف'],
-    'ن': ['نون'],
+  // Huruf muqattaʿat: exact Quran context → spoken letter-name tokens.
+  //
+  // This must not be keyed by normalized text alone. Ordinary Quran words like
+  // أَلَمْ and ٱلْمَرْءِ normalize to strings that collide with muqattaʿat
+  // forms, but they are not standalone letter-name recitations.
+  static const Map<String, List<String>> _muqattaatSpokenByContext = {
+    '2:1:1:الٓمٓ': ['الف', 'لام', 'ميم'],
+    '3:1:1:الٓمٓ': ['الف', 'لام', 'ميم'],
+    '7:1:1:الٓمٓصٓ': ['الف', 'لام', 'ميم', 'صاد'],
+    '10:1:1:الٓر': ['الف', 'لام', 'را'],
+    '11:1:1:الٓر': ['الف', 'لام', 'را'],
+    '12:1:1:الٓر': ['الف', 'لام', 'را'],
+    '13:1:1:الٓمٓر': ['الف', 'لام', 'ميم', 'را'],
+    '14:1:1:الٓر': ['الف', 'لام', 'را'],
+    '15:1:1:الٓر': ['الف', 'لام', 'را'],
+    '19:1:1:كٓهيعٓصٓ': ['كاف', 'ها', 'يا', 'عين', 'صاد'],
+    '20:1:1:طه': ['طا', 'ها'],
+    '26:1:1:طسٓمٓ': ['طا', 'سين', 'ميم'],
+    '27:1:1:طسٓ': ['طا', 'سين'],
+    '28:1:1:طسٓمٓ': ['طا', 'سين', 'ميم'],
+    '29:1:1:الٓمٓ': ['الف', 'لام', 'ميم'],
+    '30:1:1:الٓمٓ': ['الف', 'لام', 'ميم'],
+    '31:1:1:الٓمٓ': ['الف', 'لام', 'ميم'],
+    '32:1:1:الٓمٓ': ['الف', 'لام', 'ميم'],
+    '36:1:1:يسٓ': ['يا', 'سين'],
+    '38:1:1:صٓ': ['صاد'],
+    '40:1:1:حمٓ': ['حا', 'ميم'],
+    '41:1:1:حمٓ': ['حا', 'ميم'],
+    '42:1:1:حمٓ': ['حا', 'ميم'],
+    '42:2:1:عٓسٓقٓ': ['عين', 'سين', 'قاف'],
+    '43:1:1:حمٓ': ['حا', 'ميم'],
+    '44:1:1:حمٓ': ['حا', 'ميم'],
+    '45:1:1:حمٓ': ['حا', 'ميم'],
+    '46:1:1:حمٓ': ['حا', 'ميم'],
+    '50:1:1:قٓ': ['قاف'],
+    '68:1:1:نٓ': ['نون'],
   };
 
   // ── Private helpers ───────────────────────────────────────────────────────
@@ -262,6 +394,9 @@ abstract final class QuranArabicNormalizer {
 
   static String _normalizeKnownUthmaniOrthography(String word) {
     return word
+        .replaceAll('صلواه', 'صلاه')
+        .replaceAll('زكواه', 'زكاه')
+        .replaceAll('حيواه', 'حياه')
         .replaceAll('رحمان', 'رحمن')
         .replaceAll('ذالكم', 'ذلكم')
         .replaceAll('ذالك', 'ذلك')
@@ -295,9 +430,23 @@ abstract final class QuranArabicNormalizer {
   static String _normalizeDaggerAlifOrthography(String word) {
     return word
         .replaceAll(_maqsurahDaggerAlif, 'ى')
-        .replaceAll(_wawDaggerAlif, 'ا')
         .replaceAll(_yaDaggerAlif, 'يا')
         .replaceAll(_daggerAlif, 'ا');
+  }
+
+  static List<String>? _muqattaatExpansionFor({
+    required String rawToken,
+    required String normalizedToken,
+    required int? surahNumber,
+    required int? ayahNumber,
+    required int tokenIndex,
+  }) {
+    if (surahNumber == null || ayahNumber == null) return null;
+    final key = '$surahNumber:$ayahNumber:$tokenIndex:$rawToken';
+    final spoken = _muqattaatSpokenByContext[key];
+    if (spoken == null) return null;
+    if (normalizedToken.isEmpty) return null;
+    return spoken;
   }
 
   static bool _isAnnotationToken(String token) {

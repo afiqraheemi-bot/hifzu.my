@@ -37,6 +37,7 @@ class _HafazanPageState extends ConsumerState<HafazanPage> {
       AppRoutes.liveRecitation,
       extra: LiveRecitationArgs(
         targetText: ayah.text,
+        surahNumber: target?.surahNumber,
         surahName: target?.name ?? 'Surah',
         ayahNumber: ayah.number,
         hasNextAyah: !value.isLast,

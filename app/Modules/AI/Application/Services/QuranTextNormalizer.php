@@ -13,7 +13,7 @@ namespace App\Modules\AI\Application\Services;
  *     ayah-end marks, verse numbers in Arabic/Indic/Western digits).
  *  2. Remove standalone annotation tokens (م ج لا قلى صلى …).
  *  3. Remove tatweel (kashida / U+0640).
- *  4. Normalize superscript alif (ىٰ → ى, وٰ → ا, يٰ → يا, remaining ٰ → ا).
+ *  4. Normalize superscript alif (ىٰ → ى, يٰ → يا, remaining ٰ → ا).
  *  5. Strip standard diacritics (harakat, sukun, shadda).
  *  6. Unify alif variants (أ إ آ ٱ → ا).
  *  7. Unify ya-maqsurah (ى → ي).
@@ -226,7 +226,6 @@ class QuranTextNormalizer
         $word = preg_replace('/'.self::TATWEEL.'/u', '', $word) ?? $word;
 
         $word = preg_replace('/ى['.self::HARAKAT.']*'.self::SUPERSCRIPT_ALIF.'/u', 'ى', $word) ?? $word;
-        $word = preg_replace('/و['.self::HARAKAT.']*'.self::SUPERSCRIPT_ALIF.'/u', 'ا', $word) ?? $word;
         $word = preg_replace('/ي['.self::HARAKAT.']*'.self::SUPERSCRIPT_ALIF.'/u', 'يا', $word) ?? $word;
         $word = preg_replace('/'.self::SUPERSCRIPT_ALIF.'/u', 'ا', $word) ?? $word;
 
@@ -238,7 +237,11 @@ class QuranTextNormalizer
         return str_replace(
             ['رحمان', 'الاه', 'ذالكم', 'ذالك', 'سماات'],
             ['رحمن', 'اله', 'ذلكم', 'ذلك', 'سماوات'],
-            $word,
+            str_replace(
+                ['صلواة', 'زكواة', 'حيواة', 'صلواه', 'زكواه', 'حيواه'],
+                ['صلاة', 'زكاة', 'حياة', 'صلاه', 'زكاه', 'حياه'],
+                $word,
+            ),
         );
     }
 

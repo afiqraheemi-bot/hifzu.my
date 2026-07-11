@@ -33,22 +33,30 @@ void main() {
       },
     );
 
-    test('matches contextual dagger alif above maqsurah and waw', () {
-      final cases = <String, String>{
-        'عَلَىٰ': 'على',
-        'تَرَىٰ': 'ترى',
-        'وَٱلْحَيَوٰةَ': 'والحياة',
-        'ٱلصَّلَوٰةَ': 'الصلاة',
-      };
+    test(
+      'matches contextual dagger alif above maqsurah and lexical waw forms',
+      () {
+        final cases = <String, String>{
+          'عَلَىٰ': 'على',
+          'تَرَىٰ': 'ترى',
+          'وَٱلْحَيَوٰةَ': 'والحياة',
+          'ٱلصَّلَوٰةَ': 'الصلاة',
+          'ٱلزَّكَوٰةَ': 'الزكاة',
+          'أَزْوَٰجٌ': 'ازواج',
+          'أَمْوَٰلَهُمْ': 'اموالهم',
+          'أَبْوَٰبٍ': 'ابواب',
+          'وَٰحِدَةًۭ': 'واحدة',
+        };
 
-      for (final entry in cases.entries) {
-        expect(
-          QuranArabicNormalizer.normalizeForComparison(entry.key),
-          QuranArabicNormalizer.normalizeForComparison(entry.value),
-          reason: '${entry.key} should match ${entry.value}',
-        );
-      }
-    });
+        for (final entry in cases.entries) {
+          expect(
+            QuranArabicNormalizer.normalizeForComparison(entry.key),
+            QuranArabicNormalizer.normalizeForComparison(entry.value),
+            reason: '${entry.key} should match ${entry.value}',
+          );
+        }
+      },
+    );
 
     test('unifies Alef Wasla (ٱ) to ا', () {
       final withWasla = QuranArabicNormalizer.normalizeForComparison('ٱللَّهِ');
@@ -465,45 +473,84 @@ void main() {
     // and is stripped by normalizeForComparison, so الٓمٓ → الم → ['الف','لام','ميم'].
 
     test('tokenize الٓمٓ (2:1 Al-Baqara) → 3 spoken tokens', () {
-      expect(QuranArabicNormalizer.tokenize('الٓمٓ'), ['الف', 'لام', 'ميم']);
+      expect(
+        QuranArabicNormalizer.tokenize('الٓمٓ', surahNumber: 2, ayahNumber: 1),
+        ['الف', 'لام', 'ميم'],
+      );
+    });
+
+    test('ordinary أَلَمْ does not expand to letter names', () {
+      expect(QuranArabicNormalizer.tokenize('أَلَمْ'), ['الم']);
+    });
+
+    test('ordinary ٱلْمَرْءِ does not expand to letter names', () {
+      expect(QuranArabicNormalizer.tokenize('ٱلْمَرْءِ'), ['المر']);
     });
 
     test('tokenize يسٓ (36:1 Ya-Sin) → 2 spoken tokens', () {
-      expect(QuranArabicNormalizer.tokenize('يسٓ'), ['يا', 'سين']);
+      expect(
+        QuranArabicNormalizer.tokenize('يسٓ', surahNumber: 36, ayahNumber: 1),
+        ['يا', 'سين'],
+      );
+    });
+
+    test('يسٓ without matching Quran context stays a normal token', () {
+      expect(QuranArabicNormalizer.tokenize('يسٓ'), ['يس']);
     });
 
     test('tokenize كٓهيعٓصٓ (19:1 Maryam) → 5 spoken tokens', () {
-      expect(QuranArabicNormalizer.tokenize('كٓهيعٓصٓ'), [
-        'كاف',
-        'ها',
-        'يا',
-        'عين',
-        'صاد',
-      ]);
+      expect(
+        QuranArabicNormalizer.tokenize(
+          'كٓهيعٓصٓ',
+          surahNumber: 19,
+          ayahNumber: 1,
+        ),
+        ['كاف', 'ها', 'يا', 'عين', 'صاد'],
+      );
     });
 
     test('tokenize حمٓ (40:1 Ghafir) → 2 spoken tokens', () {
-      expect(QuranArabicNormalizer.tokenize('حمٓ'), ['حا', 'ميم']);
+      expect(
+        QuranArabicNormalizer.tokenize('حمٓ', surahNumber: 40, ayahNumber: 1),
+        ['حا', 'ميم'],
+      );
     });
 
     test('tokenize عٓسٓقٓ (42:2 Ash-Shura) → 3 spoken tokens', () {
-      expect(QuranArabicNormalizer.tokenize('عٓسٓقٓ'), ['عين', 'سين', 'قاف']);
+      expect(
+        QuranArabicNormalizer.tokenize(
+          'عٓسٓقٓ',
+          surahNumber: 42,
+          ayahNumber: 2,
+        ),
+        ['عين', 'سين', 'قاف'],
+      );
     });
 
     test('tokenize قٓ (50:1 Qaf) → single token قاف', () {
-      expect(QuranArabicNormalizer.tokenize('قٓ'), ['قاف']);
+      expect(
+        QuranArabicNormalizer.tokenize('قٓ', surahNumber: 50, ayahNumber: 1),
+        ['قاف'],
+      );
     });
 
     test('tokenize نٓ (68:1 Al-Qalam) → single token نون', () {
-      expect(QuranArabicNormalizer.tokenize('نٓ'), ['نون']);
+      expect(
+        QuranArabicNormalizer.tokenize('نٓ', surahNumber: 68, ayahNumber: 1),
+        ['نون'],
+      );
     });
 
     test('displayExpansion الٓمٓ returns spoken letter list', () {
-      expect(QuranArabicNormalizer.displayExpansion('الٓمٓ'), [
-        'الف',
-        'لام',
-        'ميم',
-      ]);
+      expect(
+        QuranArabicNormalizer.displayExpansion(
+          'الٓمٓ',
+          surahNumber: 2,
+          ayahNumber: 1,
+          tokenIndex: 1,
+        ),
+        ['الف', 'لام', 'ميم'],
+      );
     });
 
     test(

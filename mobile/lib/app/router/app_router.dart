@@ -178,6 +178,7 @@ List<RouteBase> buildAppRoutes() {
         final args = LiveRecitationArgs.fromExtra(state.extra);
         return LiveRecitationPage(
           targetText: args.targetText,
+          surahNumber: args.surahNumber,
           surahName: args.surahName,
           ayahNumber: args.ayahNumber,
           hasNextAyah: args.hasNextAyah,

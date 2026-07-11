@@ -63,6 +63,7 @@ class _MurajaahSessionPageState extends ConsumerState<MurajaahSessionPage> {
       AppRoutes.liveRecitation,
       extra: LiveRecitationArgs(
         targetText: entry.ayahText,
+        surahNumber: entry.surahNumber,
         surahName: entry.surahName,
         ayahNumber: entry.ayahNumber,
         mode: LiveRecitationMode.murajaah,

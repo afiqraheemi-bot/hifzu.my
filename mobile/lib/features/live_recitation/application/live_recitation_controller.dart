@@ -68,23 +68,41 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   Future<void> start(
     String targetText, {
     LiveRecitationMode mode = LiveRecitationMode.hafazan,
+    int? surahNumber,
+    int? ayahNumber,
   }) async {
     if (state.isActive) return;
 
     final sessionGeneration = ++_sessionGeneration;
     _reset();
     _reconnectAttempts = 0;
-    _expectedWords = QuranArabicNormalizer.tokenize(targetText);
+    _expectedWords = QuranArabicNormalizer.tokenize(
+      targetText,
+      surahNumber: surahNumber,
+      ayahNumber: ayahNumber,
+    );
     final expectedDisplayWords = QuranArabicNormalizer.displayTokens(
       targetText,
+      surahNumber: surahNumber,
+      ayahNumber: ayahNumber,
     );
-    final terminalWordIndexes = _terminalWordIndexesFor(targetText);
+    final terminalWordIndexes = _terminalWordIndexesFor(
+      targetText,
+      surahNumber: surahNumber,
+      ayahNumber: ayahNumber,
+    );
+    final nonSkippableIndexes = QuranArabicNormalizer.muqattaatTokenIndexes(
+      targetText,
+      surahNumber: surahNumber,
+      ayahNumber: ayahNumber,
+    );
     final tuning = _LiveRecitationTuning.forMode(mode);
 
     _sequencer = QuranWordSequencer(
       expectedNormalized: _expectedWords,
       expectedDisplay: expectedDisplayWords,
       terminalWordIndexes: terminalWordIndexes,
+      nonSkippableIndexes: nonSkippableIndexes,
       maxConsecutiveMismatches: tuning.maxConsecutiveMismatches,
       lookaheadWords: tuning.lookaheadWords,
       lookbehindWords: tuning.lookbehindWords,
@@ -114,6 +132,8 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   Future<void> restart(
     String targetText, {
     LiveRecitationMode mode = LiveRecitationMode.hafazan,
+    int? surahNumber,
+    int? ayahNumber,
   }) async {
     _reconnectTimer?.cancel();
     _sessionGeneration++;
@@ -125,7 +145,12 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
       await _cleanup();
     }
     state = state.copyWith(status: LiveRecitationStatus.idle);
-    await start(targetText, mode: mode);
+    await start(
+      targetText,
+      mode: mode,
+      surahNumber: surahNumber,
+      ayahNumber: ayahNumber,
+    );
   }
 
   /// Stop the session manually (called on page dispose / navigation back).
@@ -353,7 +378,11 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     }
   }
 
-  Set<int> _terminalWordIndexesFor(String targetText) {
+  Set<int> _terminalWordIndexesFor(
+    String targetText, {
+    int? surahNumber,
+    int? ayahNumber,
+  }) {
     final segments = targetText
         .split(RegExp(r'[\r\n]+'))
         .map((segment) => segment.trim())
@@ -361,11 +390,17 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     final indexes = <int>{};
     var cursor = 0;
 
+    var ayahOffset = 0;
     for (final segment in segments) {
-      final count = QuranArabicNormalizer.tokenize(segment).length;
+      final count = QuranArabicNormalizer.tokenize(
+        segment,
+        surahNumber: surahNumber,
+        ayahNumber: ayahNumber == null ? null : ayahNumber + ayahOffset,
+      ).length;
       if (count == 0) continue;
       cursor += count;
       indexes.add(cursor - 1);
+      ayahOffset++;
     }
 
     if (indexes.isEmpty && _expectedWords.isNotEmpty) {

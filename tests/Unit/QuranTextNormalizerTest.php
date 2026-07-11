@@ -173,7 +173,7 @@ class QuranTextNormalizerTest extends TestCase
         $this->assertSame('الله', $this->normalizer->normalizeForComparison('اللـّه'));
     }
 
-    public function test_normalize_matches_contextual_dagger_alif_on_maqsurah_and_waw(): void
+    public function test_normalize_matches_contextual_dagger_alif_on_maqsurah_and_lexical_waw(): void
     {
         $this->assertSame(
             $this->normalizer->normalizeForComparison('على'),
@@ -190,6 +190,30 @@ class QuranTextNormalizerTest extends TestCase
         $this->assertSame(
             $this->normalizer->normalizeForComparison('الصلاة'),
             $this->normalizer->normalizeForComparison('ٱلصَّلَوٰةَ'),
+        );
+        $this->assertSame(
+            $this->normalizer->normalizeForComparison('الزكاة'),
+            $this->normalizer->normalizeForComparison('ٱلزَّكَوٰةَ'),
+        );
+        $this->assertSame(
+            $this->normalizer->normalizeForComparison('ازواج'),
+            $this->normalizer->normalizeForComparison('أَزْوَٰجٌ'),
+        );
+        $this->assertSame(
+            $this->normalizer->normalizeForComparison('اموالهم'),
+            $this->normalizer->normalizeForComparison('أَمْوَٰلَهُمْ'),
+        );
+        $this->assertSame(
+            $this->normalizer->normalizeForComparison('ابواب'),
+            $this->normalizer->normalizeForComparison('أَبْوَٰبٍ'),
+        );
+        $this->assertSame(
+            $this->normalizer->normalizeForComparison('واحدة'),
+            $this->normalizer->normalizeForComparison('وَٰحِدَةًۭ'),
+        );
+        $this->assertNotSame(
+            $this->normalizer->normalizeForComparison('ازاج'),
+            $this->normalizer->normalizeForComparison('أَزْوَٰجٌ'),
         );
     }
 

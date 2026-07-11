@@ -18,6 +18,7 @@ final _dueEntry = MurajaahDueEntry(
   id: 'bank-1',
   ayahId: 'ayah-1',
   surahId: 'surah-1',
+  surahNumber: 112,
   ayahNumber: 1,
   ayahText: 'قل هو الله أحد',
   surahName: 'Al-Ikhlas',

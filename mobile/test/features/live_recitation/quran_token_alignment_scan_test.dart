@@ -247,8 +247,16 @@ void main() {
 
           totalAyat++;
 
-          final displayCount = QuranArabicNormalizer.displayTokens(text).length;
-          final normalizedCount = QuranArabicNormalizer.tokenize(text).length;
+          final displayCount = QuranArabicNormalizer.displayTokens(
+            text,
+            surahNumber: surahNum,
+            ayahNumber: ayahNum,
+          ).length;
+          final normalizedCount = QuranArabicNormalizer.tokenize(
+            text,
+            surahNumber: surahNum,
+            ayahNumber: ayahNum,
+          ).length;
 
           if (displayCount != normalizedCount) {
             mismatches.add(

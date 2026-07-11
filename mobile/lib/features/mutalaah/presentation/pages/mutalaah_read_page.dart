@@ -278,6 +278,7 @@ class _AyahCard extends StatelessWidget {
         AppRoutes.liveRecitation,
         extra: LiveRecitationArgs(
           targetText: currentAyah.text,
+          surahNumber: surah.number,
           surahName: surah.name,
           ayahNumber: currentAyah.number,
           hasNextAyah: hasNext,

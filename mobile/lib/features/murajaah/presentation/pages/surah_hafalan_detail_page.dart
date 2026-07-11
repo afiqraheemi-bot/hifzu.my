@@ -163,6 +163,7 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
       AppRoutes.liveRecitation,
       extra: LiveRecitationArgs(
         targetText: targetText,
+        surahNumber: group.number,
         surahName: group.name,
         ayahNumber: group.entries.firstOrNull?.ayahNumber,
         mode: LiveRecitationMode.murajaah,

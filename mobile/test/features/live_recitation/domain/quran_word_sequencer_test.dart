@@ -115,6 +115,46 @@ void main() {
       expect(seq.currentExpected, 'الرحيم');
     });
 
+    test('matches lexical dagger-alef waw words without corrupting waw', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: QuranArabicNormalizer.tokenize(
+          'ٱلصَّلَوٰةَ ٱلزَّكَوٰةَ ٱلْحَيَوٰةَ أَزْوَٰجٌ أَمْوَٰلَهُمْ أَبْوَٰبٍ وَٰحِدَةًۭ',
+        ),
+      );
+
+      for (final word in [
+        'الصلاة',
+        'الزكاة',
+        'الحياة',
+        'ازواج',
+        'اموالهم',
+        'ابواب',
+        'واحدة',
+      ]) {
+        final event = seq.advance(_spokenWord(word));
+        expect(
+          event?.result.type,
+          WordMatchType.match,
+          reason:
+              '$word normalized=${QuranArabicNormalizer.normalizeForComparison(word)} '
+              'expected=${seq.currentExpected}',
+        );
+      }
+
+      expect(seq.isDone, isTrue);
+    });
+
+    test('rejects corrupted dagger-alef waw normal word', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: QuranArabicNormalizer.tokenize('أَزْوَٰجٌ'),
+      );
+
+      final event = seq.advance(_word('ازاج'));
+
+      expect(event?.result.type, WordMatchType.mismatch);
+      expect(seq.pointer, 0);
+    });
+
     test('matches split alif-lam rahman transcript as one Quran token', () {
       final seq = QuranWordSequencer(expectedNormalized: ['الرحمن', 'الرحيم']);
 
@@ -874,7 +914,11 @@ void main() {
       () {
         // tokenize expands the compact Uthmani token to 3 spoken-form tokens.
         final seq = QuranWordSequencer(
-          expectedNormalized: QuranArabicNormalizer.tokenize('الٓمٓ'),
+          expectedNormalized: QuranArabicNormalizer.tokenize(
+            'الٓمٓ',
+            surahNumber: 2,
+            ayahNumber: 1,
+          ),
         );
 
         expect(seq.advance(_word('الف'))?.result.type, WordMatchType.match);
@@ -887,5 +931,25 @@ void main() {
         expect(seq.isDone, isTrue);
       },
     );
+
+    test('wrong muqattaʿat letter order is rejected', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: QuranArabicNormalizer.tokenize(
+          'يسٓ',
+          surahNumber: 36,
+          ayahNumber: 1,
+        ),
+        nonSkippableIndexes: QuranArabicNormalizer.muqattaatTokenIndexes(
+          'يسٓ',
+          surahNumber: 36,
+          ayahNumber: 1,
+        ),
+      );
+
+      final event = seq.advance(_word('سين'));
+
+      expect(event?.result.type, WordMatchType.mismatch);
+      expect(seq.pointer, 0);
+    });
   });
 }
