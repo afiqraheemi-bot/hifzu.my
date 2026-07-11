@@ -398,20 +398,5 @@ void main() {
       expect(source, contains('QuranText(parts.single.text'));
       expect(source, contains('QuranText(part.text'));
     });
-
-    test('Semak Bacaan sheet and result display Quran target via QuranText', () {
-      final sheet = read(
-        'lib/features/ai_recitation/presentation/widgets/semak_bacaan_sheet.dart',
-      );
-      final result = read(
-        'lib/features/ai_recitation/presentation/widgets/semak_bacaan_result.dart',
-      );
-      expect(
-        sheet,
-        contains('QuranText(\n                      widget.targetText'),
-      );
-      expect(result, contains('QuranText(ayah.targetText'));
-      expect(result, contains('QuranText(error.target'));
-    });
   });
 }

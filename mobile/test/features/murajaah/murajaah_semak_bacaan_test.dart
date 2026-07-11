@@ -4,9 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifzu_mobile/app/router/app_routes.dart';
 import 'package:hifzu_mobile/core/presentation/components/components.dart';
-import 'package:hifzu_mobile/features/ai_recitation/application/arabic_speech_recognizer.dart';
-import 'package:hifzu_mobile/features/ai_recitation/application/recitation_audio_recorder.dart';
-import 'package:hifzu_mobile/features/ai_recitation/domain/entities/recitation_assessment.dart';
 import 'package:hifzu_mobile/features/child/application/child_providers.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_args.dart';
 import 'package:hifzu_mobile/features/murajaah/data/repositories/murajaah_repository_impl.dart';
@@ -68,32 +65,6 @@ class _FakeMurajaahRepository implements MurajaahRepository {
   );
 }
 
-class _FakeSpeechRecognizer implements ArabicSpeechRecognizer {
-  _FakeSpeechRecognizer(this._transcript);
-  final String _transcript;
-
-  @override
-  RecitationSpeechMetadata? get lastMetadata => null;
-
-  @override
-  Future<String> listen() async => _transcript;
-
-  @override
-  Future<void> stop() async {}
-
-  @override
-  Future<void> cancel() async {}
-}
-
-class _FakeAudioRecorder implements RecitationAudioRecorder {
-  @override
-  Future<void> start() async => throw StateError('no mic in tests');
-  @override
-  Future<RecordedRecitationAudio?> stop() async => null;
-  @override
-  Future<void> cancel() async {}
-}
-
 // ---------------------------------------------------------------------------
 // Test helper
 // ---------------------------------------------------------------------------
@@ -101,19 +72,12 @@ class _FakeAudioRecorder implements RecitationAudioRecorder {
 Widget _buildPage({
   String initialLocation = '/',
   _FakeMurajaahRepository? murajaahRepo,
-  ArabicSpeechRecognizer? speechRecognizer,
   String?
   livePopsWithResult, // when set, fake live route immediately pops with this result
 }) {
   final repo = murajaahRepo ?? _FakeMurajaahRepository();
   final container = ProviderContainer(
-    overrides: [
-      murajaahRepositoryProvider.overrideWithValue(repo),
-      arabicSpeechRecognizerProvider.overrideWithValue(
-        speechRecognizer ?? _FakeSpeechRecognizer('قُلۡ هُوَ ٱللَّهُ أَحَدٌ'),
-      ),
-      recitationAudioRecorderProvider.overrideWithValue(_FakeAudioRecorder()),
-    ],
+    overrides: [murajaahRepositoryProvider.overrideWithValue(repo)],
   );
   container.read(selectedChildProvider.notifier).select('child-1');
 
