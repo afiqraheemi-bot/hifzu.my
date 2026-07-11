@@ -2,7 +2,7 @@
 
 namespace Tests\Unit;
 
-use App\Modules\AI\Infrastructure\Stt\DeepgramProvider;
+use App\Modules\AI\Infrastructure\Stt\DeepgramFileSttProvider;
 use App\Modules\AI\Infrastructure\Stt\GoogleSpeechProvider;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\Request;
@@ -14,7 +14,7 @@ class SttProviderParsingTest extends TestCase
 {
     public function test_deepgram_response_parsing_maps_transcript_confidence_and_word_timestamps(): void
     {
-        $provider = new DeepgramProvider(new HttpFactory);
+        $provider = new DeepgramFileSttProvider(new HttpFactory);
 
         $transcription = $provider->parseResponse([
             'metadata' => ['duration' => 2.4],
@@ -88,7 +88,7 @@ class SttProviderParsingTest extends TestCase
             ]),
         ]);
 
-        $provider = new DeepgramProvider(app(HttpFactory::class));
+        $provider = new DeepgramFileSttProvider(app(HttpFactory::class));
         $provider->transcribe(UploadedFile::fake()->create('recitation.pcm', 16, 'audio/pcm'));
 
         Http::assertSent(function (Request $request): bool {
@@ -124,7 +124,7 @@ class SttProviderParsingTest extends TestCase
             ]),
         ]);
 
-        $provider = new DeepgramProvider(app(HttpFactory::class));
+        $provider = new DeepgramFileSttProvider(app(HttpFactory::class));
         $provider->transcribe(UploadedFile::fake()->create('recitation.wav', 16, 'audio/wav'));
 
         Http::assertSent(function (Request $request): bool {

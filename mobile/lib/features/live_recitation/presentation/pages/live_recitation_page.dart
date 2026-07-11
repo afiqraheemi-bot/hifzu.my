@@ -48,7 +48,9 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
     _flowContract = LearningFlowContract.forMode(widget.mode);
     _controller = ref.read(liveRecitationControllerProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _controller.start(widget.targetText);
+      if (mounted) {
+        _controller.start(widget.targetText, mode: widget.mode);
+      }
     });
   }
 
@@ -178,7 +180,10 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
                     session: session,
                     totalWords: _displayWords.length,
                     showNext: widget.hasNextAyah,
-                    onRetry: () => _controller.restart(widget.targetText),
+                    onRetry: () => _controller.restart(
+                      widget.targetText,
+                      mode: widget.mode,
+                    ),
                     onNext: _finishAndContinue,
                     onDone: _finishResult,
                   ),
@@ -192,8 +197,10 @@ class _LiveRecitationPageState extends ConsumerState<LiveRecitationPage> {
                       body:
                           'Sambungan langsung tidak stabil. Sila cuba semula.',
                       ctaLabel: 'Cuba semula',
-                      onCtaPressed: () =>
-                          _controller.restart(widget.targetText),
+                      onCtaPressed: () => _controller.restart(
+                        widget.targetText,
+                        mode: widget.mode,
+                      ),
                     ),
                   ),
                 ],

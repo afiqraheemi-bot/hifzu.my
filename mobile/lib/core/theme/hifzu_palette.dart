@@ -18,7 +18,7 @@ import 'package:flutter/material.dart';
 ///      Quran text lives on surface (white), cream, or surfaceAlt only.
 ///   2. Gold is reserved for rare premium accents.
 ///      Do not use gold for status, navigation, or gamified rewards.
-///   3. Teal is reserved for live/recording indicators and Tarteel mode.
+///   3. Teal is reserved for live recitation indicators.
 ///      Do not use teal for generic CTAs.
 ///   4. Danger (red) is error and destructive-action only — never
 ///      synonymous with "wrong Quran pronunciation" to avoid distressing
@@ -36,7 +36,7 @@ abstract final class HifzuPalette {
   static const mint = Color(0xFFBEEAD8); // soft accent surface (reserved)
 
   /// Teal accent — the dot above the HIFZU wordmark.
-  /// Reserved for: recording indicator, Tarteel-mode correct feedback.
+  /// Reserved for: live recitation indicator and correct feedback.
   /// Do NOT use for generic primary CTAs.
   static const teal = Color(0xFF2DD4BF);
 
@@ -87,10 +87,12 @@ abstract final class HifzuPalette {
     BoxShadow(color: Color(0x26241F4B), blurRadius: 48, offset: Offset(0, 16)),
   ];
 
-  // ── Tarteel mode ──────────────────────────────────────────────────────────
+  // ── Live recitation ───────────────────────────────────────────────────────
   static const tarteelCorrect = Color(0xFF22C55E); // word matched — green
   static const tarteelSkipped = Color(0xFFF59E0B); // lookahead skip — amber
-  static const tarteelStuck = Color(0xFFEF4444);   // mismatch — reserved for errors only
+  static const tarteelStuck = Color(
+    0xFFEF4444,
+  ); // mismatch — reserved for errors only
   static const tarteelPending = Color(0xFF7E7897); // not yet reached
 
   // ── Dark theme tokens (defined, not yet activated) ────────────────────────

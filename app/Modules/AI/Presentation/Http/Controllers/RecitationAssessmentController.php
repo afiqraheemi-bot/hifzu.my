@@ -401,7 +401,7 @@ class RecitationAssessmentController
         if ($mismatch) {
             Log::warning('FORENSIC: WAV header sample rate ≠ Flutter AudioContext rate — repairing header before STT', array_merge($forensic, [
                 'fix' => 'rewriting WAV header sample_rate from '.$wavHeaderRate.' to '.$flutterRate,
-                'wav_header_file' => 'mobile/lib/features/ai_recitation/application/recitation_audio_recorder.dart',
+                'wav_header_file' => 'mobile/lib/features/live_recitation/application/speech_audio_streamer.dart',
                 'wav_builder_method' => '_wavFromPcm16()',
                 'wav_sample_rate_offset' => '24 bytes into WAV header (uint32-LE)',
             ]));

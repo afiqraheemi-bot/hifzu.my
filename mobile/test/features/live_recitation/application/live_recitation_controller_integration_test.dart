@@ -79,6 +79,48 @@ void main() {
     });
 
     test(
+      'mutalaah accepts medium-confidence consonant-only vowel match',
+      () async {
+        final harness = _Harness();
+        addTearDown(harness.dispose);
+
+        await harness.start('عَلِمَ', mode: LiveRecitationMode.mutalaah);
+        harness.socket.emitWordData([
+          {'word': 'علم', 'start': 0.0, 'end': 0.25, 'confidence': 0.74},
+        ], isFinal: true);
+        await _flush();
+
+        final session = harness.container.read(
+          liveRecitationControllerProvider,
+        );
+        expect(session.wordPointer, 1);
+        expect(session.matchResults[0].type, WordMatchType.match);
+        expect(harness.haptics.mismatchCount, 0);
+      },
+    );
+
+    test(
+      'murajaah stays strict on medium-confidence consonant-only vowel match',
+      () async {
+        final harness = _Harness();
+        addTearDown(harness.dispose);
+
+        await harness.start('عَلِمَ', mode: LiveRecitationMode.murajaah);
+        harness.socket.emitWordData([
+          {'word': 'علم', 'start': 0.0, 'end': 0.25, 'confidence': 0.74},
+        ], isFinal: true);
+        await _flush();
+
+        final session = harness.container.read(
+          liveRecitationControllerProvider,
+        );
+        expect(session.wordPointer, 0);
+        expect(session.matchResults[0].type, WordMatchType.mismatch);
+        expect(harness.haptics.mismatchCount, 1);
+      },
+    );
+
+    test(
       'skipped word recovery marks skipped word and keeps later word matched',
       () async {
         final harness = _Harness();
@@ -611,10 +653,13 @@ class _Harness {
   final _FakeLiveSttSocketConnector socketConnector;
   final _FakeLiveRecitationHaptics haptics;
 
-  Future<void> start(String targetText) {
+  Future<void> start(
+    String targetText, {
+    LiveRecitationMode mode = LiveRecitationMode.hafazan,
+  }) {
     return container
         .read(liveRecitationControllerProvider.notifier)
-        .start(targetText);
+        .start(targetText, mode: mode);
   }
 
   void emitFinalWords(List<String> words) =>

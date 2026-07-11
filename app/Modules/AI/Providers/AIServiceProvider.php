@@ -6,7 +6,7 @@ use App\Modules\AI\Application\Contracts\StreamingSttProvider;
 use App\Modules\AI\Application\Contracts\SttProvider;
 use App\Modules\AI\Application\Contracts\TajwidAssessmentService;
 use App\Modules\AI\Application\Services\AdvisoryTajwidAssessmentService;
-use App\Modules\AI\Infrastructure\Stt\DeepgramProvider;
+use App\Modules\AI\Infrastructure\Stt\DeepgramFileSttProvider;
 use App\Modules\AI\Infrastructure\Stt\DeepgramStreamingProvider;
 use App\Modules\AI\Infrastructure\Stt\GoogleSpeechProvider;
 use App\Modules\AI\Infrastructure\Stt\NullSttProvider;
@@ -18,7 +18,7 @@ class AIServiceProvider extends ServiceProvider
     {
         $this->app->bind(SttProvider::class, function ($app): SttProvider {
             return match (config('stt.provider')) {
-                'deepgram' => $app->make(DeepgramProvider::class),
+                'deepgram' => $app->make(DeepgramFileSttProvider::class),
                 'google' => $app->make(GoogleSpeechProvider::class),
                 default => $app->make(NullSttProvider::class),
             };

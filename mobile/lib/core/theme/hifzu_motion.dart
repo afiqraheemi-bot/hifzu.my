@@ -59,7 +59,7 @@ abstract final class HifzuMotion {
   static const ayahFadeDuration = reverent;
   static const ayahFadeCurve = enter;
 
-  /// Result reveal fade: score card entering after AI assessment.
+  /// Result reveal fade: score card entering after live recitation.
   static const resultRevealDuration = gentle;
   static const resultRevealCurve = emphasised;
 

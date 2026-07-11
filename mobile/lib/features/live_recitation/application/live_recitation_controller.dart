@@ -65,7 +65,10 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   /// [targetText] is the concatenated Uthmani text to recite.
   /// The text is tokenized and normalized internally; the original
   /// Uthmani display words are preserved separately for the UI.
-  Future<void> start(String targetText) async {
+  Future<void> start(
+    String targetText, {
+    LiveRecitationMode mode = LiveRecitationMode.hafazan,
+  }) async {
     if (state.isActive) return;
 
     final sessionGeneration = ++_sessionGeneration;
@@ -76,11 +79,16 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
       targetText,
     );
     final terminalWordIndexes = _terminalWordIndexesFor(targetText);
+    final tuning = _LiveRecitationTuning.forMode(mode);
 
     _sequencer = QuranWordSequencer(
       expectedNormalized: _expectedWords,
       expectedDisplay: expectedDisplayWords,
       terminalWordIndexes: terminalWordIndexes,
+      maxConsecutiveMismatches: tuning.maxConsecutiveMismatches,
+      lookaheadWords: tuning.lookaheadWords,
+      lookbehindWords: tuning.lookbehindWords,
+      vowelConfidenceFloor: tuning.vowelConfidenceFloor,
       sessionStart: DateTime.now(),
     );
 
@@ -103,7 +111,10 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   ///
   /// Used by the result screen retry action. It waits for any previous
   /// microphone/WebSocket cleanup to finish before opening a fresh stream.
-  Future<void> restart(String targetText) async {
+  Future<void> restart(
+    String targetText, {
+    LiveRecitationMode mode = LiveRecitationMode.hafazan,
+  }) async {
     _reconnectTimer?.cancel();
     _sessionGeneration++;
     final wasActive = state.isActive;
@@ -114,7 +125,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
       await _cleanup();
     }
     state = state.copyWith(status: LiveRecitationStatus.idle);
-    await start(targetText);
+    await start(targetText, mode: mode);
   }
 
   /// Stop the session manually (called on page dispose / navigation back).
@@ -449,6 +460,43 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   int? _secondsToMilliseconds(Object? value) {
     if (value is! num) return null;
     return (value.toDouble() * 1000).round();
+  }
+}
+
+class _LiveRecitationTuning {
+  const _LiveRecitationTuning({
+    required this.maxConsecutiveMismatches,
+    required this.lookaheadWords,
+    required this.lookbehindWords,
+    required this.vowelConfidenceFloor,
+  });
+
+  final int maxConsecutiveMismatches;
+  final int lookaheadWords;
+  final int lookbehindWords;
+  final double vowelConfidenceFloor;
+
+  factory _LiveRecitationTuning.forMode(LiveRecitationMode mode) {
+    return switch (mode) {
+      LiveRecitationMode.mutalaah => const _LiveRecitationTuning(
+        maxConsecutiveMismatches: 2,
+        lookaheadWords: 4,
+        lookbehindWords: 40,
+        vowelConfidenceFloor: 0.70,
+      ),
+      LiveRecitationMode.hafazan => const _LiveRecitationTuning(
+        maxConsecutiveMismatches: 3,
+        lookaheadWords: 3,
+        lookbehindWords: 64,
+        vowelConfidenceFloor: 0.76,
+      ),
+      LiveRecitationMode.murajaah => const _LiveRecitationTuning(
+        maxConsecutiveMismatches: 3,
+        lookaheadWords: 2,
+        lookbehindWords: 48,
+        vowelConfidenceFloor: 0.82,
+      ),
+    };
   }
 }
 

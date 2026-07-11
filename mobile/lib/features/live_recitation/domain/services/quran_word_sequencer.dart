@@ -50,6 +50,7 @@ class QuranWordSequencer {
     this.maxConsecutiveMismatches = 3,
     this.lookaheadWords = 2,
     this.lookbehindWords = 48,
+    this.vowelConfidenceFloor = 0.82,
     DateTime? sessionStart,
   }) : _expected = List.unmodifiable(expectedNormalized),
        _terminalWordIndexes = Set.unmodifiable(
@@ -74,6 +75,7 @@ class QuranWordSequencer {
   final int maxConsecutiveMismatches;
   final int lookaheadWords;
   final int lookbehindWords;
+  final double vowelConfidenceFloor;
   static const int _immediateLookbehindWords = 8;
   final DateTime _sessionStart;
 
@@ -113,6 +115,9 @@ class QuranWordSequencer {
     if (receivedNorm == expectedNorm) {
       if (_hasExplicitHarakatConflict(word, _pointer)) {
         return _handleMismatch(word, now, matchSource: 'harakat');
+      }
+      if (_hasWeakVowelEvidence(word, _pointer)) {
+        return _handleMismatch(word, now, matchSource: 'harakat_uncertain');
       }
       return _handleMatch(word, now);
     } else if (_isTerminalWaqfMatch(receivedNorm, expectedNorm)) {
@@ -311,6 +316,20 @@ class QuranWordSequencer {
 
     return QuranArabicNormalizer.harakatSignature(expected) !=
         QuranArabicNormalizer.harakatSignature(word.text);
+  }
+
+  bool _hasWeakVowelEvidence(LiveTranscriptWord word, int expectedIndex) {
+    if (QuranArabicNormalizer.hasExplicitHarakat(word.text)) return false;
+    final confidence = word.confidence;
+    if (confidence == null || confidence >= vowelConfidenceFloor) return false;
+    if (expectedIndex < 0 || expectedIndex >= _expectedDisplay.length) {
+      return false;
+    }
+
+    final expected = _expectedDisplay[expectedIndex];
+    return QuranArabicNormalizer.isVowelSensitiveDisplayWord(expected) &&
+        QuranArabicNormalizer.normalizeForComparison(expected) ==
+            word.normalizedText;
   }
 
   int? _lookaheadIndexFor(String receivedNorm) {

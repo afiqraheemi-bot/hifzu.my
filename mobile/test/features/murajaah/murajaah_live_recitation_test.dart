@@ -227,7 +227,7 @@ void main() {
   });
 
   testWidgets(
-    'Semak Bacaan uses Live Recitation as primary and batch sheet is not shown',
+    'Semak Bacaan routes directly to Live Recitation without legacy recorder',
     (tester) async {
       await tester.pumpWidget(_buildPage());
       await tester.pumpAndSettle();
@@ -294,7 +294,7 @@ void main() {
   );
 
   testWidgets(
-    'live close without accuracy does not open batch Semak Bacaan sheet',
+    'live close without accuracy returns to Murajaah without recorder sheet',
     (tester) async {
       await tester.pumpWidget(_buildPage(livePopsWithResult: 'closed'));
       await tester.pumpAndSettle();

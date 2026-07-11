@@ -125,7 +125,7 @@ abstract final class HifzuTypography {
   }
 
   /// 27px · lh 2.0 · ls 0 · ws 0 · Scheherazade New
-  /// Preview contexts — due-queue rows, Semak Bacaan contextCard, bank list.
+  /// Preview contexts — due-queue rows, live recitation context cards, bank list.
   static TextStyle ayahPreview({Color color = HifzuPalette.ink}) {
     return TextStyle(
       fontFamily: 'ScheherazadeNew',

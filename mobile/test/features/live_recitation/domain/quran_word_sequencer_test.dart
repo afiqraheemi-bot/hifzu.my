@@ -179,6 +179,60 @@ void main() {
       expect(seq.isDone, isTrue);
     });
 
+    test(
+      'flags low-confidence consonant-only match on vowel-sensitive word',
+      () {
+        final seq = QuranWordSequencer(
+          expectedNormalized: QuranArabicNormalizer.tokenize('عَلِمَ'),
+          expectedDisplay: QuranArabicNormalizer.displayTokens('عَلِمَ'),
+        );
+
+        final event = seq.advance(_spokenWord('علم', confidence: 0.68));
+
+        expect(event, isNotNull);
+        expect(event!.result.type, WordMatchType.mismatch);
+        expect(event.matchSource, 'harakat_uncertain');
+        expect(seq.pointer, 0);
+      },
+    );
+
+    test('keeps high-confidence consonant-only match accepted', () {
+      final seq = QuranWordSequencer(
+        expectedNormalized: QuranArabicNormalizer.tokenize('عَلِمَ'),
+        expectedDisplay: QuranArabicNormalizer.displayTokens('عَلِمَ'),
+      );
+
+      final event = seq.advance(_spokenWord('علم', confidence: 0.94));
+
+      expect(event, isNotNull);
+      expect(event!.result.type, WordMatchType.match);
+      expect(event.matchSource, 'exact');
+      expect(seq.isDone, isTrue);
+    });
+
+    test('accepts Al-Kafirun 109:4 abadtum spoken harakat form', () {
+      final target = 'وَلَآ أَنَا۠ عَابِدٌۭ مَّا عَبَدتُّمْ';
+      final seq = QuranWordSequencer(
+        expectedNormalized: QuranArabicNormalizer.tokenize(target),
+        expectedDisplay: QuranArabicNormalizer.displayTokens(target),
+      );
+
+      for (final word in ['ولا', 'انا', 'عابد', 'ما']) {
+        expect(
+          seq.advance(_spokenWord(word))?.result.type,
+          WordMatchType.match,
+          reason: 'word=$word',
+        );
+      }
+
+      final event = seq.advance(_spokenWord('عَبَدْتُمْ'));
+
+      expect(event, isNotNull);
+      expect(event!.result.type, WordMatchType.match);
+      expect(event.result.expectedWord, 'عبدتم');
+      expect(seq.isDone, isTrue);
+    });
+
     test('Al-Fatihah ayah 3 completes with Deepgram-style tokens', () {
       final seq = QuranWordSequencer(
         expectedNormalized: QuranArabicNormalizer.tokenize(

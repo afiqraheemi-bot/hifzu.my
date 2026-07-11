@@ -7,11 +7,11 @@ use App\Modules\AI\Application\Data\TajwidAnalysisResult;
 /**
  * Contract for the tajwid/pronunciation assessment layer.
  *
- * Phase 2 (current): AdvisoryTajwidAssessmentService — returns advisory notes
+ * Current implementation: AdvisoryTajwidAssessmentService — returns advisory notes
  * derived from the Deepgram transcript. Cannot reliably detect harakat, mad,
  * ghunnah, makhraj, or qalqalah errors; all notes are explicitly advisory.
  *
- * Phase 3 (future): PhonemeTajwidAssessmentService — backed by forced alignment
+ * Future implementation: PhonemeTajwidAssessmentService — backed by forced alignment
  * (e.g. Montreal Forced Aligner + Quran lexicon) or a Quran-specific phoneme
  * recognition model, enabling word-level pronunciation scoring.
  *

@@ -164,6 +164,21 @@ abstract final class QuranArabicNormalizer {
   /// the recognizer or a manual transcript.
   static bool hasExplicitHarakat(String word) => _harakat.hasMatch(word);
 
+  /// True when a word has enough short-vowel information that a consonant-only
+  /// STT match should be treated carefully if confidence is weak.
+  static bool isVowelSensitiveDisplayWord(String word) {
+    final signature = harakatSignature(word);
+    if (normalizeForComparison(signature).length < 3) return false;
+
+    var shortVowels = 0;
+    for (final codePoint in signature.runes) {
+      if (_isShortVowelCodePoint(codePoint)) {
+        shortVowels++;
+      }
+    }
+    return shortVowels >= 2;
+  }
+
   /// Normalized short-vowel signature used for conservative harakat checking.
   ///
   /// This intentionally keeps base Arabic letters plus U+064B–U+065F marks and
@@ -180,6 +195,7 @@ abstract final class QuranArabicNormalizer {
     w = _normalizeKnownUthmaniOrthography(w);
     w = w.replaceAll(_presentationForms, ' ');
     w = w.replaceAll(_nonArabicOrHarakat, '');
+    w = _normalizeKnownHarakatOrthography(word, w);
     return w;
   }
 
@@ -250,6 +266,30 @@ abstract final class QuranArabicNormalizer {
         .replaceAll('ذالكم', 'ذلكم')
         .replaceAll('ذالك', 'ذلك')
         .replaceAll('سماات', 'سماوات');
+  }
+
+  static String _normalizeKnownHarakatOrthography(
+    String original,
+    String signature,
+  ) {
+    if (normalizeForComparison(original) != 'عبدتم') {
+      return signature;
+    }
+
+    // Al-Kafirun 109:4 is stored in Uthmani form as عَبَدتُّمْ. Common STT
+    // and teaching pronunciation surface it as عَبَدْتُمْ / abadtum. Treat the
+    // dal-sukun + ta form and the Uthmani ta-shadda form as equivalent for the
+    // harakat advisory layer only; the rendered Quran text stays untouched.
+    return signature.replaceAll('دْت', 'دت').replaceAll('دتّ', 'دت');
+  }
+
+  static bool _isShortVowelCodePoint(int codePoint) {
+    return codePoint == 0x064e || // fatha
+        codePoint == 0x064f || // damma
+        codePoint == 0x0650 || // kasra
+        codePoint == 0x064b || // fathatan
+        codePoint == 0x064c || // dammatan
+        codePoint == 0x064d; // kasratan
   }
 
   static String _normalizeDaggerAlifOrthography(String word) {

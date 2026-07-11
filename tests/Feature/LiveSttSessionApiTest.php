@@ -123,6 +123,7 @@ class LiveSttSessionApiTest extends TestCase
             'stt.deepgram.api_key' => 'master-key-xyz',
             'stt.deepgram.auth_grant_endpoint' => 'https://api.deepgram.com/v1/auth/grant',
             'stt.deepgram.live_ttl_seconds' => 45,
+            'stt.deepgram.alternatives' => 3,
             'stt.streaming_provider' => 'deepgram',
         ]);
 
@@ -141,9 +142,11 @@ class LiveSttSessionApiTest extends TestCase
             ->assertJsonPath('authorization_type', 'bearer')
             ->assertJsonPath('config.encoding', 'linear16')
             ->assertJsonPath('config.sample_rate', 16000)
+            ->assertJsonPath('config.alternatives', 3)
             ->assertJsonPath('config.authorization_header', 'Authorization: Bearer <token>');
 
         $this->assertNotSame('master-key-xyz', $response->json('token'));
+        $this->assertStringContainsString('alternatives=3', $response->json('ws_url'));
 
         Http::assertSent(function ($request) {
             return $request->url() === 'https://api.deepgram.com/v1/auth/grant'
@@ -159,6 +162,7 @@ class LiveSttSessionApiTest extends TestCase
         config([
             'stt.deepgram.api_key' => 'master-key-xyz',
             'stt.deepgram.auth_grant_endpoint' => 'https://api.deepgram.com/v1/auth/grant',
+            'stt.deepgram.alternatives' => 3,
             'stt.streaming_provider' => 'deepgram',
         ]);
 
@@ -178,7 +182,8 @@ class LiveSttSessionApiTest extends TestCase
         $response->assertCreated()
             ->assertJsonPath('config.encoding', 'linear16')
             ->assertJsonPath('config.sample_rate', 48000)
-            ->assertJsonPath('config.channels', 1);
+            ->assertJsonPath('config.channels', 1)
+            ->assertJsonPath('config.alternatives', 3);
 
         $this->assertStringContainsString('sample_rate=48000', $response->json('ws_url'));
         $this->assertStringContainsString('encoding=linear16', $response->json('ws_url'));

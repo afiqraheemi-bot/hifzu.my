@@ -219,6 +219,28 @@ void main() {
         QuranArabicNormalizer.normalizeForComparison('عَلَمَ'),
       );
     });
+
+    test('treats Al-Kafirun abadtum Uthmani and spoken forms equally', () {
+      expect(
+        QuranArabicNormalizer.normalizeForComparison('عَبَدتُّمْ'),
+        QuranArabicNormalizer.normalizeForComparison('عَبَدْتُمْ'),
+      );
+      expect(
+        QuranArabicNormalizer.harakatSignature('عَبَدتُّمْ'),
+        QuranArabicNormalizer.harakatSignature('عَبَدْتُمْ'),
+      );
+    });
+
+    test('identifies words that need cautious vowel matching', () {
+      expect(
+        QuranArabicNormalizer.isVowelSensitiveDisplayWord('عَلِمَ'),
+        isTrue,
+      );
+      expect(
+        QuranArabicNormalizer.isVowelSensitiveDisplayWord('قُلْ'),
+        isFalse,
+      );
+    });
   });
 
   group('QuranArabicNormalizer.tokenize', () {

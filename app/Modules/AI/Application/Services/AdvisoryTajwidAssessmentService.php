@@ -6,7 +6,7 @@ use App\Modules\AI\Application\Contracts\TajwidAssessmentService;
 use App\Modules\AI\Application\Data\TajwidAnalysisResult;
 
 /**
- * Phase 2 implementation: advisory-only tajwid assessment.
+ * Advisory-only tajwid analysis.
  *
  * Deepgram returns a normalised Arabic transcript, not phoneme data. It cannot
  * reliably distinguish harakat, sukun, mad duration, ghunnah, makhraj, or
@@ -14,7 +14,7 @@ use App\Modules\AI\Application\Data\TajwidAnalysisResult;
  * through as advisory, with a clear disclaimer, so the client never
  * misrepresents them as definitive tajwid judgements.
  *
- * Phase 3 roadmap — to replace this service, implement TajwidAssessmentService
+ * Future upgrade path: replace this service with a TajwidAssessmentService
  * with one of:
  *   • Forced alignment  — Montreal Forced Aligner + Quran Arabic lexicon
  *     (quantized Arabic Quran phoneme dictionary from EveryAyah dataset)

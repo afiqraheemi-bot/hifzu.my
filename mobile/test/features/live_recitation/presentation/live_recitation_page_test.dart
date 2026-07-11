@@ -578,7 +578,7 @@ void main() {
     expect(find.text('•••'), findsNothing);
   });
 
-  testWidgets('error state offers live retry, not batch fallback', (
+  testWidgets('error state offers live retry without legacy fallback', (
     tester,
   ) async {
     final harness = _WidgetHarness(credentialExpired: true);

@@ -11,7 +11,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 
-class DeepgramProvider implements SttProvider
+class DeepgramFileSttProvider implements SttProvider
 {
     public function __construct(
         private readonly HttpFactory $http,

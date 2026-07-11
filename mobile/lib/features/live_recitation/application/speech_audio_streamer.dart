@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hifzu_mobile/features/ai_recitation/application/native_sample_rate_stub.dart'
-    if (dart.library.js_interop) 'package:hifzu_mobile/features/ai_recitation/application/native_sample_rate_web.dart';
+import 'package:hifzu_mobile/features/live_recitation/application/native_sample_rate_stub.dart'
+    if (dart.library.js_interop) 'package:hifzu_mobile/features/live_recitation/application/native_sample_rate_web.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
 import 'package:record/record.dart';
 

@@ -10,7 +10,7 @@ return [
         'auth_grant_endpoint' => env('DEEPGRAM_AUTH_GRANT_ENDPOINT', 'https://api.deepgram.com/v1/auth/grant'),
         'model' => env('DEEPGRAM_MODEL', 'nova-3'),
         'language' => env('DEEPGRAM_LANGUAGE', 'ar'),
-        'alternatives' => env('DEEPGRAM_ALTERNATIVES', 1),
+        'alternatives' => env('DEEPGRAM_ALTERNATIVES', 3),
         'live_ttl_seconds' => env('DEEPGRAM_LIVE_TTL_SECONDS', 60),
     ],
 

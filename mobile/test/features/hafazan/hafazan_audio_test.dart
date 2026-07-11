@@ -212,7 +212,7 @@ void main() {
       );
       expect(ulangButton.variant, HifzuButtonVariant.ghost);
 
-      // Semak Bacaan is the main action and appears above Dengar.
+      // The live recitation action appears above Dengar.
       final dengarTop = tester
           .getTopLeft(find.widgetWithText(HifzuButton, 'Dengar'))
           .dy;

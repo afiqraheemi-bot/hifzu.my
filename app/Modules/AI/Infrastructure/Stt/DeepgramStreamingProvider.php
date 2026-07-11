@@ -39,6 +39,7 @@ class DeepgramStreamingProvider implements StreamingSttProvider
         $ttl = $this->resolvedTtlSeconds();
         $sampleRate = $this->resolvedSampleRate($options['sample_rate'] ?? null);
         $channels = $this->resolvedChannels($options['channels'] ?? null);
+        $alternatives = $this->resolvedAlternatives();
 
         try {
             $response = $this->http
@@ -76,7 +77,7 @@ class DeepgramStreamingProvider implements StreamingSttProvider
         $expiresIn = isset($payload['expires_in'])
             ? max(self::MIN_TTL_SECONDS, min(self::MAX_TTL_SECONDS, (int) floor((float) $payload['expires_in'])))
             : $ttl;
-        $wsUrl = $this->buildWsUrl($sampleRate, $channels);
+        $wsUrl = $this->buildWsUrl($sampleRate, $channels, $alternatives);
         $expiresAt = new \DateTimeImmutable("+{$expiresIn} seconds");
 
         Log::info('Deepgram streaming token issued', [
@@ -97,6 +98,7 @@ class DeepgramStreamingProvider implements StreamingSttProvider
                 'encoding' => self::ENCODING,
                 'sample_rate' => $sampleRate,
                 'channels' => $channels,
+                'alternatives' => $alternatives,
                 'authorization_header' => 'Authorization: Bearer <token>',
             ],
         );
@@ -107,7 +109,7 @@ class DeepgramStreamingProvider implements StreamingSttProvider
         return 'deepgram';
     }
 
-    private function buildWsUrl(int $sampleRate, int $channels): string
+    private function buildWsUrl(int $sampleRate, int $channels, int $alternatives): string
     {
         $params = http_build_query([
             'model' => config('stt.deepgram.model', 'nova-3'),
@@ -120,6 +122,7 @@ class DeepgramStreamingProvider implements StreamingSttProvider
             'diarize' => 'false',
             'words' => 'true',
             'interim_results' => 'true',
+            'alternatives' => $alternatives,
         ]);
 
         return rtrim($this->streamingEndpoint(), '?').'?'.$params;
@@ -154,6 +157,13 @@ class DeepgramStreamingProvider implements StreamingSttProvider
         $channels = is_numeric($value) ? (int) $value : self::CHANNELS;
 
         return max(1, min(2, $channels));
+    }
+
+    private function resolvedAlternatives(): int
+    {
+        $alternatives = (int) config('stt.deepgram.alternatives', 3);
+
+        return max(1, min(5, $alternatives));
     }
 
     private function authGrantEndpoint(): string
