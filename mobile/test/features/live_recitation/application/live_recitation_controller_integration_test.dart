@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,7 @@ import 'package:hifzu_mobile/features/live_recitation/data/datasources/live_stt_
 import 'package:hifzu_mobile/features/live_recitation/data/datasources/live_stt_socket.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/live_recitation_session.dart';
 import 'package:hifzu_mobile/features/live_recitation/domain/models/word_match_result.dart';
+import 'package:hifzu_mobile/features/live_recitation/domain/services/quran_arabic_normalizer.dart';
 import 'package:record/record.dart';
 
 void main() {
@@ -30,6 +32,159 @@ void main() {
       expect(session.wordPointer, 1);
       expect(session.matchResults[0].type, WordMatchType.match);
       expect(harness.haptics.mismatchCount, 0);
+    });
+
+    test(
+      'next ayah start waits for completed cleanup and opens fresh runtime',
+      () async {
+        final stopCompleter = Completer<String?>();
+        final harness = _Harness(stopCompleter: stopCompleter);
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ هُوَ', mode: LiveRecitationMode.mutalaah);
+        harness.emitFinalWords(['قل', 'هو']);
+        await _flush();
+
+        expect(
+          harness.container.read(liveRecitationControllerProvider).status,
+          LiveRecitationStatus.completed,
+        );
+        expect(harness.socketConnector.connectCount, 1);
+        expect(harness.recorder.startStreamCalls, 1);
+
+        final oldSocket = harness.socket;
+        final nextSocket = harness.useFreshSocket();
+        final nextStart = harness.start(
+          'ٱللَّهُ أَحَدٌ',
+          mode: LiveRecitationMode.mutalaah,
+        );
+        await _flush();
+
+        expect(
+          harness.container.read(liveRecitationControllerProvider).status,
+          LiveRecitationStatus.connecting,
+          reason: 'new session must wait for old mic cleanup',
+        );
+        expect(harness.socketConnector.connectCount, 1);
+        expect(harness.recorder.startStreamCalls, 1);
+
+        stopCompleter.complete(null);
+        await nextStart;
+        await _flush();
+
+        final session = harness.container.read(
+          liveRecitationControllerProvider,
+        );
+        expect(session.status, LiveRecitationStatus.listening);
+        expect(session.wordPointer, 0);
+        expect(session.matchResults, hasLength(2));
+        expect(harness.socketConnector.connectCount, 2);
+        expect(harness.recorder.startStreamCalls, 2);
+        expect(oldSocket.closed, isTrue);
+        expect(nextSocket.closed, isFalse);
+      },
+    );
+
+    test(
+      'old connection callbacks are ignored after next ayah transition',
+      () async {
+        final harness = _Harness();
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ هُوَ', mode: LiveRecitationMode.mutalaah);
+        final oldSocket = harness.socket;
+        final nextSocket = harness.useFreshSocket();
+        final nextStart = harness.start(
+          'ٱللَّهُ أَحَدٌ',
+          mode: LiveRecitationMode.mutalaah,
+        );
+
+        oldSocket.emitWords(['قل'], isFinal: true);
+        await nextStart;
+        await _flush();
+
+        var session = harness.container.read(liveRecitationControllerProvider);
+        expect(session.status, LiveRecitationStatus.listening);
+        expect(session.wordPointer, 0);
+        expect(session.matchResults.every((r) => r.isPending), isTrue);
+
+        nextSocket.emitWords(['الله', 'احد'], isFinal: true);
+        await _flush();
+
+        session = harness.container.read(liveRecitationControllerProvider);
+        expect(session.status, LiveRecitationStatus.completed);
+        expect(session.wordPointer, 2);
+      },
+    );
+
+    test(
+      'multiple consecutive next ayah transitions use one mic and socket each',
+      () async {
+        final harness = _Harness();
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ هُوَ', mode: LiveRecitationMode.mutalaah);
+        harness.emitFinalWords(['قل', 'هو']);
+        await _flush();
+
+        var nextSocket = harness.useFreshSocket();
+        await harness.start(
+          'ٱللَّهُ أَحَدٌ',
+          mode: LiveRecitationMode.mutalaah,
+        );
+        nextSocket.emitWords(['الله', 'احد'], isFinal: true);
+        await _flush();
+
+        nextSocket = harness.useFreshSocket();
+        await harness.start(
+          'ٱللَّهُ ٱلصَّمَدُ',
+          mode: LiveRecitationMode.mutalaah,
+        );
+        await _flush();
+
+        final session = harness.container.read(
+          liveRecitationControllerProvider,
+        );
+        expect(session.status, LiveRecitationStatus.listening);
+        expect(session.wordPointer, 0);
+        expect(session.transcript.fullText, isEmpty);
+        expect(harness.socketConnector.connectCount, 3);
+        expect(harness.recorder.startStreamCalls, 3);
+        expect(harness.recorder.activeStreams, 1);
+
+        nextSocket.emitWords(['الله', 'الصمد'], isFinal: true);
+        await _flush();
+        expect(
+          harness.container.read(liveRecitationControllerProvider).status,
+          LiveRecitationStatus.completed,
+        );
+      },
+    );
+
+    test('retry after next ayah transition opens a fresh session', () async {
+      final harness = _Harness();
+      addTearDown(harness.dispose);
+
+      await harness.start('قُلْ هُوَ', mode: LiveRecitationMode.mutalaah);
+      harness.emitFinalWords(['قل', 'هو']);
+      await _flush();
+
+      final nextSocket = harness.useFreshSocket();
+      await harness.start('ٱللَّهُ أَحَدٌ', mode: LiveRecitationMode.mutalaah);
+      nextSocket.emitWords(['الله', 'احد'], isFinal: true);
+      await _flush();
+
+      harness.useFreshSocket();
+      await harness.container
+          .read(liveRecitationControllerProvider.notifier)
+          .restart('ٱللَّهُ أَحَدٌ', mode: LiveRecitationMode.mutalaah);
+      await _flush();
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.status, LiveRecitationStatus.listening);
+      expect(session.wordPointer, 0);
+      expect(harness.socketConnector.connectCount, 3);
+      expect(harness.recorder.activeStreams, 1);
     });
 
     test('interim words advance pointer before finalization', () async {
@@ -98,6 +253,84 @@ void main() {
         expect(harness.haptics.mismatchCount, 0);
       },
     );
+
+    test('hafazan receives words, reveals progress, and completes', () async {
+      final harness = _Harness();
+      addTearDown(harness.dispose);
+
+      await harness.start(
+        'قُلْ يَـٰٓأَيُّهَا ٱلْكَـٰفِرُونَ',
+        mode: LiveRecitationMode.hafazan,
+      );
+      harness.emitFinalWords(['قل', 'يا', 'ايها', 'الكافرون']);
+      await _flush();
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.status, LiveRecitationStatus.completed);
+      expect(session.wordPointer, 3);
+      expect(session.matchResults.map((r) => r.type), [
+        WordMatchType.match,
+        WordMatchType.match,
+        WordMatchType.match,
+      ]);
+    });
+
+    test(
+      'hafazan and murajaah use the same controller lifecycle path',
+      () async {
+        for (final mode in [
+          LiveRecitationMode.hafazan,
+          LiveRecitationMode.murajaah,
+        ]) {
+          final harness = _Harness();
+          addTearDown(harness.dispose);
+
+          await harness.start('قُلْ هُوَ ٱللَّهُ أَحَدٌ', mode: mode);
+          expect(
+            harness.container.read(liveRecitationControllerProvider).status,
+            LiveRecitationStatus.listening,
+            reason: mode.name,
+          );
+          expect(harness.socketConnector.connectCount, 1, reason: mode.name);
+          expect(harness.recorder.startStreamCalls, 1, reason: mode.name);
+
+          harness.emitFinalWords(['قل', 'هو', 'الله', 'احد']);
+          await _flush();
+
+          expect(
+            harness.container.read(liveRecitationControllerProvider).status,
+            LiveRecitationStatus.completed,
+            reason: mode.name,
+          );
+          expect(harness.recorder.activeStreams, 0, reason: mode.name);
+        }
+      },
+    );
+
+    test('hafazan long ayah does not hang', () async {
+      final harness = _Harness();
+      addTearDown(harness.dispose);
+      final ayah = _quranAyah(2, 282);
+      final words = QuranArabicNormalizer.tokenize(
+        ayah,
+        surahNumber: 2,
+        ayahNumber: 282,
+      );
+
+      await harness.start(
+        ayah,
+        mode: LiveRecitationMode.hafazan,
+        surahNumber: 2,
+        ayahNumber: 282,
+      );
+      harness.emitFinalWords(words);
+      await _flush();
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.status, LiveRecitationStatus.completed);
+      expect(session.wordPointer, words.length);
+      expect(session.matchResults, hasLength(words.length));
+    });
 
     test(
       'murajaah stays strict on medium-confidence consonant-only vowel match',
@@ -623,7 +856,11 @@ class _Harness {
     bool credentialExpired = false,
     bool microphoneAllowed = true,
     bool permanentError = false,
-  }) : recorder = _FakeLiveAudioRecorder(permissionGranted: microphoneAllowed),
+    Completer<String?>? stopCompleter,
+  }) : recorder = _FakeLiveAudioRecorder(
+         permissionGranted: microphoneAllowed,
+         stopCompleter: stopCompleter,
+       ),
        socket = _FakeLiveSttSocketConnection(),
        socketConnector = _FakeLiveSttSocketConnector(
          _FakeLiveSttSocketConnection(),
@@ -656,10 +893,17 @@ class _Harness {
   Future<void> start(
     String targetText, {
     LiveRecitationMode mode = LiveRecitationMode.hafazan,
+    int? surahNumber,
+    int? ayahNumber,
   }) {
     return container
         .read(liveRecitationControllerProvider.notifier)
-        .start(targetText, mode: mode);
+        .start(
+          targetText,
+          mode: mode,
+          surahNumber: surahNumber,
+          ayahNumber: ayahNumber,
+        );
   }
 
   void emitFinalWords(List<String> words) =>
@@ -810,11 +1054,15 @@ class _FakeLiveRecitationHaptics implements LiveRecitationHaptics {
 }
 
 class _FakeLiveAudioRecorder implements LiveAudioRecorder {
-  _FakeLiveAudioRecorder({required this.permissionGranted});
+  _FakeLiveAudioRecorder({required this.permissionGranted, this.stopCompleter});
 
   final _controller = StreamController<Uint8List>.broadcast();
   final bool permissionGranted;
+  final Completer<String?>? stopCompleter;
   bool started = false;
+  int startStreamCalls = 0;
+  int stopCalls = 0;
+  int activeStreams = 0;
 
   void emit(Uint8List chunk) => _controller.add(chunk);
 
@@ -824,14 +1072,38 @@ class _FakeLiveAudioRecorder implements LiveAudioRecorder {
   @override
   Future<Stream<Uint8List>> startStream(RecordConfig config) async {
     started = true;
+    startStreamCalls++;
+    activeStreams++;
     return _controller.stream;
   }
 
   @override
-  Future<String?> stop() async => null;
+  Future<String?> stop() async {
+    stopCalls++;
+    if (activeStreams > 0) activeStreams--;
+    if (stopCompleter != null && !stopCompleter!.isCompleted) {
+      return stopCompleter!.future;
+    }
+    return null;
+  }
 
   @override
   void dispose() {}
 }
 
 Future<void> _flush() => Future<void>.delayed(Duration.zero);
+
+String _quranAyah(int surahNumber, int ayahNumber) {
+  final file = File('../database/seeders/data/quran.json');
+  final data = jsonDecode(file.readAsStringSync()) as List<dynamic>;
+  for (final surah in data.cast<Map<String, dynamic>>()) {
+    if (surah['surah_number'] != surahNumber) continue;
+    for (final ayah
+        in (surah['ayahs'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+      if (ayah['ayah_number'] == ayahNumber) {
+        return ayah['text_uthmani'] as String;
+      }
+    }
+  }
+  throw StateError('Missing Quran ayah $surahNumber:$ayahNumber');
+}

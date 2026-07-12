@@ -71,9 +71,13 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     int? surahNumber,
     int? ayahNumber,
   }) async {
-    if (state.isActive) return;
-
     final sessionGeneration = ++_sessionGeneration;
+    state = const LiveRecitationSession(
+      status: LiveRecitationStatus.connecting,
+    );
+    await _prepareForNewSession();
+    if (sessionGeneration != _sessionGeneration) return;
+
     _reset();
     _reconnectAttempts = 0;
     _expectedWords = QuranArabicNormalizer.tokenize(
@@ -158,6 +162,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     if (!state.isActive) return;
     _sessionGeneration++;
     _reconnectTimer?.cancel();
+    _invalidateActiveConnection();
     if (complete) {
       state = state.copyWith(
         status: LiveRecitationStatus.completed,
@@ -449,6 +454,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   }
 
   Future<void> _cleanup() async {
+    _invalidateActiveConnection();
     final handle = _sttHandle;
     final wsSub = _wsSub;
     _sttHandle = null;
@@ -462,6 +468,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   }
 
   void _cleanupCompletedConnection() {
+    _invalidateActiveConnection();
     final handle = _sttHandle;
     final wsSub = _wsSub;
     _sttHandle = null;
@@ -470,17 +477,43 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     handle?.keepAliveTimer?.cancel();
     handle?.keepAliveTimer = null;
 
-    final audioCleanup = _sttSessionManager.stopAudioOnly(handle).whenComplete(
-      () {
-        _completedCleanupInFlight = null;
-      },
-    );
-    _completedCleanupInFlight = audioCleanup;
-    unawaited(audioCleanup.catchError((_) {}));
-    unawaited(wsSub?.cancel() ?? Future<void>.value());
-    unawaited(
-      _sttSessionManager.closeConnectionOnly(handle).catchError((_) {}),
-    );
+    final cleanup = _cleanupCompletedHandle(handle, wsSub).whenComplete(() {
+      _completedCleanupInFlight = null;
+    });
+    _completedCleanupInFlight = cleanup;
+    unawaited(cleanup);
+  }
+
+  Future<void> _cleanupCompletedHandle(
+    LiveSttSessionHandle? handle,
+    StreamSubscription<dynamic>? wsSub,
+  ) async {
+    try {
+      await _sttSessionManager.stopAudioOnly(handle);
+    } catch (_) {}
+    try {
+      unawaited(wsSub?.cancel() ?? Future<void>.value());
+    } catch (_) {}
+    try {
+      await _sttSessionManager.closeConnectionOnly(handle);
+    } catch (_) {}
+  }
+
+  Future<void> _prepareForNewSession() async {
+    _reconnectTimer?.cancel();
+    _invalidateActiveConnection();
+
+    if (_sttHandle != null || _wsSub != null || state.isActive) {
+      await _runCleanup();
+    } else {
+      await (_cleanupInFlight ?? Future<void>.value());
+    }
+
+    await (_completedCleanupInFlight ?? Future<void>.value());
+  }
+
+  void _invalidateActiveConnection() {
+    _activeConnectionGeneration = ++_connectionGeneration;
   }
 
   void _reset() {
