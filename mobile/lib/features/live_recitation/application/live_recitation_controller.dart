@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_haptics.dart';
 import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_metrics.dart';
@@ -41,6 +42,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
 
   int _reconnectAttempts = 0;
   static const _maxReconnects = 3;
+  static const _completedCleanupWaitTimeout = Duration(milliseconds: 750);
   Timer? _reconnectTimer;
   Future<void>? _cleanupInFlight;
   Future<void>? _completedCleanupInFlight;
@@ -75,56 +77,70 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     state = const LiveRecitationSession(
       status: LiveRecitationStatus.connecting,
     );
-    await _prepareForNewSession();
-    if (sessionGeneration != _sessionGeneration) return;
 
-    _reset();
-    _reconnectAttempts = 0;
-    _expectedWords = QuranArabicNormalizer.tokenize(
-      targetText,
-      surahNumber: surahNumber,
-      ayahNumber: ayahNumber,
-    );
-    final expectedDisplayWords = QuranArabicNormalizer.displayTokens(
-      targetText,
-      surahNumber: surahNumber,
-      ayahNumber: ayahNumber,
-    );
-    final terminalWordIndexes = _terminalWordIndexesFor(
-      targetText,
-      surahNumber: surahNumber,
-      ayahNumber: ayahNumber,
-    );
-    final nonSkippableIndexes = QuranArabicNormalizer.muqattaatTokenIndexes(
-      targetText,
-      surahNumber: surahNumber,
-      ayahNumber: ayahNumber,
-    );
-    final tuning = _LiveRecitationTuning.forMode(mode);
+    try {
+      await _prepareForNewSession();
+      if (sessionGeneration != _sessionGeneration) return;
 
-    _sequencer = QuranWordSequencer(
-      expectedNormalized: _expectedWords,
-      expectedDisplay: expectedDisplayWords,
-      terminalWordIndexes: terminalWordIndexes,
-      nonSkippableIndexes: nonSkippableIndexes,
-      maxConsecutiveMismatches: tuning.maxConsecutiveMismatches,
-      lookaheadWords: tuning.lookaheadWords,
-      lookbehindWords: tuning.lookbehindWords,
-      vowelConfidenceFloor: tuning.vowelConfidenceFloor,
-      sessionStart: DateTime.now(),
-    );
+      _reset();
+      _reconnectAttempts = 0;
+      _expectedWords = QuranArabicNormalizer.tokenize(
+        targetText,
+        surahNumber: surahNumber,
+        ayahNumber: ayahNumber,
+      );
+      final expectedDisplayWords = QuranArabicNormalizer.displayTokens(
+        targetText,
+        surahNumber: surahNumber,
+        ayahNumber: ayahNumber,
+      );
+      final terminalWordIndexes = _terminalWordIndexesFor(
+        targetText,
+        surahNumber: surahNumber,
+        ayahNumber: ayahNumber,
+      );
+      final nonSkippableIndexes = QuranArabicNormalizer.muqattaatTokenIndexes(
+        targetText,
+        surahNumber: surahNumber,
+        ayahNumber: ayahNumber,
+      );
+      final tuning = _LiveRecitationTuning.forMode(mode);
 
-    _matchResults = List.generate(
-      _expectedWords.length,
-      (i) => WordMatchResult.pending(_expectedWords[i], i),
-    );
+      _sequencer = QuranWordSequencer(
+        expectedNormalized: _expectedWords,
+        expectedDisplay: expectedDisplayWords,
+        terminalWordIndexes: terminalWordIndexes,
+        nonSkippableIndexes: nonSkippableIndexes,
+        maxConsecutiveMismatches: tuning.maxConsecutiveMismatches,
+        lookaheadWords: tuning.lookaheadWords,
+        lookbehindWords: tuning.lookbehindWords,
+        vowelConfidenceFloor: tuning.vowelConfidenceFloor,
+        sessionStart: DateTime.now(),
+      );
 
-    state = LiveRecitationSession(
-      status: LiveRecitationStatus.connecting,
-      wordPointer: 0,
-      matchResults: List.unmodifiable(_matchResults),
-      connectedAt: DateTime.now(),
-    );
+      _matchResults = List.generate(
+        _expectedWords.length,
+        (i) => WordMatchResult.pending(_expectedWords[i], i),
+      );
+
+      state = LiveRecitationSession(
+        status: LiveRecitationStatus.connecting,
+        wordPointer: 0,
+        matchResults: List.unmodifiable(_matchResults),
+        connectedAt: DateTime.now(),
+      );
+    } catch (error, stack) {
+      if (sessionGeneration != _sessionGeneration) return;
+      if (kDebugMode) {
+        debugPrint('LiveRecitation start setup failed: $error\n$stack');
+      }
+      state = LiveRecitationSession(
+        status: LiveRecitationStatus.error,
+        errorMessage: 'Tidak dapat memulakan sesi langsung. Sila cuba semula.',
+        completedAt: DateTime.now(),
+      );
+      return;
+    }
 
     await _openConnection(sessionGeneration);
   }
@@ -145,8 +161,12 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     if (wasActive) {
       await _runCleanup();
     } else {
-      await (_completedCleanupInFlight ?? Future<void>.value());
-      await _cleanup();
+      await _waitForCompletedCleanup();
+      if (_sttHandle != null || _wsSub != null) {
+        await _cleanup();
+      } else {
+        _invalidateActiveConnection();
+      }
     }
     state = state.copyWith(status: LiveRecitationStatus.idle);
     await start(
@@ -446,15 +466,20 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     final inFlight = _cleanupInFlight;
     if (inFlight != null) return inFlight;
 
-    final future = _cleanup().whenComplete(() {
-      _cleanupInFlight = null;
+    final cleanupGeneration = _invalidateActiveConnection();
+    final future = _cleanup(invalidateConnection: false).whenComplete(() {
+      if (cleanupGeneration == _activeConnectionGeneration) {
+        _cleanupInFlight = null;
+      }
     });
     _cleanupInFlight = future;
     return future;
   }
 
-  Future<void> _cleanup() async {
-    _invalidateActiveConnection();
+  Future<void> _cleanup({bool invalidateConnection = true}) async {
+    if (invalidateConnection) {
+      _invalidateActiveConnection();
+    }
     final handle = _sttHandle;
     final wsSub = _wsSub;
     _sttHandle = null;
@@ -468,7 +493,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   }
 
   void _cleanupCompletedConnection() {
-    _invalidateActiveConnection();
+    final cleanupGeneration = _invalidateActiveConnection();
     final handle = _sttHandle;
     final wsSub = _wsSub;
     _sttHandle = null;
@@ -478,7 +503,9 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     handle?.keepAliveTimer = null;
 
     final cleanup = _cleanupCompletedHandle(handle, wsSub).whenComplete(() {
-      _completedCleanupInFlight = null;
+      if (cleanupGeneration == _activeConnectionGeneration) {
+        _completedCleanupInFlight = null;
+      }
     });
     _completedCleanupInFlight = cleanup;
     unawaited(cleanup);
@@ -503,17 +530,49 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     _reconnectTimer?.cancel();
     _invalidateActiveConnection();
 
-    if (_sttHandle != null || _wsSub != null || state.isActive) {
+    if (_sttHandle != null || _wsSub != null) {
       await _runCleanup();
     } else {
-      await (_cleanupInFlight ?? Future<void>.value());
+      final cleanup = _cleanupInFlight;
+      if (cleanup != null) {
+        await cleanup;
+        if (identical(_cleanupInFlight, cleanup)) {
+          _cleanupInFlight = null;
+        }
+      }
     }
 
-    await (_completedCleanupInFlight ?? Future<void>.value());
+    await _waitForCompletedCleanup();
   }
 
-  void _invalidateActiveConnection() {
+  Future<void> _waitForCompletedCleanup() async {
+    final cleanup = _completedCleanupInFlight;
+    if (cleanup == null) return;
+
+    try {
+      await cleanup.timeout(_completedCleanupWaitTimeout);
+    } on TimeoutException {
+      if (identical(_completedCleanupInFlight, cleanup)) {
+        _completedCleanupInFlight = null;
+      }
+      if (kDebugMode) {
+        debugPrint(
+          'LiveRecitation completed cleanup timed out; continuing new session.',
+        );
+      }
+    } catch (error, stack) {
+      if (identical(_completedCleanupInFlight, cleanup)) {
+        _completedCleanupInFlight = null;
+      }
+      if (kDebugMode) {
+        debugPrint('LiveRecitation completed cleanup failed: $error\n$stack');
+      }
+    }
+  }
+
+  int _invalidateActiveConnection() {
     _activeConnectionGeneration = ++_connectionGeneration;
+    return _activeConnectionGeneration;
   }
 
   void _reset() {

@@ -85,6 +85,146 @@ void main() {
       },
     );
 
+    test('cleanup timeout continues into a fresh listening session', () async {
+      final harness = _Harness(stopCompleter: Completer<String?>());
+      addTearDown(harness.dispose);
+
+      await harness.start('قُلْ هُوَ', mode: LiveRecitationMode.mutalaah);
+      harness.emitFinalWords(['قل', 'هو']);
+      await _flush();
+
+      harness.useFreshSocket();
+      final nextStart = harness.start(
+        'ٱللَّهُ أَحَدٌ',
+        mode: LiveRecitationMode.mutalaah,
+      );
+
+      await Future<void>.delayed(const Duration(milliseconds: 850));
+      await nextStart;
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.status, LiveRecitationStatus.listening);
+      expect(session.wordPointer, 0);
+      expect(harness.socketConnector.connectCount, 2);
+      expect(harness.recorder.startStreamCalls, 2);
+    });
+
+    test('prepare throws and transitions into error state', () async {
+      final harness = _Harness();
+      addTearDown(harness.dispose);
+
+      await harness.start('قُلْ هُوَ', mode: LiveRecitationMode.mutalaah);
+      harness.socket.throwOnClose = true;
+      harness.useFreshSocket();
+
+      await harness.start('ٱللَّهُ أَحَدٌ', mode: LiveRecitationMode.mutalaah);
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.status, LiveRecitationStatus.error);
+      expect(session.errorMessage, contains('Tidak dapat memulakan sesi'));
+      expect(session.isConnecting, isFalse);
+      expect(harness.socketConnector.connectCount, 1);
+    });
+
+    test('setup exception never leaves controller connecting', () async {
+      final harness = _Harness();
+      addTearDown(harness.dispose);
+
+      await harness.start('قُلْ هُوَ', mode: LiveRecitationMode.mutalaah);
+      harness.socket.throwOnClose = true;
+      harness.useFreshSocket();
+
+      await harness.start('ٱللَّهُ أَحَدٌ', mode: LiveRecitationMode.mutalaah);
+      await _flush();
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.status, LiveRecitationStatus.error);
+      expect(session.status, isNot(LiveRecitationStatus.connecting));
+    });
+
+    test(
+      'old cleanup callbacks are ignored after completed cleanup timeout',
+      () async {
+        final stopCompleter = Completer<String?>();
+        final harness = _Harness(stopCompleter: stopCompleter);
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ هُوَ', mode: LiveRecitationMode.mutalaah);
+        final oldSocket = harness.socket;
+        harness.emitFinalWords(['قل', 'هو']);
+        await _flush();
+
+        final nextSocket = harness.useFreshSocket();
+        final nextStart = harness.start(
+          'ٱللَّهُ أَحَدٌ',
+          mode: LiveRecitationMode.mutalaah,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 850));
+        await nextStart;
+
+        oldSocket.emitWords(['قل', 'هو'], isFinal: true);
+        await _flush();
+
+        var session = harness.container.read(liveRecitationControllerProvider);
+        expect(session.status, LiveRecitationStatus.listening);
+        expect(session.wordPointer, 0);
+        expect(session.matchResults.every((result) => result.isPending), true);
+
+        stopCompleter.complete(null);
+        await _flush();
+        nextSocket.emitWords(['الله', 'احد'], isFinal: true);
+        await _flush();
+
+        session = harness.container.read(liveRecitationControllerProvider);
+        expect(session.status, LiveRecitationStatus.completed);
+        expect(session.wordPointer, 2);
+      },
+    );
+
+    test('retry after cleanup timeout opens a fresh session', () async {
+      final harness = _Harness(stopCompleter: Completer<String?>());
+      addTearDown(harness.dispose);
+
+      await harness.start('قُلْ هُوَ', mode: LiveRecitationMode.mutalaah);
+      harness.emitFinalWords(['قل', 'هو']);
+      await _flush();
+
+      harness.useFreshSocket();
+      final retry = harness.container
+          .read(liveRecitationControllerProvider.notifier)
+          .restart('قُلْ هُوَ', mode: LiveRecitationMode.mutalaah);
+      await Future<void>.delayed(const Duration(milliseconds: 850));
+      await retry;
+
+      final session = harness.container.read(liveRecitationControllerProvider);
+      expect(session.status, LiveRecitationStatus.listening);
+      expect(session.wordPointer, 0);
+      expect(harness.socketConnector.connectCount, 2);
+      expect(harness.recorder.startStreamCalls, 2);
+    });
+
+    test('no infinite connecting state after stalled cleanup', () async {
+      final harness = _Harness(stopCompleter: Completer<String?>());
+      addTearDown(harness.dispose);
+
+      await harness.start('قُلْ هُوَ', mode: LiveRecitationMode.mutalaah);
+      harness.emitFinalWords(['قل', 'هو']);
+      await _flush();
+
+      harness.useFreshSocket();
+      final nextStart = harness.start(
+        'ٱللَّهُ أَحَدٌ',
+        mode: LiveRecitationMode.mutalaah,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 850));
+      await nextStart;
+
+      expect(
+        harness.container.read(liveRecitationControllerProvider).status,
+        isNot(LiveRecitationStatus.connecting),
+      );
+    });
+
     test(
       'old connection callbacks are ignored after next ayah transition',
       () async {
@@ -982,6 +1122,7 @@ class _FakeLiveSttSocketConnection implements LiveSttSocketConnection {
   final audioChunks = <Uint8List>[];
   bool closeStreamSent = false;
   bool closed = false;
+  bool throwOnClose = false;
   int cancelCount = 0;
 
   void emit(String message) => _controller.add(message);
@@ -1041,6 +1182,9 @@ class _FakeLiveSttSocketConnection implements LiveSttSocketConnection {
 
   @override
   Future<void> close() async {
+    if (throwOnClose) {
+      throw StateError('socket close failed');
+    }
     closed = true;
     await _controller.close();
   }
