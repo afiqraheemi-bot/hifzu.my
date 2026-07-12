@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hifzu_mobile/features/live_recitation/application/speech_audio_streamer.dart';
 import 'package:hifzu_mobile/features/live_recitation/data/datasources/live_stt_remote_data_source.dart';
@@ -44,6 +44,7 @@ class LiveSttSessionManager {
       channels: SpeechAudioStreamer.channels,
       encoding: 'linear16',
     );
+    _debugLog('credential received', provider: credential.provider);
     if (credential.isExpired) {
       throw const LiveRecitationStartException(
         'Live STT credential has expired.',
@@ -51,9 +52,11 @@ class LiveSttSessionManager {
     }
 
     final connection = _socketConnector.connect(credential);
+    _debugLog('websocket connected', provider: credential.provider);
 
     try {
       final audioStream = await _streamer.start();
+      _debugLog('microphone started', provider: credential.provider);
       final audioSubscription = audioStream.listen(
         (chunk) => _sendAudio(connection, chunk),
         onError: onAudioError,
@@ -111,6 +114,15 @@ class LiveSttSessionManager {
     } catch (_) {
       // WebSocket closed — controller reconnect logic will handle the stream.
     }
+  }
+
+  void _debugLog(String event, {String? provider}) {
+    if (!kDebugMode) return;
+    final parts = <String>[
+      'LiveRecitation lifecycle: $event',
+      if (provider != null) 'provider=$provider',
+    ];
+    debugPrint(parts.join(' | '));
   }
 }
 

@@ -74,6 +74,13 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     int? ayahNumber,
   }) async {
     final sessionGeneration = ++_sessionGeneration;
+    _debugLog(
+      'start requested',
+      sessionGeneration: sessionGeneration,
+      mode: mode,
+      surahNumber: surahNumber,
+      ayahNumber: ayahNumber,
+    );
     state = const LiveRecitationSession(
       status: LiveRecitationStatus.connecting,
     );
@@ -155,6 +162,13 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     int? surahNumber,
     int? ayahNumber,
   }) async {
+    _debugLog(
+      'retry started',
+      sessionGeneration: _sessionGeneration + 1,
+      mode: mode,
+      surahNumber: surahNumber,
+      ayahNumber: ayahNumber,
+    );
     _reconnectTimer?.cancel();
     _sessionGeneration++;
     final wasActive = state.isActive;
@@ -180,6 +194,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   /// Stop the session manually (called on page dispose / navigation back).
   Future<void> stop({bool complete = true}) async {
     if (!state.isActive) return;
+    _debugLog('close requested', sessionGeneration: _sessionGeneration);
     _sessionGeneration++;
     _reconnectTimer?.cancel();
     _invalidateActiveConnection();
@@ -212,6 +227,11 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
       state = state.copyWith(
         status: LiveRecitationStatus.listening,
         connectedAt: DateTime.now(),
+      );
+      _debugLog(
+        'listening entered',
+        sessionGeneration: sessionGeneration,
+        connectionGeneration: connectionGeneration,
       );
 
       _wsSub = _sttHandle!.stream.listen(
@@ -399,6 +419,7 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
         status: LiveRecitationStatus.completed,
         completedAt: DateTime.now(),
       );
+      _debugLog('session completed', sessionGeneration: _sessionGeneration);
       _cleanupCompletedConnection();
     }
   }
@@ -467,9 +488,25 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     if (inFlight != null) return inFlight;
 
     final cleanupGeneration = _invalidateActiveConnection();
-    final future = _cleanup(invalidateConnection: false).whenComplete(() {
+    late final Future<void> future;
+    future = _cleanup(invalidateConnection: false).whenComplete(() {
       if (cleanupGeneration == _activeConnectionGeneration) {
         _cleanupInFlight = null;
+        _debugLog(
+          'cleanup completed normally',
+          connectionGeneration: cleanupGeneration,
+        );
+      } else {
+        _debugLog(
+          'stale cleanup state mutation ignored',
+          connectionGeneration: cleanupGeneration,
+        );
+        if (!identical(_cleanupInFlight, future)) {
+          _debugLog(
+            'old cleanup completed after timeout',
+            connectionGeneration: cleanupGeneration,
+          );
+        }
       }
     });
     _cleanupInFlight = future;
@@ -502,9 +539,25 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     handle?.keepAliveTimer?.cancel();
     handle?.keepAliveTimer = null;
 
-    final cleanup = _cleanupCompletedHandle(handle, wsSub).whenComplete(() {
+    late final Future<void> cleanup;
+    cleanup = _cleanupCompletedHandle(handle, wsSub).whenComplete(() {
       if (cleanupGeneration == _activeConnectionGeneration) {
         _completedCleanupInFlight = null;
+        _debugLog(
+          'cleanup completed normally',
+          connectionGeneration: cleanupGeneration,
+        );
+      } else {
+        _debugLog(
+          'stale cleanup state mutation ignored',
+          connectionGeneration: cleanupGeneration,
+        );
+        if (!identical(_completedCleanupInFlight, cleanup)) {
+          _debugLog(
+            'old cleanup completed after timeout',
+            connectionGeneration: cleanupGeneration,
+          );
+        }
       }
     });
     _completedCleanupInFlight = cleanup;
@@ -549,12 +602,15 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
     final cleanup = _completedCleanupInFlight;
     if (cleanup == null) return;
 
+    _debugLog('cleanup wait started');
     try {
       await cleanup.timeout(_completedCleanupWaitTimeout);
+      _debugLog('cleanup completed normally');
     } on TimeoutException {
       if (identical(_completedCleanupInFlight, cleanup)) {
         _completedCleanupInFlight = null;
       }
+      _debugLog('cleanup timed out');
       if (kDebugMode) {
         debugPrint(
           'LiveRecitation completed cleanup timed out; continuing new session.',
@@ -587,6 +643,27 @@ class LiveRecitationController extends Notifier<LiveRecitationSession> {
   int? _secondsToMilliseconds(Object? value) {
     if (value is! num) return null;
     return (value.toDouble() * 1000).round();
+  }
+
+  void _debugLog(
+    String event, {
+    int? sessionGeneration,
+    int? connectionGeneration,
+    LiveRecitationMode? mode,
+    int? surahNumber,
+    int? ayahNumber,
+  }) {
+    if (!kDebugMode) return;
+    final parts = <String>[
+      'LiveRecitation lifecycle: $event',
+      if (sessionGeneration != null) 'sessionGeneration=$sessionGeneration',
+      if (connectionGeneration != null)
+        'connectionGeneration=$connectionGeneration',
+      if (mode != null) 'mode=${mode.name}',
+      if (surahNumber != null || ayahNumber != null)
+        'ayah=${surahNumber ?? '-'}:${ayahNumber ?? '-'}',
+    ];
+    debugPrint(parts.join(' | '));
   }
 }
 

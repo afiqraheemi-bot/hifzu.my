@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hifzu_mobile/features/live_recitation/application/live_recitation_controller.dart';
@@ -178,6 +178,163 @@ void main() {
         session = harness.container.read(liveRecitationControllerProvider);
         expect(session.status, LiveRecitationStatus.completed);
         expect(session.wordPointer, 2);
+      },
+    );
+
+    test(
+      'late cleanup completion after timeout does not mutate new state',
+      () async {
+        final stopCompleter = Completer<String?>();
+        final harness = _Harness(stopCompleter: stopCompleter);
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ هُوَ', mode: LiveRecitationMode.mutalaah);
+        harness.emitFinalWords(['قل', 'هو']);
+        await _flush();
+
+        harness.useFreshSocket();
+        final nextStart = harness.start(
+          'ٱللَّهُ أَحَدٌ',
+          mode: LiveRecitationMode.mutalaah,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 850));
+        await nextStart;
+
+        expect(
+          harness.container.read(liveRecitationControllerProvider).status,
+          LiveRecitationStatus.listening,
+        );
+
+        stopCompleter.complete(null);
+        await _flush();
+        await _flush();
+
+        final session = harness.container.read(
+          liveRecitationControllerProvider,
+        );
+        expect(session.status, LiveRecitationStatus.listening);
+        expect(session.wordPointer, 0);
+        expect(
+          session.matchResults.every((result) => result.isPending),
+          isTrue,
+        );
+        expect(harness.recorder.activeStreams, 1);
+        expect(harness.socketConnector.connectCount, 2);
+      },
+    );
+
+    test('stale cleanup generation guard logs ignored mutation', () async {
+      final stopCompleter = Completer<String?>();
+      final harness = _Harness(stopCompleter: stopCompleter);
+      addTearDown(harness.dispose);
+
+      final logs = await _captureDebugLogs(() async {
+        await harness.start('قُلْ هُوَ', mode: LiveRecitationMode.mutalaah);
+        harness.emitFinalWords(['قل', 'هو']);
+        await _flush();
+
+        harness.useFreshSocket();
+        final nextStart = harness.start(
+          'ٱللَّهُ أَحَدٌ',
+          mode: LiveRecitationMode.mutalaah,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 850));
+        await nextStart;
+        stopCompleter.complete(null);
+        await _flush();
+        await _flush();
+      });
+
+      expect(
+        logs,
+        contains(
+          contains(
+            'LiveRecitation lifecycle: stale cleanup state mutation ignored',
+          ),
+        ),
+      );
+      expect(
+        logs,
+        contains(
+          contains(
+            'LiveRecitation lifecycle: old cleanup completed after timeout',
+          ),
+        ),
+      );
+      expect(
+        harness.container.read(liveRecitationControllerProvider).status,
+        LiveRecitationStatus.listening,
+      );
+    });
+
+    test(
+      'exactly one active session after repeated next-ayah transitions',
+      () async {
+        final harness = _Harness();
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ هُوَ', mode: LiveRecitationMode.mutalaah);
+        harness.emitFinalWords(['قل', 'هو']);
+        await _flush();
+
+        for (final target in [
+          'ٱللَّهُ أَحَدٌ',
+          'ٱللَّهُ ٱلصَّمَدُ',
+          'لَمْ يَلِدْ',
+          'وَلَمْ يُولَدْ',
+        ]) {
+          final socket = harness.useFreshSocket();
+          await harness.start(target, mode: LiveRecitationMode.mutalaah);
+          expect(harness.recorder.activeStreams, 1);
+          expect(
+            harness.container.read(liveRecitationControllerProvider).status,
+            LiveRecitationStatus.listening,
+          );
+          socket.emitWords(
+            QuranArabicNormalizer.tokenize(target),
+            isFinal: true,
+          );
+          await _flush();
+          expect(
+            harness.container.read(liveRecitationControllerProvider).status,
+            LiveRecitationStatus.completed,
+          );
+        }
+
+        expect(harness.socketConnector.connectCount, 5);
+        expect(harness.recorder.startStreamCalls, 5);
+        expect(harness.recorder.activeStreams, 0);
+      },
+    );
+
+    test(
+      'cleanup timeout does not suppress a later legitimate error',
+      () async {
+        final harness = _Harness(
+          stopCompleter: Completer<String?>(),
+          failOnCreateSessionCall: 2,
+        );
+        addTearDown(harness.dispose);
+
+        await harness.start('قُلْ هُوَ', mode: LiveRecitationMode.mutalaah);
+        harness.emitFinalWords(['قل', 'هو']);
+        await _flush();
+
+        harness.useFreshSocket();
+        final nextStart = harness.start(
+          'ٱللَّهُ أَحَدٌ',
+          mode: LiveRecitationMode.mutalaah,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 850));
+        await nextStart;
+
+        final session = harness.container.read(
+          liveRecitationControllerProvider,
+        );
+        expect(session.status, LiveRecitationStatus.error);
+        expect(session.errorMessage, contains('Tidak dapat memulakan sesi'));
+        expect(harness.socketConnector.connectCount, 1);
+        expect(session.isConnecting, isFalse);
       },
     );
 
@@ -996,6 +1153,7 @@ class _Harness {
     bool credentialExpired = false,
     bool microphoneAllowed = true,
     bool permanentError = false,
+    int? failOnCreateSessionCall,
     Completer<String?>? stopCompleter,
   }) : recorder = _FakeLiveAudioRecorder(
          permissionGranted: microphoneAllowed,
@@ -1013,6 +1171,7 @@ class _Harness {
           _FakeLiveSttRemoteDataSource(
             credentialExpired: credentialExpired,
             throwPermanentError: permanentError,
+            failOnCreateSessionCall: failOnCreateSessionCall,
           ),
         ),
         speechAudioStreamerProvider.overrideWithValue(
@@ -1062,13 +1221,16 @@ class _Harness {
 }
 
 class _FakeLiveSttRemoteDataSource implements LiveSttRemoteDataSource {
-  const _FakeLiveSttRemoteDataSource({
+  _FakeLiveSttRemoteDataSource({
     this.credentialExpired = false,
     this.throwPermanentError = false,
+    this.failOnCreateSessionCall,
   });
 
   final bool credentialExpired;
   final bool throwPermanentError;
+  final int? failOnCreateSessionCall;
+  int createSessionCalls = 0;
 
   @override
   Future<LiveSttCredential> createSession({
@@ -1076,7 +1238,8 @@ class _FakeLiveSttRemoteDataSource implements LiveSttRemoteDataSource {
     int channels = 1,
     String encoding = 'linear16',
   }) async {
-    if (throwPermanentError) {
+    createSessionCalls++;
+    if (throwPermanentError || createSessionCalls == failOnCreateSessionCall) {
       throw const LiveRecitationStartException(
         'Tidak dapat memulakan sesi langsung. Sila cuba semula.',
       );
@@ -1236,6 +1399,20 @@ class _FakeLiveAudioRecorder implements LiveAudioRecorder {
 }
 
 Future<void> _flush() => Future<void>.delayed(Duration.zero);
+
+Future<List<String>> _captureDebugLogs(Future<void> Function() body) async {
+  final originalDebugPrint = debugPrint;
+  final logs = <String>[];
+  debugPrint = (String? message, {int? wrapWidth}) {
+    if (message != null) logs.add(message);
+  };
+  try {
+    await body();
+  } finally {
+    debugPrint = originalDebugPrint;
+  }
+  return logs;
+}
 
 String _quranAyah(int surahNumber, int ayahNumber) {
   final file = File('../database/seeders/data/quran.json');
